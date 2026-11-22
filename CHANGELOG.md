@@ -2,6 +2,28 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.27.0 (2026-11-22)
+
+- Copy mode (the user: "move my point within mugen with a simple key
+  binding and be able to select and copy just like if I was in emacs"):
+  `C-x o`, or `C-SPC` on an empty input, makes the chat a buffer with a
+  point (the terminal's cursor), the point on the last row shown. `C-n`
+  `C-p` `C-f` `C-b` (the arrows), `M-f` `M-b`, `C-a` `C-e` (`Home` `End`),
+  `C-v` `M-v` (`PgDn` `PgUp`), `M-<` `M->` move it, the chat following;
+  `C-SPC` sets the mark; `M-w` (`C-w`, `Enter`, `y`) copies the region to
+  the clipboard as a drag's copy does (the same text: a wrapped line whole)
+  and leaves; `C-g` unsets the mark or leaves; `q`, `Esc` leave, the chat
+  scrolled where the point was. The mouse in it: a press puts the point, a
+  drag selects, its let go copies and leaves, the wheel scrolls. It holds
+  the chat's rows as they were when it began (what comes meanwhile shows
+  when it ends).
+- A drag past the screen (the user: "selecting with the mouse large
+  quantities of text (can't get to text that overflows the current
+  terminal window view)"): held on the chat's top row or under its last,
+  it goes on in copy mode and the chat scrolls three rows a tick that way,
+  the selection growing; letting go copies it all.
+- Check `copy` (CopyCheck.bend, 35); help `reading` and the keys' list.
+
 ## 0.26.0 (2026-11-22)
 
 - Reminders (the user: "Add to mugen the ability to get reminders"):

@@ -119,6 +119,7 @@
           editcheck = bendBinary pkgs "editcheck" "tests/EditCheck.bend";
           emacscheck = bendBinary pkgs "emacscheck" "tests/EmacsCheck.bend";
           remindcheck = bendBinary pkgs "remindcheck" "tests/RemindCheck.bend";
+          copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
         }
       );
 
@@ -285,6 +286,13 @@
           # a /remind's words, the file, the due and the later, the texts
           remind = pkgs.runCommand "remind" { } ''
             ${self.packages.${system}.remindcheck}/bin/remindcheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # copy mode (bend/tests/CopyCheck.bend): the point's moves, the
+          # region and its text, the view, the edges' scroll, its keys
+          copy = pkgs.runCommand "copy" { } ''
+            ${self.packages.${system}.copycheck}/bin/copycheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

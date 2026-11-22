@@ -183,7 +183,17 @@ Keys:
   which Windows Terminal (so WSL), kitty, WezTerm, foot and iTerm2 take,
   over ssh too.
   `Shift`-drag is the terminal's own selection; `/mouse` hands the mouse
-  to the terminal (and back).
+  to the terminal (and back). A drag held on the chat's top row, or under
+  its last, scrolls the chat that way (three rows a tick), the selection
+  growing with it, so it can be longer than the screen.
+- **Copy mode** moves a point through the whole chat, as in Emacs:
+  `C-x o` (Emacs's other window), or `C-SPC` on an empty input, goes into
+  it, the point on the last row shown. `C-n` `C-p` `C-f` `C-b` (or the
+  arrows), `M-f` `M-b`, `C-a` `C-e`, `C-v` `M-v`, `M-<` `M->` move it, the
+  chat following; `C-SPC` sets the mark; `M-w` (or `C-w`, `Enter`, `y`)
+  copies the region, as a drag does, and leaves; `C-g` unsets the mark, or
+  leaves; `q` or `Esc` leaves, the chat scrolled where the point was. The
+  chat holds still meanwhile; what came shows when it ends.
 - Agents: while subagents work, tabs follow the status line (`all`,
   `mugen`, each agent, `●` while it works). A click on one, or `M-←` /
   `M-→`, shows only that one's blocks (`all` is the whole chat again). An

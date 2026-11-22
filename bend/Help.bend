@@ -74,6 +74,8 @@ def hl.reading() -> String:
     "- The search looks at what is drawn, so not inside a folded block, and it goes past the chat's top into its log's older messages, as `M-p` does. With messages waiting `C-s` sends them (`/now`) instead: begin with `C-r`, then `C-s` goes forward.",
     "- A click on a block folds or opens it; `M-o` (or `C-o`, unless tmux takes it as its prefix) folds or opens all of them.",
     "- Drag over the chat to select text: letting go copies it to the clipboard (by xclip, on the X display of the terminal you are at: in tmux, its client's, so a mugen started over mosh copies to the desktop's clipboard when you drag there) and to tmux's buffer, or outside tmux to the terminal's clipboard (by OSC 52: Windows Terminal, kitty, WezTerm and others take it; VTE's terminals, as GNOME Terminal, drop it), and a line says how much and where; when only tmux's buffer has it, it says so, and `C-b ]` pastes it. `Shift`-drag is the terminal's own selection.",
+    "- **Copy mode**, to move a point through the whole chat and select as in Emacs: `C-x o` (or `C-SPC`, that is `C-@`, on an empty input) goes into it, the point on the last row shown. `C-n` `C-p` `C-f` `C-b` (or the arrows), `M-f` `M-b`, `C-a` `C-e` (`Home` `End`), `C-v` `M-v` (`PgDn` `PgUp`), `M-<` `M->` move the point, the chat following it; `C-SPC` sets the mark (again where it is, unsets it); `M-w` (or `C-w`, `Enter`, `y`) copies the region, as a drag's copy does, and leaves; `C-g` unsets the mark, or leaves; `q` or `Esc` leaves, the chat scrolled where the point was. The mouse there: a press puts the point, a drag selects (its let go copies it and leaves), the wheel scrolls. The chat holds still in copy mode: what comes meanwhile shows when it ends.",
+    "- A drag held on the chat's top row, or under its last, goes on in copy mode: the chat scrolls three rows a tick that way, the selection growing with it, so it can be longer than the screen (the wheel scrolls it too, the button held).",
     "- `/mouse` hands the mouse to the terminal, and back.",
     "- `C-l` draws the screen anew.",
     "- `/tree` writes the memory tree as a page (`$MUGEN_DIR/tree.html`); `/export` the memory as `./mugen-memory.json`."])
@@ -175,7 +177,7 @@ def hl.remind() -> String:
 def hl.topics() -> List<&2, hl.Topic>:
   [hl.Topic{"writing", "the input: new lines, pastes, emacs keys, history, Tab", hl.writing()},
    hl.Topic{"working", "while mugen works: waiting messages, `↑`, `C-s`, `C-g`, goals", hl.working()},
-   hl.Topic{"reading", "scrolling, `Home` and `End`, folding, selecting to copy", hl.reading()},
+   hl.Topic{"reading", "scrolling, `Home` and `End`, folding, selecting to copy, copy mode (`C-x o`)", hl.reading()},
    hl.Topic{"spell", "the spellcheck, and your words (`M-a`, `/words`)", hl.spell()},
    hl.Topic{"modes", "plan and auto (`M-m`), the speed (`Shift-Tab`), the model, the effort", hl.modes()},
    hl.Topic{"emacs", "writing from Emacs (`M-x mugen`), emacs mode (`M-e`)", hl.emacs()},
@@ -206,6 +208,7 @@ def hl.index() -> String:
     "- `M-p` and `M-n` (or `M-↑` and `M-↓`) go to mugen's answer before and after, past its thoughts and tools",
     "- a click folds or opens a block; `M-o` all of them",
     "- `Shift-Tab` goes round the speed (`slow`, `fast`: the effort stays, `/effort` changes it); `M-m` switches plan and auto mode",
+    "- `C-x o` goes into copy mode: a point to move through the chat, `C-SPC` the mark, `M-w` copies, as in Emacs (`/help reading`)",
     "- `M-e` hands the input to Emacs (`M-x mugen` there) and takes it back",
     "- `M-s` fixes a red word; `M-a` adds it to your words",
     "- `Esc Esc` leaves (what runs goes on at the next start)",

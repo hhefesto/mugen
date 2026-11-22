@@ -155,8 +155,16 @@ type sc.Three is Data:
 type sc.Em is Data:
   sc.Em{pid: U32, on: Bool, own: D.ed.Ed, text: String, at: Nat}
 
+# copy mode (see Copy mode): on; the chat's rows as they were when it
+# began (top down, SGR in them) and how many; the first one shown; the
+# point (row and column, from 0) and the column C-n and C-p keep; the mark
+# (set, its row and column); the mouse's left button held, and the screen
+# row it was last at (past the chat's top or bottom, a tick scrolls)
+type sc.Cp is Data:
+  sc.Cp{on: Bool, rows: List<&2, String>, n: U32, top: U32, py: U32, px: U32, gx: U32, mk: Bool, my: U32, mx: U32, drag: Bool, dy: U32}
+
 type sc.S is Data:
-  sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp, em: sc.Em}
+  sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp, em: sc.Em, cp: sc.Cp}
 
 def sc.idle() -> sc.St:
   sc.St{False{}, "", 0n, [], [], "", [], False{}, "", ""}
@@ -168,90 +176,101 @@ def sc.em.none() -> sc.Em:
 
 def sc.cf(s: sc.S) -> sc.Cf:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       c
 
 def sc.ed(s: sc.S) -> D.ed.Ed:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       e
 
 def sc.tr(s: sc.S) -> sc.Tr:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       t
 
 def sc.tm(s: sc.S) -> sc.Tm:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       m
 
 def sc.st(s: sc.S) -> sc.St:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       st
 
 def sc.u(s: sc.S) -> sc.U:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       u
 
 def sc.with.ed(s: sc.S, +e2: D.ed.Ed) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e2, t, m, st, u, z, k, em}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e2, t, m, st, u, z, k, em, cp}
 
 def sc.with.tr(s: sc.S, +t2: sc.Tr) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e, t2, m, st, u, z, k, em}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t2, m, st, u, z, k, em, cp}
 
 def sc.with.tm(s: sc.S, +m2: sc.Tm) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e, t, m2, st, u, z, k, em}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t, m2, st, u, z, k, em, cp}
 
 def sc.with.st(s: sc.S, +st2: sc.St) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e, t, m, st2, u, z, k, em}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t, m, st2, u, z, k, em, cp}
 
 def sc.with.u(s: sc.S, +u2: sc.U) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e, t, m, st, u2, z, k, em}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t, m, st, u2, z, k, em, cp}
 
 def sc.z(s: sc.S) -> sc.Sel:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       z
 
 def sc.with.z(s: sc.S, +z2: sc.Sel) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e, t, m, st, u, z2, k, em}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t, m, st, u, z2, k, em, cp}
 
 # the spellcheck's state (Spell.bend)
 def sc.sp(s: sc.S) -> Sp.sp.Sp:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       k
 
 def sc.with.sp(s: sc.S, +k2: Sp.sp.Sp) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e, t, m, st, u, z, k2, em}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t, m, st, u, z, k2, em, cp}
 
 # emacs mode's state
 def sc.em(s: sc.S) -> sc.Em:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
       em
 
 def sc.with.em(s: sc.S, +em2: sc.Em) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k, em}:
-      sc.S{c, e, t, m, st, u, z, k, em2}
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t, m, st, u, z, k, em2, cp}
+
+# copy mode's state
+def sc.cp(s: sc.S) -> sc.Cp:
+  match s:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      cp
+
+def sc.with.cp(s: sc.S, +cp2: sc.Cp) -> sc.S:
+  match s:
+    case sc.S{c, e, t, m, st, u, z, k, em, cp}:
+      sc.S{c, e, t, m, st, u, z, k, em, cp2}
 
 def sc.em.pid(m: sc.Em) -> U32:
   match m:
@@ -1527,6 +1546,282 @@ def sc.clip() -> String:
 def sc.clip.took(+to: String) -> Bool:
   Bool.or(String.contains(to, "x"), Bool.and(Bool.or(String.contains(to, "t"), String.contains(to, "o")), Bool.not(String.contains(to, "v"))))
 
+# Copy mode -----------------------------------------------------------------------
+#
+# The chat as a buffer, to move a point in, set a mark and copy, as in Emacs
+# (the user, 11-22: "move my point within mugen with a simple key binding
+# and be able to select and copy just like if I was in emacs"; "selecting
+# with the mouse large quantities of text (can't get to text that overflows
+# the current terminal window view)"). C-x o (Emacs's other window), or
+# C-SPC on an empty input, goes into it; so does a drag of the mouse held on
+# the chat's top row or past its bottom, which then scrolls the chat a tick
+# at a time, the region growing. It holds the chat's rows as they were then
+# (what comes meanwhile shows once it ends), the point on the last row
+# shown. C-f C-b C-n C-p (or the arrows), M-f M-b, C-a C-e (Home End), C-v
+# M-v (PgDn PgUp), M-< M-> move the point, the chat following it; C-SPC
+# sets the mark (again on the same place, unsets it); M-w (or C-w, Enter,
+# y) copies the region, as a drag's copy does (sc.clip), and leaves; C-g
+# unsets the mark, or leaves; q or Esc leaves. The mouse: a press puts the
+# point there, a drag selects from the press to the pointer (its let go
+# copies it and leaves, as tmux's does), the wheel scrolls. Leaving, the
+# chat stays scrolled where the point was.
+
+def sc.cp.none() -> sc.Cp:
+  sc.Cp{False{}, [], 0, 0, 0, 0, 0, False{}, 0, 0, False{}, 0}
+
+def sc.cp.on(c: sc.Cp) -> Bool:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      on
+
+def sc.cp.rows(c: sc.Cp) -> List<&2, String>:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      rs
+
+def sc.cp.n(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      n
+
+def sc.cp.top(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      tp
+
+def sc.cp.py(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      py
+
+def sc.cp.px(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      px
+
+def sc.cp.gx(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      gx
+
+def sc.cp.mk(c: sc.Cp) -> Bool:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      mk
+
+def sc.cp.my(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      my
+
+def sc.cp.mx(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      mx
+
+# the left button held (a press in copy mode, not let go yet)
+def sc.cp.held(c: sc.Cp) -> Bool:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      dr
+
+def sc.cp.dy(c: sc.Cp) -> U32:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      dy
+
+# the point at row y, column x; gx2 the column C-n and C-p keep
+def sc.cp.to(c: sc.Cp, +y: U32, +x: U32, +gx2: U32) -> sc.Cp:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      sc.Cp{on, rs, n, tp, y, x, gx2, mk, my, mx, dr, dy}
+
+def sc.cp.with.top(c: sc.Cp, +t2: U32) -> sc.Cp:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      sc.Cp{on, rs, n, t2, py, px, gx, mk, my, mx, dr, dy}
+
+def sc.cp.with.mark(c: sc.Cp, +on2: Bool, +y: U32, +x: U32) -> sc.Cp:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      sc.Cp{on, rs, n, tp, py, px, gx, on2, y, x, dr, dy}
+
+def sc.cp.with.held(c: sc.Cp, +d: Bool, +y: U32) -> sc.Cp:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+      sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, d, y}
+
+# the last row
+def sc.cp.last(+c: sc.Cp) -> U32:
+  (sc.cp.n(c) - U32.min(sc.cp.n(c), 1) : U32)
+
+# a row's text as shown (no SGR), and its width
+def sc.cp.text.of(+c: sc.Cp, +y: U32) -> String:
+  P.pp.clean(Maybe.default(&2, String, List.get(&2, String, sc.cp.rows(c), U32.to_nat(y)), ""))
+
+def sc.cp.wd(+c: sc.Cp, +y: U32) -> U32:
+  P.pp.width(sc.cp.text.of(c, y))
+
+# the first row shown, so that the point is among the t shown
+def sc.cp.view(+c: sc.Cp, +t: U32) -> sc.Cp:
+  +tp = sc.cp.top(c)
+  +py = sc.cp.py(c)
+  +t1 = U32.max(t, 1)
+  sc.cp.with.top(c, Bool.pick(U32, U32.is_lt(py, tp), py, Bool.pick(U32, U32.is_ge(py, (tp + t1 : U32)), ((py - t1 : U32) + 1 : U32), tp)))
+
+# a word's character: a letter, a digit, _, or any past ASCII
+def sc.cp.isw(+c: U32) -> Bool:
+  Bool.or(Bool.or(P.pp.in(c, 48, 57), Bool.or(P.pp.in(c, 65, 90), P.pp.in(c, 97, 122))), Bool.or(U32.is_eq(c, 95), U32.is_gt(c, 127)))
+
+# past what is no word, then past the word: the place (i, from where s began)
+def sc.cp.wf(s: String, inw: Bool, +i: U32) -> U32:
+  match s inw:
+    case SNil{} _:
+      i
+    case SCon{Chr{+c}, t} False{}:
+      sc.cp.wf(t, sc.cp.isw(c), (i + 1 : U32))
+    case SCon{Chr{+c}, t} True{}:
+      Bool.pick(U32, sc.cp.isw(c), sc.cp.wf(t, True{}, (i + 1 : U32)), i)
+
+# M-f on row y from column x: the end of the next word on the row
+def sc.cp.wfwd(+c: sc.Cp, +y: U32, +x: U32) -> U32:
+  sc.cp.wf(String.drop(sc.cp.text.of(c, y), U32.to_nat(x)), False{}, x)
+
+# M-b on row y from column x: the start of the word before
+def sc.cp.wback(+c: sc.Cp, +y: U32, +x: U32) -> U32:
+  +k = sc.cp.wf(String.reverse(String.take(sc.cp.text.of(c, y), U32.to_nat(x))), False{}, 0)
+  (x - U32.min(x, k) : U32)
+
+# a move: 1 C-f, 2 C-b, 3 C-n, 4 C-p, 5 C-a, 6 C-e, 7 M-f, 8 M-b, 9 C-v,
+# 10 M-v, 11 M-<, 12 M-> (t the rows shown: a page)
+def sc.cp.move(k: Nat, +c: sc.Cp, +t: U32) -> sc.Cp:
+  match k:
+    case 1n:
+      +py = sc.cp.py(c)
+      +px = sc.cp.px(c)
+      +eol = U32.is_ge(px, sc.cp.wd(c, py))
+      +down = Bool.and(eol, U32.is_lt(py, sc.cp.last(c)))
+      +x = Bool.pick(U32, down, 0, Bool.pick(U32, eol, px, (px + 1 : U32)))
+      sc.cp.to(c, Bool.pick(U32, down, (py + 1 : U32), py), x, x)
+    case 2n:
+      +py = sc.cp.py(c)
+      +px = sc.cp.px(c)
+      +bol = U32.is_eq(px, 0)
+      +up = Bool.and(bol, U32.is_gt(py, 0))
+      +y = Bool.pick(U32, up, (py - U32.min(py, 1) : U32), py)
+      +x = Bool.pick(U32, up, sc.cp.wd(c, y), (px - U32.min(px, 1) : U32))
+      sc.cp.to(c, y, x, x)
+    case 3n:
+      +y = U32.min((sc.cp.py(c) + 1 : U32), sc.cp.last(c))
+      sc.cp.to(c, y, U32.min(sc.cp.gx(c), sc.cp.wd(c, y)), sc.cp.gx(c))
+    case 4n:
+      +py = sc.cp.py(c)
+      +y = (py - U32.min(py, 1) : U32)
+      sc.cp.to(c, y, U32.min(sc.cp.gx(c), sc.cp.wd(c, y)), sc.cp.gx(c))
+    case 5n:
+      sc.cp.to(c, sc.cp.py(c), 0, 0)
+    case 6n:
+      +w = sc.cp.wd(c, sc.cp.py(c))
+      sc.cp.to(c, sc.cp.py(c), w, w)
+    case 7n:
+      +py = sc.cp.py(c)
+      +eol = Bool.and(U32.is_ge(sc.cp.px(c), sc.cp.wd(c, py)), U32.is_lt(py, sc.cp.last(c)))
+      +y = Bool.pick(U32, eol, (py + 1 : U32), py)
+      +x = sc.cp.wfwd(c, y, Bool.pick(U32, eol, 0, sc.cp.px(c)))
+      sc.cp.to(c, y, x, x)
+    case 8n:
+      +py = sc.cp.py(c)
+      +bol = Bool.and(U32.is_eq(sc.cp.px(c), 0), U32.is_gt(py, 0))
+      +y = Bool.pick(U32, bol, (py - U32.min(py, 1) : U32), py)
+      +x = sc.cp.wback(c, y, Bool.pick(U32, bol, sc.cp.wd(c, y), sc.cp.px(c)))
+      sc.cp.to(c, y, x, x)
+    case 9n:
+      +pg = U32.max(1, (t - U32.min(t, 2) : U32))
+      +n = sc.cp.n(c)
+      +y = U32.min((sc.cp.py(c) + pg : U32), sc.cp.last(c))
+      +tp = U32.min((sc.cp.top(c) + pg : U32), (n - U32.min(n, t) : U32))
+      sc.cp.to(sc.cp.with.top(c, tp), y, U32.min(sc.cp.gx(c), sc.cp.wd(c, y)), sc.cp.gx(c))
+    case 10n:
+      +pg = U32.max(1, (t - U32.min(t, 2) : U32))
+      +py = sc.cp.py(c)
+      +tp = sc.cp.top(c)
+      +y = (py - U32.min(py, pg) : U32)
+      sc.cp.to(sc.cp.with.top(c, (tp - U32.min(tp, pg) : U32)), y, U32.min(sc.cp.gx(c), sc.cp.wd(c, y)), sc.cp.gx(c))
+    case 11n:
+      sc.cp.to(sc.cp.with.top(c, 0), 0, 0, 0)
+    case _:
+      +y = sc.cp.last(c)
+      +w = sc.cp.wd(c, y)
+      sc.cp.to(c, y, w, w)
+
+# C-SPC: the mark set at the point; set there already, unset
+def sc.cp.mark(+c: sc.Cp) -> sc.Cp:
+  +same = Bool.and(sc.cp.mk(c), Bool.and(U32.is_eq(sc.cp.my(c), sc.cp.py(c)), U32.is_eq(sc.cp.mx(c), sc.cp.px(c))))
+  sc.cp.with.mark(c, Bool.not(same), sc.cp.py(c), sc.cp.px(c))
+
+# no region: no mark, or the mark at the point
+def sc.cp.empty(+c: sc.Cp) -> Bool:
+  Bool.or(Bool.not(sc.cp.mk(c)), Bool.and(U32.is_eq(sc.cp.my(c), sc.cp.py(c)), U32.is_eq(sc.cp.mx(c), sc.cp.px(c))))
+
+# the region as sc.Ends (rows and columns from 1, its last column taken):
+# from the lesser of the mark and the point to the column before the greater
+def sc.cp.ends(+c: sc.Cp) -> sc.Ends:
+  +my = sc.cp.my(c)
+  +mx = sc.cp.mx(c)
+  +py = sc.cp.py(c)
+  +px = sc.cp.px(c)
+  +back = Bool.or(U32.is_lt(py, my), Bool.and(U32.is_eq(py, my), U32.is_lt(px, mx)))
+  sc.Ends{(Bool.pick(U32, back, px, mx) + 1 : U32), (Bool.pick(U32, back, py, my) + 1 : U32), Bool.pick(U32, back, mx, px), (Bool.pick(U32, back, my, py) + 1 : U32)}
+
+# the region's text, as a drag's copy takes it (a line the screen wrapped
+# whole again)
+def sc.cp.text(+c: sc.Cp) -> String:
+  sc.join.pcs(List.reverse(&2, sc.Pc, sc.take.sel(sc.cp.rows(c), 1, sc.cp.ends(c), [])), True{})
+
+# the t rows shown, from the first shown, the region reversed
+def sc.cp.shown(+c: sc.Cp, +t: U32) -> List<&2, String>:
+  +rs = List.take(&2, String, List.drop(&2, String, sc.cp.rows(c), U32.to_nat(sc.cp.top(c))), U32.to_nat(t))
+  Bool.pick(List<&2, String>, sc.cp.empty(c), rs, sc.hl.rows(rs, (sc.cp.top(c) + 1 : U32), sc.cp.ends(c)))
+
+# copy mode begun on the chat's rows (g: all of them, top down) as the
+# screen shows them now (off rows scrolled up, t shown): the first shown the
+# same, the point at the start of the last row shown
+def sc.cp.begin.of(+g: sc.G, +off: U32, +t: U32) -> sc.Cp:
+  +n = sc.g.k(g)
+  sc.Cp{True{}, sc.g.rows(g), n, (n - U32.min(n, (off + t : U32)) : U32), (n - U32.min(n, (off + 1 : U32)) : U32), 0, 0, False{}, 0, 0, False{}, 0}
+
+# the screen's row y (from 1) as a row of the copy's (t rows shown)
+def sc.cp.at.y(+c: sc.Cp, +y: U32, +t: U32) -> U32:
+  U32.min((sc.cp.top(c) + (U32.min(U32.max(y, 1), U32.max(t, 1)) - 1 : U32) : U32), sc.cp.last(c))
+
+# a tick with the button held on the chat's top row, or under its last: the
+# chat scrolls 3 rows that way, the point with it to the row's start (up)
+# or end (down)
+def sc.cp.edge.of(+c: sc.Cp, +t: U32) -> sc.Cp:
+  +dy = sc.cp.dy(c)
+  +on = Bool.and(sc.cp.on(c), sc.cp.held(c))
+  +n = sc.cp.n(c)
+  +tp = sc.cp.top(c)
+  +maxtop = (n - U32.min(n, t) : U32)
+  +up = Bool.and(on, Bool.and(U32.is_le(dy, 1), U32.is_gt(tp, 0)))
+  +down = Bool.and(on, Bool.and(U32.is_gt(dy, t), U32.is_lt(tp, maxtop)))
+  +tp2 = Bool.pick(U32, up, (tp - U32.min(tp, 3) : U32), U32.min((tp + 3 : U32), maxtop))
+  +r = Bool.pick(U32, up, tp2, U32.min(((tp2 + U32.max(t, 1) : U32) - 1 : U32), sc.cp.last(c)))
+  +x = Bool.pick(U32, up, 0, sc.cp.wd(c, r))
+  Bool.pick(sc.Cp, Bool.or(up, down), sc.cp.to(sc.cp.with.top(c, tp2), r, x, x), c)
+
+# the wheel: the chat 3 rows up or down, the point kept among those shown
+def sc.cp.wheel.of(+c: sc.Cp, +up: Bool, +t: U32) -> sc.Cp:
+  +n = sc.cp.n(c)
+  +tp = sc.cp.top(c)
+  +maxtop = (n - U32.min(n, t) : U32)
+  +tp2 = Bool.pick(U32, up, (tp - U32.min(tp, 3) : U32), U32.min((tp + 3 : U32), maxtop))
+  +y = U32.min(U32.min(U32.max(sc.cp.py(c), tp2), ((tp2 + U32.max(t, 1) : U32) - 1 : U32)), sc.cp.last(c))
+  sc.cp.to(sc.cp.with.top(c, tp2), y, U32.min(sc.cp.gx(c), sc.cp.wd(c, y)), sc.cp.gx(c))
+
+def sc.cp.hint() -> String:
+  P.pp.paint("1;36", "copy mode") ++ P.pp.paint("2", " \u{b7} move as in Emacs (C-n C-p C-f C-b M-f M-b C-a C-e C-v M-v M-< M->) \u{b7} C-SPC the mark \u{b7} M-w copies \u{b7} C-g the mark off \u{b7} q leaves")
+
 def sc.cursor(+r: U32, +c: U32) -> String:
   "\u{1B}[" ++ U32.show(r) ++ ";" ++ U32.show((c + 1 : U32)) ++ "H"
 
@@ -2077,7 +2372,7 @@ def sc.draw.low(+s: sc.S) -> IO(sc.S):
   +same = Bool.and(U32.is_eq(nl, sc.tm.low(sc.tm(s))), String.eq(sc.bx.key(sc.low.box(low)), Sp.sp.drawn(sc.sp(s))))
   sc.draw.low.go(same, s, low)
 
-def sc.draw.go(k: U32, +s: sc.S) -> IO(sc.S):
+def sc.draw.live(k: U32, +s: sc.S) -> IO(sc.S):
   match k:
     case 0:
       IO.pure(sc.S, s)
@@ -2086,8 +2381,30 @@ def sc.draw.go(k: U32, +s: sc.S) -> IO(sc.S):
     case _:
       sc.draw.all(s)
 
+# copy mode's screen (see Copy mode), drawn whole each time (its cursor is
+# the point's): the copy's rows from the first shown, the region reversed,
+# the lines under the chat as ever
+def sc.draw.cp(+s: sc.S) -> IO(sc.S):
+  +low = sc.low(s)
+  +lrows = sc.low.rows(low)
+  +nl = U32.from_nat(List.length(&2, String, lrows))
+  +h = sc.h(s)
+  +t = Bool.pick(U32, U32.is_gt(h, nl), (h - nl : U32), 0)
+  +c = sc.cp.view(sc.cp(s), t)
+  +m = sc.tm(s)
+  +out = String.concat(List.concat(&2, String, [["\u{1B}[?2026h\u{1B}[?25l"], sc.paint.rows(U32.to_nat(t), sc.cp.shown(c, t), 1), sc.paint.rows(U32.to_nat(nl), lrows, (t + 1 : U32)),
+    [sc.cursor(((sc.cp.py(c) - U32.min(sc.cp.py(c), sc.cp.top(c)) : U32) + 1 : U32), sc.cp.px(c)), "\u{1B}[?25h\u{1B}[?2026l"]]))
+  IO.bind(Unit, sc.S, IO.write(out), u => IO.pure(sc.S, sc.with.tm(sc.with.cp(s, c), sc.Tm{sc.tm.w(m), sc.tm.h(m), 0, sc.tm.mouse(m), nl})))
+
+def sc.draw.go(cp: Bool, +k: U32, +s: sc.S) -> IO(sc.S):
+  match cp:
+    case True{}:
+      Bool.pick(IO(sc.S), U32.is_eq(k, 0), IO.pure(sc.S, s), sc.draw.cp(s))
+    case False{}:
+      sc.draw.live(k, s)
+
 def sc.draw(+s: sc.S) -> IO(sc.S):
-  sc.draw.go(Bool.pick(U32, sc.u.done(sc.u(s)), 0, sc.tm.draw(sc.tm(s))), s)
+  sc.draw.go(sc.cp.on(sc.cp(s)), Bool.pick(U32, sc.u.done(sc.u(s)), 0, sc.tm.draw(sc.tm(s))), s)
 
 # Entries ------------------------------------------------------------------------
 
@@ -2717,7 +3034,8 @@ def sc.all(+s: sc.S) -> sc.S:
 # (no button held), 29 M-a (a word to your words, or out), 30 M-? (/help),
 # 31 M-Up, M-p or M-{ (mugen's answer before), 32 M-Down, M-n or M-} (the
 # one after), 35 M-m (plan or auto), 36 M-e (emacs mode on or off); 37 is
-# a key of the input's while an Emacs writes it (sc.em.gate).
+# a key of the input's while an Emacs writes it (sc.em.gate); 39 C-SPC on an
+# empty input, or C-x o: copy mode (see Copy mode).
 # While searching, Enter, C-g, Esc and Shift-Tab are the search's.
 #
 # Emacs's (2026-11-12): with the mark set, C-g sets it off (it stops mugen
@@ -2795,6 +3113,8 @@ def sc.key.k(key: K.ky.Key, +find: Bool, +empty: Bool, +back: Bool, +tabs: Bool,
       35n
     case K.ky.Meta{101}:
       36n
+    case K.ky.Ctrl{64}:
+      Bool.pick(Nat, Bool.and(empty, Bool.not(find)), 39n, 0n)
     case K.ky.Meta{+c}:
       Bool.pick(Nat, P.pp.in(c, 49, 57), 25n, 0n)
     case K.ky.Mouse{35, x, y, up}:
@@ -3233,6 +3553,217 @@ def sc.em.gate(on: Bool, k: Nat, +empty: Bool) -> Nat:
 def sc.em.took() -> String:
   "emacs mode off: typing here took the input back (M-e gives it to Emacs again)"
 
+# Copy mode's keys and mouse (see Copy mode) ------------------------------------
+
+def sc.sel.x0(z: sc.Sel) -> U32:
+  match z:
+    case sc.Sel{on, mv, x0, y0, x1, y1, rs, pn}:
+      x0
+
+def sc.sel.y0(z: sc.Sel) -> U32:
+  match z:
+    case sc.Sel{on, mv, x0, y0, x1, y1, rs, pn}:
+      y0
+
+# the room for the chat, as last drawn
+def sc.cp.room(+s: sc.S) -> U32:
+  +h = sc.h(s)
+  +l = sc.tm.low(sc.tm(s))
+  Bool.pick(U32, U32.is_gt(h, l), (h - l : U32), 1)
+
+# copy mode begun: the chat's rows, all of them drawn (the blocks drawn on
+# the way kept so), as the screen shows them now
+def sc.cp.begin(+s: sc.S) -> sc.S:
+  +focus = sc.focus(s)
+  +g = sc.gather(sc.vw(s), True{}, sc.shows.head(sc.vw(s), focus), sc.top(), 0, [], [], sc.w(s), sc.home(s), focus)
+  +c = sc.cp.begin.of(g, sc.off(s), sc.cp.room(s))
+  Bool.pick(sc.S, U32.is_eq(sc.cp.n(c), 0), sc.dirty(sc.with.hint(s, "the chat is empty: nothing to copy"), 1),
+    sc.dirty(sc.with.hint(sc.with.cp(sc.with.vw(s, sc.g.bs(g)), c), sc.cp.hint()), 2))
+
+# C-x o (the key after C-x given to the input, which only ends the C-x) or
+# C-SPC on an empty input (the input's mark left as it was)
+def sc.cp.enter(key: K.ky.Key, +s: sc.S) -> sc.S:
+  match key:
+    case K.ky.Char{111}:
+      sc.cp.begin(sc.edit(s, key))
+    case _:
+      sc.cp.begin(s)
+
+# leaving: the chat scrolled where the copy's view was
+def sc.cp.leave(+s: sc.S) -> sc.S:
+  +c = sc.cp(s)
+  +n = sc.cp.n(c)
+  +off = (n - U32.min(n, (sc.cp.top(c) + sc.cp.room(s) : U32)) : U32)
+  sc.dirty(sc.with.hint(sc.with.off(sc.with.cp(s, sc.cp.none()), off), ""), 2)
+
+def sc.cp.copied(leave: Bool, +s: sc.S, +h: String) -> sc.S:
+  match leave:
+    case True{}:
+      sc.with.hint(sc.cp.leave(s), h)
+    case False{}:
+      sc.dirty(sc.with.hint(s, h), 2)
+
+# M-w (or the mouse's let go): the region onto the clipboard, as a drag's
+# copy, and copy mode left (leave: else it stays)
+def sc.cp.copy(+s: sc.S, +leave: Bool) -> IO(sc.S):
+  +text = sc.cp.text(sc.cp(s))
+  Bool.pick(IO(sc.S), sc.cp.empty(sc.cp(s)), IO.pure(sc.S, sc.dirty(sc.with.hint(s, P.pp.paint("1;33", "no region: C-SPC sets the mark, then move the point")), 1)),
+    IO.bind(S.mu.Out, sc.S, S.mu.run("sh", ["-c", sc.clip()], text, 4096, 5000), o => IO.pure(sc.S, sc.cp.copied(leave, s, sc.copied.of(o, List.length(&2, String, P.pp.split(text)))))))
+
+# a press on the chat: the point there, and the mark (a drag makes the
+# region); under the chat, nothing
+def sc.cp.press(+s: sc.S, +x: U32, +y: U32) -> sc.S:
+  +c = sc.cp(s)
+  +t = sc.cp.room(s)
+  +r = sc.cp.at.y(c, y, t)
+  +col = U32.min((x - U32.min(x, 1) : U32), sc.cp.wd(c, r))
+  Bool.pick(sc.S, U32.is_gt(y, t), s, sc.dirty(sc.with.cp(s, sc.cp.with.held(sc.cp.with.mark(sc.cp.to(c, r, col, col), True{}, r, col), True{}, y)), 2))
+
+# a drag, the button held: the point after the character under the pointer
+def sc.cp.drag.to(+s: sc.S, +x: U32, +y: U32) -> sc.S:
+  +c = sc.cp(s)
+  +r = sc.cp.at.y(c, y, sc.cp.room(s))
+  +col = U32.min(x, sc.cp.wd(c, r))
+  Bool.pick(sc.S, sc.cp.held(c), sc.dirty(sc.with.cp(s, sc.cp.with.held(sc.cp.to(c, r, col, col), True{}, y)), 2), s)
+
+# the let go: a region copied, and copy mode left (as tmux's does); none (a
+# click), the point moved there, the mark off
+def sc.cp.up(+s: sc.S) -> IO(sc.S):
+  +c = sc.cp(s)
+  +c2 = sc.cp.with.held(c, False{}, 0)
+  Bool.pick(IO(sc.S), Bool.not(sc.cp.held(c)), IO.pure(sc.S, s),
+    Bool.pick(IO(sc.S), sc.cp.empty(c), IO.pure(sc.S, sc.dirty(sc.with.cp(s, sc.cp.with.mark(c2, False{}, 0, 0)), 2)), sc.cp.copy(sc.with.cp(s, c2), True{})))
+
+# a tick, the button held on the chat's top row or under its last: it scrolls
+def sc.cp.edge(+s: sc.S) -> sc.S:
+  +c = sc.cp(s)
+  Bool.pick(sc.S, Bool.and(sc.cp.on(c), sc.cp.held(c)), sc.dirty(sc.with.cp(s, sc.cp.edge.of(c, sc.cp.room(s))), 2), s)
+
+def sc.cp.wheel(+s: sc.S, +up: Bool) -> sc.S:
+  sc.dirty(sc.with.cp(s, sc.cp.wheel.of(sc.cp(s), up, sc.cp.room(s))), 2)
+
+# a drag over the chat (out of copy mode) held on its top row or under its
+# last: copy mode, the selection so far its region (the mark where the
+# press was, the point under the pointer), the button still held (a tick
+# scrolls)
+def sc.cp.from.sel(+s: sc.S, +z: sc.Sel, +x: U32, +y: U32) -> sc.S:
+  +t = sc.cp.room(s)
+  +s1 = sc.cp.begin(sc.with.z(s, sc.sel.off(z)))
+  +c = sc.cp(s1)
+  +my = sc.cp.at.y(c, sc.sel.y0(z), t)
+  +mx = U32.min((sc.sel.x0(z) - U32.min(sc.sel.x0(z), 1) : U32), sc.cp.wd(c, my))
+  +r = sc.cp.at.y(c, y, t)
+  +col = U32.min(x, sc.cp.wd(c, r))
+  Bool.pick(sc.S, sc.cp.on(c), sc.dirty(sc.with.cp(s1, sc.cp.with.held(sc.cp.with.mark(sc.cp.to(c, r, col, col), True{}, my, mx), True{}, y)), 2), s1)
+
+def sc.drag.out(+s: sc.S, +x: U32, +y: U32) -> sc.S:
+  +z = sc.z(s)
+  +out = Bool.and(sc.sel.on(z), Bool.or(U32.is_le(y, 1), U32.is_gt(y, sc.cp.room(s))))
+  Bool.pick(sc.S, out, sc.cp.from.sel(s, z, x, y), sc.drag(s, x, y))
+
+# a key in copy mode: 1 to 12 a move (sc.cp.move), 13 C-SPC, 14 M-w (C-w,
+# Enter, y), 15 C-g, 16 q or Esc, 17 the wheel up, 18 down, 19 a press, 20 a
+# drag, 21 a let go, 22 C-l, 0 any other (nothing)
+def sc.cp.key.k(key: K.ky.Key) -> Nat:
+  match key:
+    case K.ky.Ctrl{102}:
+      1n
+    case K.ky.Nav{3, m}:
+      1n
+    case K.ky.Ctrl{98}:
+      2n
+    case K.ky.Nav{4, m}:
+      2n
+    case K.ky.Ctrl{110}:
+      3n
+    case K.ky.Nav{2, m}:
+      3n
+    case K.ky.Ctrl{112}:
+      4n
+    case K.ky.Nav{1, m}:
+      4n
+    case K.ky.Ctrl{97}:
+      5n
+    case K.ky.Nav{5, m}:
+      5n
+    case K.ky.Ctrl{101}:
+      6n
+    case K.ky.Nav{6, m}:
+      6n
+    case K.ky.Meta{102}:
+      7n
+    case K.ky.Meta{98}:
+      8n
+    case K.ky.Ctrl{118}:
+      9n
+    case K.ky.Nav{8, m}:
+      9n
+    case K.ky.Meta{118}:
+      10n
+    case K.ky.Nav{7, m}:
+      10n
+    case K.ky.Meta{60}:
+      11n
+    case K.ky.Meta{62}:
+      12n
+    case K.ky.Ctrl{64}:
+      13n
+    case K.ky.Meta{119}:
+      14n
+    case K.ky.Ctrl{119}:
+      14n
+    case K.ky.Enter{}:
+      14n
+    case K.ky.Char{121}:
+      14n
+    case K.ky.Ctrl{103}:
+      15n
+    case K.ky.Char{113}:
+      16n
+    case K.ky.Esc{}:
+      16n
+    case K.ky.Mouse{64, x, y, up}:
+      17n
+    case K.ky.Mouse{65, x, y, up}:
+      18n
+    case K.ky.Mouse{0, x, y, False{}}:
+      19n
+    case K.ky.Mouse{32, x, y, up}:
+      20n
+    case K.ky.Mouse{0, x, y, True{}}:
+      21n
+    case K.ky.Ctrl{108}:
+      22n
+    case _:
+      0n
+
+def sc.cp.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
+  match k:
+    case 0n:
+      IO.pure(sc.S, s)
+    case 13n:
+      IO.pure(sc.S, sc.dirty(sc.with.cp(s, sc.cp.mark(sc.cp(s))), 2))
+    case 14n:
+      sc.cp.copy(s, True{})
+    case 15n:
+      IO.pure(sc.S, Bool.pick(sc.S, sc.cp.mk(sc.cp(s)), sc.dirty(sc.with.cp(s, sc.cp.with.mark(sc.cp(s), False{}, 0, 0)), 2), sc.cp.leave(s)))
+    case 16n:
+      IO.pure(sc.S, sc.cp.leave(s))
+    case 17n:
+      IO.pure(sc.S, sc.cp.wheel(s, True{}))
+    case 18n:
+      IO.pure(sc.S, sc.cp.wheel(s, False{}))
+    case 19n:
+      IO.pure(sc.S, sc.cp.press(s, sc.mouse.x(key), sc.mouse.y(key)))
+    case 20n:
+      IO.pure(sc.S, sc.cp.drag.to(s, sc.mouse.x(key), sc.mouse.y(key)))
+    case 21n:
+      sc.cp.up(s)
+    case 22n:
+      IO.pure(sc.S, sc.dirty(s, 2))
+    case _:
+      IO.pure(sc.S, sc.dirty(sc.with.cp(s, sc.cp.move(k, sc.cp(s), sc.cp.room(s))), 2))
+
 # Events ------------------------------------------------------------------------
 
 # the mouse moved (mode 1003, no button held): over a misspelled word of the
@@ -3280,7 +3811,7 @@ def sc.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
     case 16n:
       IO.pure(sc.S, sc.with.z(s, sc.sel.press(sc.z(s), sc.mouse.x(key), sc.mouse.y(key))))
     case 18n:
-      IO.pure(sc.S, sc.drag(s, sc.mouse.x(key), sc.mouse.y(key)))
+      IO.pure(sc.S, sc.drag.out(s, sc.mouse.x(key), sc.mouse.y(key)))
     case 19n:
       sc.up(sc.up.k(sc.z(s)), s, sc.mouse.x(key), sc.mouse.y(key))
     case 20n:
@@ -3315,14 +3846,18 @@ def sc.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
       sc.mode.flip(s)
     case 36n:
       sc.em.toggle(s)
+    case 39n:
+      IO.pure(sc.S, sc.cp.enter(key, s))
     case _:
       IO.pure(sc.S, s)
 
-# a key after C-x: the input's (the mouse as ever)
+# a key after C-x: the input's (the mouse as ever), but o: copy mode (39)
 def sc.key.cx.k(key: K.ky.Key) -> Nat:
   match key:
     case K.ky.Mouse{b, x, y, up}:
       17n
+    case K.ky.Char{111}:
+      39n
     case _:
       0n
 
@@ -3448,8 +3983,17 @@ def sc.key.on(on: Bool, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
       +now = Bool.not(Bool.and(List.is_empty(&2, String, sc.st.wait(st)), List.is_empty(&2, String, sc.st.sent(st))))
       sc.key.idle(sc.fd.start(key, Maybe.is_some(&2, String, D.ed.find(sc.ed(s))), now), s, key)
 
+def sc.key.cp(on: Bool, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
+  match on:
+    case True{}:
+      sc.cp.key.go(sc.cp.key.k(key), s, key)
+    case False{}:
+      sc.key.on(sc.fd.on(sc.fd(s)), s, key)
+
+# a key: copy mode's, if it is on (see Copy mode); else the search's, if
+# one is on; else as ever
 def sc.key(+s: sc.S, +key: K.ky.Key) -> IO(sc.S):
-  sc.key.on(sc.fd.on(sc.fd(s)), s, key)
+  sc.key.cp(sc.cp.on(sc.cp(s)), s, key)
 
 # The spellcheck ------------------------------------------------------------------
 #
@@ -3549,7 +4093,7 @@ def sc.tick(+s: sc.S) -> IO(sc.S):
   do IO<sc.S>:
     now : Nat <- IO.now()
     ws : U32 <- S.mu.winsize()
-    +s1 : sc.S = sc.size(sc.with.now(s, now), ws)
+    +s1 : sc.S = sc.cp.edge(sc.size(sc.with.now(s, now), ws))
     +live : Bool = Bool.or(Bool.or(sc.st.busy(sc.st(s1)), Maybe.is_some(&2, sc.Blk, sc.running(sc.blks(s1)))), Bool.not(List.is_empty(&2, String, sc.st.agents(sc.st(s1)))))
     +s2 : sc.S <- sc.phone(Bool.not(U32.is_eq(sc.w(s), sc.w(s1))), Bool.pick(sc.S, live, sc.dirty(s1, 1), s1))
     +s3 : sc.S <- sc.em.look(s2)
@@ -3694,7 +4238,7 @@ def sc.run(+hub: Chan(E.ev.Ev), +me: Chan(sc.In), +home: String, +hfile: String,
     ws : U32 <- S.mu.winsize()
     hist : List<&2, String> <- sc.hist.load(hfile)
     now : Nat <- IO.now()
-    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile, dir}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, "", [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none()}, sc.sel.none([]), Sp.sp.new(), sc.em.none()}, ws)
+    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile, dir}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, "", [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none()}, sc.sel.none([]), Sp.sp.new(), sc.em.none(), sc.cp.none()}, ws)
     Unit <- IO.spawn(Unit, sc.reader(me))
     Unit <- IO.spawn(Unit, sc.ticker(sc.fuel(), me, Done{Unit{}}))
     +s0p : sc.S <- sc.phone(True{}, s0)
