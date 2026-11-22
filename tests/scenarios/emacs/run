@@ -3,7 +3,8 @@
 # (emacs/mugen.el, $MUGEN_EL) finds this mugen by its lock and writes its
 # asks into run/emacs/in, and mugen (pipe mode: no screen) takes a message
 # as a line typed, newlines and all; the velocity (Shift-Tab's, C-c C-v) as
-# /effort next (medium, the default, to high); a stop as /stop. Each ask's
+# /speed next (slow, the default, to fast; the effort stays medium); a stop
+# as /stop. Each ask's
 # file is gone once read.
 e() { emacs -Q --batch -L "$MUGEN_EL" -l mugen --eval "$1" > /dev/null 2>&1 || echo "emacs failed: $1" >&2; }
 ( sleep 2

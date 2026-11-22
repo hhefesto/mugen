@@ -951,8 +951,8 @@ def ed.key(+e: ed.Ed, +key: K.ky.Key) -> ed.Ed:
 # the commands (the first word of each; Help.bend names every one), and
 # what may follow some
 def ed.words() -> List<&2, String>:
-  List.append(&2, String, ["/help", "/quit", "/stop", "/now", "/goal", "/halt", "/model", "/effort", "/status", "/tree", "/export", "/plan", "/auto", "/login", "/restart", "/ana", "/version", "/mouse", "/image", "/spell", "/words",
-    "/model opus-5.5", "/model sonnet-5.5", "/model haiku-5.5", "/effort low", "/effort medium", "/effort high", "/effort xhigh", "/effort max", "/effort next", "/spell on", "/spell off", "/words add", "/words rm"], Hl.hl.cmds())
+  List.append(&2, String, ["/help", "/quit", "/stop", "/now", "/goal", "/halt", "/model", "/effort", "/speed", "/status", "/tree", "/export", "/plan", "/auto", "/login", "/restart", "/ana", "/version", "/mouse", "/image", "/spell", "/words",
+    "/model opus-5.5", "/model sonnet-5.5", "/model haiku-5.5", "/effort low", "/effort medium", "/effort high", "/effort xhigh", "/effort max", "/effort next", "/speed slow", "/speed fast", "/speed next", "/spell on", "/spell off", "/words add", "/words rm"], Hl.hl.cmds())
 
 def ed.starting(ws: List<&2, String>, +p: String) -> List<&2, String>:
   match ws:

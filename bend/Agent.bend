@@ -1104,7 +1104,7 @@ def ag.cc.run(+env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
     +sid : String = Bool.pick(String, keep, u, "")
     +debug : String <- Bool.pick(IO(String), keep, C.cc.debug.file(cc, ag.cc.name(ag.who(env)), u), IO.pure(String, ""))
     +tools : String = Bool.pick(String, U32.is_eq(ag.ask.searches(ask), 0), "", "WebSearch")
-    +run : C.cc.Run = C.cc.Run{A.ap.pick.id(p), A.ap.pick.effort(p), ctl ++ ".cc.system", tools, C.cc.mcp(ctl), sid, debug, False{}}
+    +run : C.cc.Run = C.cc.Run{A.ap.pick.id(p), A.ap.pick.effort(p), ctl ++ ".cc.system", tools, C.cc.mcp(ctl), sid, debug, False{}, String.eq(A.ap.pick.speed(p), "fast")}
     o : S.mu.Out <- C.cc.start(cc, ctl, cwd, C.cc.args(cc, run))
     Unit <- ag.cc.failed(Bool.not(U32.is_eq(ag.out.status(o), 0)), ctl)
     +ch : Chan(ag.Cv) <- Chan.new(ag.Cv, 4096)

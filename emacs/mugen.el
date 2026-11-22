@@ -2,7 +2,7 @@
 
 ;; Copyright 2026 hhefesto
 ;; Author: hhefesto
-;; Version: 0.24.0
+;; Version: 0.25.0
 ;; Package-Requires: ((emacs "28.1"))
 ;; Keywords: tools, convenience
 ;; URL: https://github.com/hhefesto/mugen
@@ -72,10 +72,13 @@
   "Dates and the header's quieter words.")
 
 (defconst mugen-efforts '("low" "medium" "high" "xhigh" "max")
-  "The velocities, the fastest answers first (mugen's /effort).")
+  "The efforts, the fastest answers first (mugen's /effort).")
+
+(defconst mugen-speeds '("slow" "fast")
+  "The speeds, round (mugen's /speed and Shift-Tab; fast is fast mode).")
 
 (defconst mugen-commands
-  '("/status" "/help" "/goal " "/halt" "/model " "/effort " "/plan" "/auto"
+  '("/status" "/help" "/goal " "/halt" "/model " "/effort " "/speed " "/plan" "/auto"
     "/now" "/stop" "/version" "/tree" "/export" "/login" "/restart")
   "mugen's commands, for \\[mugen-command].")
 
@@ -258,15 +261,22 @@ A message is a line, or a JSON string where a line would not do."
   (message "mugen: sends the waiting messages now"))
 
 (defun mugen-velocity (&optional pick)
-  "Go round mugen's velocity: the next effort (mugen's Shift-Tab).
-With a prefix argument PICK, pick the effort by name."
+  "Go round mugen's speed, the effort staying (mugen's Shift-Tab).
+With a prefix argument PICK, pick the speed by name."
   (interactive "P")
   (let* ((conn (mugen--need))
-         (now (alist-get 'effort (plist-get conn :state)))
-         (to (if pick (completing-read "mugen effort (low answers fastest): " mugen-efforts nil t) "")))
+         (st (plist-get conn :state))
+         (now (alist-get 'speed st))
+         (effort (or (alist-get 'effort st) "?"))
+         (to (if pick (completing-read "mugen speed (fast is fast mode): " mugen-speeds nil t) "")))
     (mugen--ask "velocity" :to to)
-    (message "mugen: effort %s (was %s)"
-             (if (string-empty-p to) (mugen--next-effort now) to) (or now "?"))))
+    (message "mugen: %s %s (was %s %s)"
+             effort (if (string-empty-p to) (mugen--next-speed now) to) effort (or now "?"))))
+
+(defun mugen--next-speed (s)
+  "The speed after S, round (bend/Emacs.bend em.speed.next)."
+  (let ((rest (cdr (member s mugen-speeds))))
+    (if rest (car rest) (car mugen-speeds))))
 
 (defun mugen--next-effort (e)
   "The effort after E, round (bend/Emacs.bend em.next)."
@@ -538,8 +548,8 @@ It runs in a new window of the running tmux, or a new session \"mugen\"."
     ("M-r"       mugen-history-search    "pick a message sent before")
     ("C-c C-k"   mugen-stop              "stop mugen's turn (mugen's C-g)")
     ("C-c C-s"   mugen-now               "send the waiting messages now (mugen's C-s)")
-    ("<backtab>" mugen-velocity          "the velocity, round: low (fastest) … max (mugen's Shift-Tab)")
-    ("C-c C-v"   mugen-velocity          "the same; C-u C-c C-v picks the effort by name")
+    ("<backtab>" mugen-velocity          "the speed, round: slow, fast, the effort staying (mugen's Shift-Tab)")
+    ("C-c C-v"   mugen-velocity          "the same; C-u C-c C-v picks the speed by name")
     ("C-c C-p"   mugen-plan-toggle       "plan or auto mode (mugen's M-m)")
     ("C-c C-e"   mugen-emacs-mode-toggle "emacs mode: mugen's own input shows this buffer (mugen's M-e)")
     ("C-c /"     mugen-command           "a mugen command: /status, /goal …, /model …")
@@ -564,7 +574,7 @@ It runs in a new window of the running tmux, or a new session \"mugen\"."
    "Its own input keeps working; both at once.\n\n"
    (mapconcat (lambda (k) (format "  %-11s %s" (car k) (nth 2 k))) mugen--keys "\n")
    "\n\nIn *mugen chat* (C-c C-l): n and p go from message to message, g reads it anew, q closes.\n"
-   "In mugen itself: Shift-Tab the velocity, M-m plan or auto, M-e gives Emacs the input (or takes it back).\n"
+   "In mugen itself: Shift-Tab the speed, M-m plan or auto, M-e gives Emacs the input (or takes it back).\n"
    "The header line says how mugen is: version, model, effort and speed, mode, whether it works.\n"
    "If no mugen runs, M-x mugen says why; s there (or M-x mugen-start) starts one in tmux.\n"
    "Manual: docs/emacs.md in mugen's source (~/src/mugen/docs/emacs.md).\n"))

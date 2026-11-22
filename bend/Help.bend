@@ -95,8 +95,9 @@ def hl.modes() -> String:
     "- `/plan`: plan mode, mugen reads and proposes, changing nothing. `/auto`: auto mode, it runs its tools as it needs them. `M-m` switches between them; the status line shows which.",
     "- `/model LABEL`: `opus-5.5`, `sonnet-5.5`, `haiku-5.5`, or a model id.",
     "- `/effort low|medium|high|xhigh|max`: how hard it thinks; `/effort next` the one after.",
-    "- `Shift-Tab` goes round the velocity, how soon Claude answers: the effort, `low` (the fastest answers, the least thinking), `medium`, `high`, `xhigh`, `max` (the slowest, the most thought), then `low` again. A line under the chat says what it is now and what comes next.",
-    "- The status line says the model, then its effort and its speed (`opus-5.5 · xhigh slow`): the speed is `MUGEN_PICK`'s third part, `slow` or `fast` (the API's fast mode; on Claude Code it is only said).",
+    "- `/speed slow|fast`: how fast its answer comes (`fast` is the API's fast mode, each token costing more); `/speed next` the other one, `/speed` alone says which.",
+    "- `Shift-Tab` goes round the speed, the effort staying: at `xhigh`, `xhigh slow`, `xhigh fast`, then `xhigh slow` again. A line under the chat says what it is now and what comes next. The effort changes by `/effort` (till 0.25.0 `Shift-Tab` went round the effort).",
+    "- The status line says the model, then its effort and its speed (`opus-5.5 · xhigh slow`): the speed is `MUGEN_PICK`'s third part, `slow` or `fast` (the API's fast mode; on Claude Code its `--fast-mode`) at first, then what `Shift-Tab` or `/speed` made it.",
     "- `/goal TEXT` and `/halt`: `/help working`.",
     "- `/status`: the account, the plan's limits, the chat and its view, the model and the mode, the summaries and the agents."])
 
@@ -124,7 +125,8 @@ def hl.commands() -> String:
     "- `/stop [NAME]`: stop the turn, or one agent (`!`: your command); `C-g`",
     "- `/now`: send the waiting messages now; `C-s`",
     "- `/goal TEXT`, `/halt`: set a goal mugen works toward, or drop it (`/goal clear`, `/goal off` drop it too)",
-    "- `/model LABEL`, `/effort LEVEL`: the chat's model and its effort (`/effort next`, or `Shift-Tab`, the one after)",
+    "- `/model LABEL`, `/effort LEVEL`: the chat's model and its effort (`/effort next` the one after)",
+    "- `/speed slow|fast`: the chat's speed (`/speed next`, or `Shift-Tab`, the other one)",
     "- `/plan`, `/auto`: plan mode, auto mode; `M-m`",
     "- `/status`: the account, limits, view, model, mode, summaries and agents",
     "- `/login`: sign Claude Code in again, to switch accounts; `/login CODE` gives it the code its page shows (`/help setup`)",
@@ -156,7 +158,7 @@ def hl.emacs() -> String:
   hl.lines([
     "## Emacs",
     "- In Emacs, `M-x mugen` opens a buffer to write mugen's messages in, beside this input: it finds this mugen by `$MUGEN_DIR/lock`, and says what to do if none runs. Both work at once: what you send from there comes as if typed here, into the history too, and what you write here stays as it is.",
-    "- There `C-c C-c` sends, `C-c C-k` stops mugen (as `C-g` here), `C-c C-s` sends the waiting messages now, `S-TAB` (or `C-c C-v`) goes round the velocity, `C-c C-p` switches plan and auto, `C-c C-l` shows the chat, `C-c ?` lists every key.",
+    "- There `C-c C-c` sends, `C-c C-k` stops mugen (as `C-g` here), `C-c C-s` sends the waiting messages now, `S-TAB` (or `C-c C-v`) goes round the speed, `C-c C-p` switches plan and auto, `C-c C-l` shows the chat, `C-c ?` lists every key.",
     "- **Emacs mode**: `C-c C-e` in Emacs, or `M-e` here once an Emacs came, hands this input to Emacs. The input then shows what you write there, as you write it, under a pencil (`✎ emacs` in the status line); your own text waits aside. `M-e` again, typing here (mugen-web's typing too), `C-c C-e` there or leaving Emacs gives it back as it was (what you type then goes in after it).",
     "- Every other key here works as ever in emacs mode: scrolling, `C-g`, `C-s`, `Shift-Tab`, `M-m`, searching, leaving."])
 
@@ -165,7 +167,7 @@ def hl.topics() -> List<&2, hl.Topic>:
    hl.Topic{"working", "while mugen works: waiting messages, `↑`, `C-s`, `C-g`, goals", hl.working()},
    hl.Topic{"reading", "scrolling, `Home` and `End`, folding, selecting to copy", hl.reading()},
    hl.Topic{"spell", "the spellcheck, and your words (`M-a`, `/words`)", hl.spell()},
-   hl.Topic{"modes", "plan and auto (`M-m`), the velocity (`Shift-Tab`), the model, the effort", hl.modes()},
+   hl.Topic{"modes", "plan and auto (`M-m`), the speed (`Shift-Tab`), the model, the effort", hl.modes()},
    hl.Topic{"emacs", "writing from Emacs (`M-x mugen`), emacs mode (`M-e`)", hl.emacs()},
    hl.Topic{"agents", "the agents' tabs", hl.agents()},
    hl.Topic{"shell", "`!COMMAND`, your own shell commands", hl.shell()},
@@ -192,7 +194,7 @@ def hl.index() -> String:
     "- `PgUp`, `PgDn` and the wheel scroll; on an empty input `Home` goes to the top, `End` to the end",
     "- `M-p` and `M-n` (or `M-↑` and `M-↓`) go to mugen's answer before and after, past its thoughts and tools",
     "- a click folds or opens a block; `M-o` all of them",
-    "- `Shift-Tab` goes round the velocity (the effort: `low` answers fastest, `max` thinks most); `M-m` switches plan and auto mode",
+    "- `Shift-Tab` goes round the speed (`slow`, `fast`: the effort stays, `/effort` changes it); `M-m` switches plan and auto mode",
     "- `M-e` hands the input to Emacs (`M-x mugen` there) and takes it back",
     "- `M-s` fixes a red word; `M-a` adds it to your words",
     "- `Esc Esc` leaves (what runs goes on at the next start)",

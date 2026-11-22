@@ -1776,7 +1776,8 @@ def hb.cmd.code(+w: String) -> Nat:
     Bool.pick(Nat, String.eq(w, "/halt"), 4n, Bool.pick(Nat, String.eq(w, "/goal"), 5n, Bool.pick(Nat, String.eq(w, "/model"), 6n,
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
         Bool.pick(Nat, String.eq(w, "/tree"), 11n, Bool.pick(Nat, String.eq(w, "/plan"), 12n, Bool.pick(Nat, String.eq(w, "/auto"), 13n, Bool.pick(Nat, String.eq(w, "/now"), 14n,
-          Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))
+          Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
+            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))
 
 def hb.pick.json(p: A.ap.Pick) -> J.Json:
   match p:
@@ -1954,6 +1955,11 @@ def hb.with.effort(p: A.ap.Pick, +e2: String) -> A.ap.Pick:
   match p:
     case A.ap.Pick{m, e, sp}:
       A.ap.Pick{m, e2, sp}
+
+def hb.with.speed(p: A.ap.Pick, +sp2: String) -> A.ap.Pick:
+  match p:
+    case A.ap.Pick{m, e, sp}:
+      A.ap.Pick{m, e, sp2}
 
 # Late messages ---------------------------------------------------------------------
 #
@@ -2540,6 +2546,11 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
       Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/ana needs one: /ana <task>."), hb.bang(s, hb.ana.cmd(rest)))
     case 20n:
       hb.tell.user(s, "mugen " ++ hb.cfg.version(hb.cfg(s)))
+    case 21n:
+      +sp = Bool.pick(String, String.eq(rest, "next"), Em.em.speed.next(A.ap.pick.speed(hb.pick(s))), rest)
+      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "the chat's speed is " ++ A.ap.pick.speed(hb.pick(s)) ++ " (/speed slow, /speed fast, /speed next or Shift-Tab)"),
+        Bool.pick(IO(hb.S), hb.has(Em.em.speeds(), sp), hb.set.pick(s, hb.with.speed(hb.pick(s), sp)),
+          hb.tell.user(s, "/speed takes one of " ++ T.tx.join(Em.em.speeds(), ", ") ++ " (or next)")))
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
@@ -2800,7 +2811,7 @@ def hb.state.send(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S) -> IO(Unit):
   match m:
     case Some{+c}:
       +what = hb.ui.what(hb.ui(s))
-      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s), A.ap.pick.effort(hb.pick(s))}})
+      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s), A.ap.pick.effort(hb.pick(s)), A.ap.pick.speed(hb.pick(s))}})
     case None{}:
       IO.pure(Unit, Unit{})
 
@@ -3086,7 +3097,7 @@ def hb.screen.open(on: Bool, +c: hb.Cfg, +inbox: Chan(E.ev.Ev)) -> IO(Maybe<&2, 
 # Emacs (Emacs.bend): its asks in run/emacs/in, looked for five times a
 # second (a computation of its own), each handed to the screen; with no
 # screen, its messages are lines as typed, its stop, now and velocity the
-# commands they are (/stop, /now, /effort), and the rest let be
+# commands they are (/stop, /now, /speed), and the rest let be
 def hb.em.line(a: Em.em.Ask) -> String:
   match a:
     case Em.em.Send{+t}:
@@ -3096,7 +3107,7 @@ def hb.em.line(a: Em.em.Ask) -> String:
     case Em.em.Now{}:
       "/now"
     case Em.em.Velocity{+to}:
-      "/effort " ++ Bool.pick(String, String.is_empty(to), "next", to)
+      "/speed " ++ Bool.pick(String, String.is_empty(to), "next", to)
     case _:
       ""
 

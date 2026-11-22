@@ -8,8 +8,8 @@ import ../Screen.bend as Sc
 
 # Emacs's way in (Emacs.bend) and the keys around it (Screen.bend): each
 # ask an Emacs writes read as what it is (and what isn't one as Bad); the
-# velocity's round (Shift-Tab, /effort next); the screen's keys for it
-# (Shift-Tab the velocity, M-m plan or auto, M-e emacs mode); what emacs
+# effort's round (/effort next) and the speed's (Shift-Tab, /speed next);
+# the screen's keys for it (Shift-Tab the speed, M-m plan or auto, M-e emacs mode); what emacs
 # mode lets through and what it keeps for Emacs; the status line's effort
 # and speed; then, on a dir of its own (argv's first, made fresh), the asks
 # taken from run/emacs/in in their names' order, whole ones only, their
@@ -64,6 +64,13 @@ def round(n: Nat, +e: String) -> String:
     case 1n+p:
       e ++ " " ++ round(p, Em.em.next(e))
 
+def sround(n: Nat, +sp: String) -> String:
+  match n:
+    case 0n:
+      sp
+    case 1n+p:
+      sp ++ " " ++ sround(p, Em.em.speed.next(sp))
+
 def cases() -> List<&2, T>:
   [T{"hello", rd("{\"do\":\"hello\",\"pid\":4242}"), "hello 4242"},
    T{"bye", rd("{\"do\":\"bye\",\"pid\":7}"), "bye 7"},
@@ -83,11 +90,15 @@ def cases() -> List<&2, T>:
    T{"no JSON", rd("hello"), "bad: no JSON: hello"},
    T{"the velocity's round", round(6n, "low"), "low medium high xhigh max low medium"},
    T{"after none of them: low", Em.em.next("turbo"), "low"},
+   T{"the speed's round (Shift-Tab)", sround(4n, "slow"), "slow fast slow fast slow"},
+   T{"after no speed: slow", Em.em.speed.next("turbo"), "slow"},
+   T{"the speeds", String.join(Em.em.speeds(), " "), "slow fast"},
+   T{"every speed says how it answers", Bool.pick(String, Bool.or(String.is_empty(Em.em.speed.feel("slow")), String.is_empty(Em.em.speed.feel("fast"))), "no", "yes"), "yes"},
    T{"every effort says how it answers", Bool.pick(String, String.is_empty(String.concat([Em.em.feel("low"), "|", Em.em.feel("medium"), "|", Em.em.feel("high"), "|", Em.em.feel("xhigh"), "|", Em.em.feel("max")])), "no", Bool.pick(String, Bool.or(String.is_empty(Em.em.feel("max")), String.is_empty(Em.em.feel("low"))), "no", "yes")), "yes"},
    T{"a whole ask's name", Bool.pick(String, Em.em.whole("0001795400000000-0001.json"), "yes", "no"), "yes"},
    T{"one being written", Bool.pick(String, Em.em.whole(".0001795400000000-0001.json"), "yes", "no"), "no"},
    T{"not an ask", Bool.pick(String, Em.em.whole("notes.txt"), "yes", "no"), "no"},
-   T{"key: Shift-Tab, the velocity", act(K.ky.BackTab{}), "27"},
+   T{"key: Shift-Tab, the speed", act(K.ky.BackTab{}), "27"},
    T{"key: M-m, plan or auto", act(K.ky.Meta{109}), "35"},
    T{"key: M-e, emacs mode", act(K.ky.Meta{101}), "36"},
    T{"emacs mode: an edit takes the input back, then edits", gate(True{}, 0n, False{}), "37"},
@@ -100,7 +111,7 @@ def cases() -> List<&2, T>:
    T{"emacs mode: C-g stops mugen", gate(True{}, 4n, False{}), "4"},
    T{"emacs mode: C-s sends now", gate(True{}, 5n, False{}), "5"},
    T{"emacs mode: PgUp scrolls", gate(True{}, 10n, False{}), "10"},
-   T{"emacs mode: Shift-Tab, the velocity", gate(True{}, 27n, False{}), "27"},
+   T{"emacs mode: Shift-Tab, the speed", gate(True{}, 27n, False{}), "27"},
    T{"emacs mode: M-m", gate(True{}, 35n, False{}), "35"},
    T{"emacs mode: M-e gives the input back", gate(True{}, 36n, False{}), "36"},
    T{"not in emacs mode: an edit is an edit", gate(False{}, 0n, False{}), "0"},

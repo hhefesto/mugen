@@ -27,7 +27,7 @@ Emacs (`"emacs": 1`). For another chat, set `mugen-dir`.
 | `M-r` | pick a message sent before | `M-r` |
 | `C-c C-k` | stop mugen's turn | `C-g` |
 | `C-c C-s` | send the waiting messages now | `C-s` |
-| `S-TAB`, `C-c C-v` | the velocity, round (`C-u C-c C-v`: pick it) | `Shift-Tab` |
+| `S-TAB`, `C-c C-v` | the speed, round (`C-u C-c C-v`: pick it) | `Shift-Tab` |
 | `C-c C-p` | plan or auto mode | `M-m` |
 | `C-c C-e` | emacs mode on or off (below) | `M-e` |
 | `C-c /` | any command: `/status`, `/goal …`, `/model …` | |
@@ -43,11 +43,13 @@ waiting, and `✎` while Emacs writes mugen's input.
 
 ## Velocity
 
-`Shift-Tab` in mugen (`S-TAB` here) goes round the chat's effort, how long
-Claude thinks before it answers: `low` (the fastest answers) → `medium`
-(the default) → `high` → `xhigh` → `max` (the slowest, the most thought)
-→ `low`. It is `/effort next`; `/effort LEVEL` names one. Plan and auto
-moved from `Shift-Tab` to `M-m`.
+`Shift-Tab` in mugen (`S-TAB` here) goes round the chat's speed, the
+effort staying: `xhigh slow` → `xhigh fast` → `xhigh slow`. `fast` is the
+API's fast mode (Claude Code's `--fast-mode on`): the answer comes faster,
+each token costs more. It is `/speed next`; `/speed slow|fast` names one.
+The effort (`low` … `max`, how long Claude thinks) changes by `/effort
+LEVEL` or `/effort next`; till 0.25.0 `Shift-Tab` went round it. Plan and
+auto moved from `Shift-Tab` to `M-m` in 0.24.0.
 
 ## Emacs mode
 

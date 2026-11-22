@@ -2,6 +2,19 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.25.0 (2026-11-22)
+
+- `Shift-Tab` goes round the speed, not the effort (the user: "Shift-Tab
+  to change speeds, not effort level"): at `xhigh`, `xhigh slow` →
+  `xhigh fast` → `xhigh slow`; the line under the chat says what it means
+  and what comes next. Emacs's `S-TAB`/`C-c C-v` the same (`C-u C-c C-v`
+  picks the speed). The effort changes by `/effort` alone.
+- `/speed slow|fast|next` sets the chat's speed and keeps it (as `/effort`
+  and `/model`, in the memory's kept pick); `/speed` alone says which.
+- On Claude Code the speed is no longer only said: each call is given
+  `--fast-mode on` or `off` (Claude Code's hidden flag, as its `/fast`).
+  fakeclaude.ts puts `speed: "fast"` in its body, as the API wire does.
+
 ## 0.24.0 (2026-11-22)
 
 - Emacs: `emacs/mugen.el` (the flake's `packages.emacs-mugen`) gives

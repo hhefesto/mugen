@@ -72,6 +72,8 @@ const flag = (name: string) => {
 const system = fs.readFileSync(flag("--system-prompt-file")!, "utf8");
 let model = flag("--model");
 const effort = flag("--effort");
+// fast mode (--fast-mode on, mugen's speed fast): the body says it as the API wire's does
+const fast = flag("--fast-mode") === "on";
 const conf = flag("--mcp-config");
 const env = process.env;
 const sid = flag("--session-id") ?? crypto.randomUUID();
@@ -237,7 +239,7 @@ const turn = async () => {
   let tries = 0;
   let replies = "";
   for (;;) {
-    const body = { model, max_tokens: 128000, system: [{ type: "text", text: system }], output_config: { effort }, ...(chat ? { tools } : {}), messages: structuredClone(messages) };
+    const body = { model, max_tokens: 128000, system: [{ type: "text", text: system }], output_config: { effort }, ...(chat ? { tools } : {}), ...(fast ? { speed: "fast" } : {}), messages: structuredClone(messages) };
     const a = await ask(body);
     // a usage limit hit, as Claude Code says it: the limits rejected till a
     // time (resetsIn seconds from now), its words as a reply, a failed result

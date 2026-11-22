@@ -35,7 +35,7 @@ def em.version() -> U32:
 #   send   {text}         a message (a /command too), as if typed and sent
 #   stop, now             C-g (the turn stopped), C-s (the waiting messages
 #                         sent now)
-#   velocity {to}         Shift-Tab: the next effort, or the one `to` names
+#   velocity {to}         Shift-Tab: the other speed, or the one `to` names
 # Any other is Bad, kept for the hint: what it asked.
 type em.Ask is Data:
   em.Hello{pid: U32}
@@ -149,9 +149,14 @@ def em.take(+dir: String) -> IO(List<&2, em.Ask>):
 
 # Velocity ----------------------------------------------------------------------------
 #
-# Shift-Tab's velocity is the chat's effort: how long Claude thinks before it
-# answers (Claude Code's --effort, the API's output_config). The less, the
-# sooner the answer comes. It goes round, fastest first.
+# The chat's velocity is its effort and its speed ("xhigh slow"). The effort
+# is how long Claude thinks before it answers (Claude Code's --effort, the
+# API's output_config), low to max; /effort sets it, /effort next goes
+# round. The speed is how fast the answer's tokens come: slow (the usual)
+# or fast (the API's fast mode, Claude Code's --fast-mode; more per token).
+# Shift-Tab goes round the speed (the user, 11-22: "Shift-Tab to change
+# speeds, not effort level"), so at xhigh it goes xhigh slow, xhigh fast,
+# xhigh slow; the effort stays.
 
 def em.efforts() -> List<&2, String>:
   ["low", "medium", "high", "xhigh", "max"]
@@ -181,3 +186,15 @@ def em.feel(+e: String) -> String:
       Bool.pick(String, String.eq(e, "high"), "thinks more, answers slower",
         Bool.pick(String, String.eq(e, "xhigh"), "thinks much more, slower still",
           Bool.pick(String, String.eq(e, "max"), "thinks the most, the slowest answers", "")))))
+
+def em.speeds() -> List<&2, String>:
+  ["slow", "fast"]
+
+# the speed after sp, round (Shift-Tab); after one that isn't one, slow
+def em.speed.next(+sp: String) -> String:
+  em.next.go(em.speeds(), sp, "slow")
+
+# what a speed means for the answers, a few words
+def em.speed.feel(+sp: String) -> String:
+  Bool.pick(String, String.eq(sp, "slow"), "the usual pace and price",
+    Bool.pick(String, String.eq(sp, "fast"), "fast mode: the answer comes faster, each token costs more", ""))

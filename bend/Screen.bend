@@ -28,7 +28,7 @@ import ./Emacs.bend as Em
 # Keys: Enter sends; Shift-, Alt-, Ctrl-Enter or C-j make a new line (so
 # does a "\" ending the text); C-s sends the waiting messages now (Hub's
 # /now), and with none it searches; C-g stops mugen's turn; Shift-Tab goes
-# round the velocity (the effort: how long Claude thinks before it answers);
+# round the speed (slow, fast: how fast the answer comes; the effort stays);
 # M-m switches plan and auto mode; M-e hands the input to an Emacs (emacs
 # mode, see Emacs) and takes it back;
 # Esc twice, C-c on an empty input or C-d leave. The terminal comes back as it was on every way out, a signal's
@@ -64,8 +64,9 @@ type sc.Blk is Data:
 # How the hub is: whether mugen works and at what since when; the messages
 # waiting for it, and those handed to its running call (each a line);
 # the status line (SGR in it); the agents at work; plan mode; the effort
+# and the speed
 type sc.St is Data:
-  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool, effort: String}
+  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool, effort: String, speed: String}
 
 # what the screen hears: a key (and when, IO.now), an entry to show, the
 # hub's state, a tick (5 a second), stdin's end, and the hub leaving (the
@@ -158,7 +159,7 @@ type sc.S is Data:
   sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp, em: sc.Em}
 
 def sc.idle() -> sc.St:
-  sc.St{False{}, "", 0n, [], [], "", [], False{}, ""}
+  sc.St{False{}, "", 0n, [], [], "", [], False{}, "", ""}
 
 def sc.em.none() -> sc.Em:
   sc.Em{0, False{}, D.ed.new([]), "", 0n}
@@ -722,60 +723,71 @@ def sc.with.focus(+s: sc.S, +t: String) -> sc.S:
 
 def sc.st.busy(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       b
 
 def sc.st.what(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       w
 
 def sc.st.since(t: sc.St) -> Nat:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       si
 
 def sc.st.wait(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       wa
 
 def sc.st.sent(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       se
 
 def sc.st.line(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       l
 
 def sc.st.agents(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       a
 
 # whether mugen is in plan mode (Hub's /plan), else auto
 def sc.st.plan(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       pl
 
 def sc.st.with.plan(t: sc.St, +p2: Bool) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
-      sc.St{b, w, si, wa, se, l, a, p2, ef}
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+      sc.St{b, w, si, wa, se, l, a, p2, ef, sd}
 
-# the chat's effort (Hub's /effort): the velocity Shift-Tab goes round
+# the chat's effort (Hub's /effort)
 def sc.st.effort(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
       ef
 
 def sc.st.with.effort(t: sc.St, +e2: String) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
-      sc.St{b, w, si, wa, se, l, a, pl, e2}
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+      sc.St{b, w, si, wa, se, l, a, pl, e2, sd}
+
+# the chat's speed (Hub's /speed): what Shift-Tab goes round
+def sc.st.speed(t: sc.St) -> String:
+  match t:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+      sd
+
+def sc.st.with.speed(t: sc.St, +s2: String) -> sc.St:
+  match t:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+      sc.St{b, w, si, wa, se, l, a, pl, ef, s2}
 
 # Blocks -------------------------------------------------------------------------
 
@@ -2701,7 +2713,7 @@ def sc.all(+s: sc.S) -> sc.S:
 # 13 M-> or End on an empty input, 14 the wheel up, 15 down, 16 a press, 17
 # nothing, 18 a drag, 19 a let go, 20 Up on an empty input with messages
 # waiting, 21 M-Left and 22 M-Right with tabs shown, 23 M-s, 24 M-S, 25 M-1
-# to M-9 (the spellcheck's), 27 Shift-Tab (the velocity, round), 28 the mouse moved
+# to M-9 (the spellcheck's), 27 Shift-Tab (the speed, round), 28 the mouse moved
 # (no button held), 29 M-a (a word to your words, or out), 30 M-? (/help),
 # 31 M-Up, M-p or M-{ (mugen's answer before), 32 M-Down, M-n or M-} (the
 # one after), 35 M-m (plan or auto), 36 M-e (emacs mode on or off); 37 is
@@ -3012,26 +3024,27 @@ def sc.mode.flip(+s: sc.S) -> IO(sc.S):
     Unit <- sc.send(s, Bool.pick(String, plan, "/plan", "/auto"))
     return sc.dirty(sc.with.hint(sc.with.st(s, sc.st.with.plan(st, plan)), say), 1)
 
-# Shift-Tab: the velocity, round (Emacs.bend em.next; from an Emacs, the
-# one it names): the chat's effort, how long Claude thinks before it
-# answers, low (the fastest answers) to max (the slowest, the most
-# thought), by the hub's /effort. It shows at once (the status line's word
-# after the model), the hub's state says it after.
-def sc.speed.say(+e: String) -> String:
-  P.pp.paint("1;36", "effort " ++ e) ++ P.pp.paint("2", ": " ++ Em.em.feel(e) ++ " \u{b7} Shift-Tab: " ++ Em.em.next(e))
+# Shift-Tab: the speed, round (Emacs.bend em.speed.next; from an Emacs,
+# the one it names): slow, fast (the API's fast mode), slow, by the hub's
+# /speed; the effort stays (/effort changes it). Till 0.25.0 Shift-Tab
+# went round the effort. It shows at once (the status line's words after
+# the model: "xhigh fast"), the hub's state says it after.
+def sc.speed.say(+e: String, +sp: String) -> String:
+  P.pp.paint("1;36", e ++ " " ++ sp) ++ P.pp.paint("2", ": " ++ Em.em.speed.feel(sp) ++ " \u{b7} Shift-Tab: " ++ e ++ " " ++ Em.em.speed.next(sp))
 
-def sc.speed.to(ok: Bool, +s: sc.S, +e: String) -> IO(sc.S):
+def sc.speed.to(ok: Bool, +s: sc.S, +sp: String) -> IO(sc.S):
   match ok:
     case True{}:
+      +st = sc.st(s)
       do IO<sc.S>:
-        Unit <- sc.send(s, "/effort " ++ e)
-        return sc.dirty(sc.with.hint(sc.with.st(s, sc.st.with.effort(sc.st(s), e)), sc.speed.say(e)), 1)
+        Unit <- sc.send(s, "/speed " ++ sp)
+        return sc.dirty(sc.with.hint(sc.with.st(s, sc.st.with.speed(st, sp)), sc.speed.say(sc.st.effort(st), sp)), 1)
     case False{}:
-      IO.pure(sc.S, sc.dirty(sc.with.hint(s, "no effort " ++ e ++ "; one of " ++ String.join(Em.em.efforts(), ", ")), 1))
+      IO.pure(sc.S, sc.dirty(sc.with.hint(s, "no speed " ++ sp ++ "; one of " ++ String.join(Em.em.speeds(), ", ")), 1))
 
 def sc.speed(+s: sc.S, +to: String) -> IO(sc.S):
-  +e = Bool.pick(String, String.is_empty(to), Em.em.next(sc.st.effort(sc.st(s))), to)
-  sc.speed.to(Em.em.known(Em.em.efforts(), e), s, e)
+  +sp = Bool.pick(String, String.is_empty(to), Em.em.speed.next(sc.st.speed(sc.st(s))), to)
+  sc.speed.to(Em.em.known(Em.em.speeds(), sp), s, sp)
 
 # Emacs --------------------------------------------------------------------------
 #

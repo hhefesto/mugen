@@ -169,18 +169,19 @@ def cc.env() -> List<&2, String>:
 # A call's arguments to env: the model's id and effort, the system prompt's
 # file, Claude Code's own tools ("" none: WebSearch when it searches), the MCP
 # config ("" none), the session's id ("" no transcript), the debug log ("" none),
-# one turn only (a call with no tools). A call with tools asks for its
-# thoughts summarized (Claude Code's hidden --thinking-display), so the
-# screen can show them; else they come empty.
+# one turn only (a call with no tools), fast mode (the pick's speed fast:
+# Claude Code's hidden --fast-mode on|off, as its /fast). A call with tools
+# asks for its thoughts summarized (Claude Code's hidden
+# --thinking-display), so the screen can show them; else they come empty.
 type cc.Run is Data:
-  cc.Run{id: String, effort: String, sys: String, tools: String, mcp: String, sid: String, debug: String, once: Bool}
+  cc.Run{id: String, effort: String, sys: String, tools: String, mcp: String, sid: String, debug: String, once: Bool, fast: Bool}
 
 def cc.args(+c: cc.Cfg, r: cc.Run) -> List<String>:
   match r:
-    case cc.Run{id, effort, sys, tools, +mcp, +sid, +debug, +once}:
+    case cc.Run{id, effort, sys, tools, +mcp, +sid, +debug, +once, fast}:
       cc.list(List.concat(&2, String, [cc.env(),
         [cc.cfg.prog(c), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--replay-user-messages",
-          "--model", id, "--effort", effort, "--system-prompt-file", sys, "--strict-mcp-config", "--disable-slash-commands", "--tools", tools],
+          "--model", id, "--effort", effort, "--fast-mode", Bool.pick(String, fast, "on", "off"), "--system-prompt-file", sys, "--strict-mcp-config", "--disable-slash-commands", "--tools", tools],
         cc.opt(Bool.not(String.is_empty(mcp)), ["--mcp-config", mcp, "--allowedTools", "mcp__mugen__*,WebSearch"]),
         cc.opt(Bool.not(String.is_empty(sid)), ["--setting-sources", "user", "--session-id", sid]),
         cc.opt(String.is_empty(sid), ["--no-session-persistence", "--setting-sources", "", "--settings", "{\"disableAllHooks\":true}"]),
@@ -444,7 +445,7 @@ def cc.out.text(o: S.mu.Out) -> String:
 # One call of one turn, no tools: its message on stdin, its output whole
 # (Process.run; 64 MiB at most, 16 minutes), run in the work dir. ctl: the
 # caller's control files ("" a compaction's: the system prompt in run/once).
-def cc.once(+c: cc.Cfg, +id: String, +effort: String, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
+def cc.once(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
   +sys = Bool.pick(String, String.is_empty(ctl), cc.cfg.run(c) ++ "/once", ctl ++ ".once") ++ ".system"
   +keep = cc.keeps(c, Bool.not(String.is_empty(ctl)))
   do IO<S.mu.Out>:
@@ -454,7 +455,7 @@ def cc.once(+c: cc.Cfg, +id: String, +effort: String, +system: String, +blocks: 
     +debug : String <- Bool.pick(IO(String), keep, cc.debug.file(c, Bool.pick(String, String.is_empty(ctl), "compact", "goal"), u), IO.pure(String, ""))
     +m : String <- cc.uuid()
     +o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", cc.cfg.work(c) ++ "/main", "env"],
-      cc.args(c, cc.Run{id, effort, sys, "", "", sid, debug, True{}})), cc.user(cc.parts(blocks, False{}), m), 67108864, 960000)
+      cc.args(c, cc.Run{id, effort, sys, "", "", sid, debug, True{}, fast})), cc.user(cc.parts(blocks, False{}), m), 67108864, 960000)
     Unit <- cc.limits.keep(c, cc.limits.find(String.lines(cc.out.text(o)), None{}))
     return o
 

@@ -559,8 +559,8 @@ def ap.pick.effort(p: ap.Pick) -> String:
     case ap.Pick{m, e, s}:
       e
 
-# its speed: slow, or fast (the API's fast mode; Claude Code is given
-# none, so there it is only said)
+# its speed: slow, or fast (the API's fast mode; Claude Code's hidden
+# --fast-mode on); Shift-Tab and /speed go round it
 def ap.pick.speed(p: ap.Pick) -> String:
   match p:
     case ap.Pick{m, e, s}:
@@ -585,7 +585,7 @@ def ap.ask.blocks(a: ap.Ask) -> List<&2, V.vw.B>:
 def ap.try.on(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Bool, +ctl: String, +body: String) -> IO(ap.Step):
   match on:
     case True{}:
-      IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(id, o)))
+      IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(id, o)))
     case False{}:
       IO.bind(ap.Res, ap.Step, ap.send(cfg, id, fast, ctl, body), r => IO.pure(ap.Step, ap.read(r)))
 

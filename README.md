@@ -135,12 +135,13 @@ Keys:
   A message that has waited 5 minutes with no tool returned does this by
   itself when a shell command is what holds it, and tells you.
 - `C-g` (`/stop`): stop mugen's turn.
-- `Shift-Tab`: the velocity, round: the chat's effort, how long Claude
-  thinks before it answers, `low` (the fastest answers) → `medium` →
-  `high` → `xhigh` → `max` (the slowest, the most thought) → `low` (as
-  `/effort next`). The status line says it after the model, with the
-  speed (`opus-5.5 · xhigh slow`); a line under the chat says what it
-  means and what comes next.
+- `Shift-Tab`: the speed, round, the effort staying: `xhigh slow` →
+  `xhigh fast` → `xhigh slow` (as `/speed next`). `fast` is the API's
+  fast mode (Claude Code's `--fast-mode on`): the answer comes faster,
+  each token costs more. The status line says effort and speed after the
+  model (`opus-5.5 · xhigh slow`); a line under the chat says what it
+  means and what comes next. The effort changes by `/effort` (till 0.25.0
+  `Shift-Tab` went round it).
 - `M-m`: plan mode, or back to auto mode (as `/plan` and `/auto`;
   `Shift-Tab` did it till 0.24.0, Claude Code's Alt-M does it too); the
   status line and a line under the chat say which.
@@ -219,7 +220,8 @@ Commands:
   answers met, not met (mugen is told to keep working) or waiting on you (a
   note; nothing more till your next message).
 - `/model opus-5.5|sonnet-5.5|haiku-5.5`, `/effort low..max` (`/effort
-  next`: the one after, as `Shift-Tab`). Only the
+  next`: the one after), `/speed slow|fast` (`/speed next`: the other,
+  as `Shift-Tab`; `/speed` alone says which). Only the
   model picked answers: never an earlier one in its place (Claude Code's
   switch on a refusal or an outage is turned off). A refused turn ends
   with "No reply: stopped: refusal"; a busy or unavailable model is
@@ -266,7 +268,7 @@ own input, both at once. It finds the running mugen by its lock, and if
 none runs says why and what to do (`s` there starts one in tmux). `C-c
 C-c` sends (as if typed in mugen: into its history, a command run as one),
 `M-p`/`M-n` walk mugen's history, `C-c C-k` stops, `C-c C-s` is `C-s`,
-`S-TAB` the velocity, `C-c C-p` plan or auto, `C-c C-l` shows the chat,
+`S-TAB` the speed, `C-c C-p` plan or auto, `C-c C-l` shows the chat,
 `C-c ?` every key. **Emacs mode** (`C-c C-e` there, or `M-e` here) hands
 mugen's input to Emacs: it shows what you write there as you write it,
 your own text kept aside till it ends (`M-e` again, or typing here, or
