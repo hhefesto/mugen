@@ -53,6 +53,8 @@ type ev.Say is Data:
 #   Took            the call took n more of the messages handed to it as it
 #                   ran: they are read (the screen's "handed to mugen" no
 #                   longer counts them)
+#   Remind          a reminder's time came: every one due comes to the chat
+#                   (Hub.bend hb.rd.fire)
 type ev.Ev is Data:
   ev.Line{text: String}
   ev.Eof{}
@@ -69,6 +71,7 @@ type ev.Ev is Data:
   ev.Signed{at: U32, status: String}
   ev.Late{}
   ev.Took{who: String, n: U32}
+  ev.Remind{}
 
 # sent, whatever came of it (a hub gone ends the program anyway)
 def ev.send(+c: Chan(ev.Ev), e: ev.Ev) -> IO(Unit):

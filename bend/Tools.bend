@@ -61,7 +61,9 @@ def tl.boss() -> List<&2, J.Json>:
       [J.JKv{"tasks", J.JObj{[J.JKv{"type", J.JStr{"array"}}, J.JKv{"items", tl.ty("string")}]}},
         J.JKv{"effort", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(tl.efforts())}}, J.JKv{"description", J.JStr{"How hard they think; by default, as hard as you."}}]}}], ["tasks"]),
     tl.spec("tell", "Send a message to an agent (a subagent or a computer task), by name. One at work reads it between its tool calls, and its report answers it; an idle one goes on from its chat, and its reply reaches you as a message \"[Name] reply\".",
-      [J.JKv{"name", tl.ty("string")}, J.JKv{"message", tl.ty("string")}], ["name", "message"])]
+      [J.JKv{"name", tl.ty("string")}, J.JKv{"message", tl.ty("string")}], ["name", "message"]),
+    tl.spec("remind", "Set yourself a reminder: at the time at, text comes back to you as a message \"(mugen, not the user) Reminder #N ...\" that starts a turn (or reaches the running one between its tool calls); it outlives a restart of mugen. at: \"+90m\", \"2h\", \"1d\", \"30s\" (from now), \"HH:MM\" (the next one), or \"YYYY-MM-DD HH:MM\", \"MM-DD HH:MM\" (local time). cancel: a reminder's number, to drop it. With neither, it lists the reminders set (the user's own too: /remind).",
+      [J.JKv{"at", tl.ty("string")}, J.JKv{"text", tl.ty("string")}, J.JKv{"cancel", tl.ty("integer")}], [])]
 
 def tl.device() -> J.JKv:
   J.JKv{"device", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"description", J.JStr{"The name of the device to run on, one listed under Devices."}}]}}

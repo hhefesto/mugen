@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+# every reminder came or was cancelled: none left, the next number 4
+jq -e '.reminders == [] and .next == 4' "$1/reminders.json" > /dev/null

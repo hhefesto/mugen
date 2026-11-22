@@ -23,6 +23,7 @@ import ./Pic.bend as Pc
 import ./Screen.bend as Sc
 import ./Pretty.bend as Pp
 import ./Emacs.bend as Em
+import ./Remind.bend as Rd
 
 # Hub: the chat (UniiChat's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -1524,12 +1525,112 @@ def hb.serve.all(ws: List<&2, hb.W>, +s: hb.S) -> IO(hb.S):
     case w <> t:
       IO.bind(hb.S, hb.S, hb.serve(s, w), s2 => hb.serve.all(t, s2))
 
-# a tool the hub runs: zoom and date at once; spawn and tell once every
-# message is summarized (their agents see the view whole)
+# Reminders ------------------------------------------------------------------------------
+#
+# Remind.bend's, in the data dir's reminders.json. Each one set gets a wait
+# of its own, and the start and each coming one a wait for the soonest
+# left; a wait sends ev.Remind at its time, and every reminder due then
+# comes (hb.rd.fire), as a message of mugen's own. A cancelled one's wait
+# finds none due, and only waits again for the soonest.
+
+def hb.rd.path(+dir: String) -> String:
+  dir ++ "/reminders.json"
+
+def hb.rd.got(r: Result<&1, &1, U32 & String, String>) -> Rd.rd.F:
+  match r:
+    case Done{t}:
+      Rd.rd.read(t)
+    case Fail{e}:
+      Rd.rd.empty()
+
+def hb.rd.load(+dir: String) -> IO(Rd.rd.F):
+  IO.bind(Result<&1, &1, U32 & String, String>, Rd.rd.F, S.mu.read_file(hb.rd.path(dir)), r => IO.pure(Rd.rd.F, hb.rd.got(r)))
+
+def hb.rd.save(+dir: String, f: Rd.rd.F) -> IO(Unit):
+  IO.bind(Result<&1, &1, U32 & String, Unit>, Unit, S.mu.save(hb.rd.path(dir), Rd.rd.write(f), 1), r => IO.pure(Unit, Unit{}))
+
+# a wait till at (the wall clock's ms), looked at every 10 minutes at most
+# (one sleep of hours would come late after a suspend), then ev.Remind
+def hb.rd.wait(n: Nat, go: Bool, +inbox: Chan(E.ev.Ev), +at: Nat) -> IO(Unit):
+  match n go:
+    case 1n+f True{}:
+      do IO<Unit>:
+        +now : Nat <- S.mu.wall()
+        +secs : Nat = Nat.min(Nat.div(Nat.add(Nat.sub(at, now), 999n), 1000n), 600n)
+        o : S.mu.Out <- S.mu.run("sleep", [Nat.show(secs)], "", 64, U32.from_nat(Nat.add(Nat.mul(secs, 1000n), 60000n)))
+        hb.rd.wait(f, Nat.is_gt(at, Nat.add(now, Nat.mul(secs, 1000n))), inbox, at)
+    case _ _:
+      E.ev.send(inbox, E.ev.Remind{})
+
+def hb.rd.arm(m: Maybe<&2, Rd.rd.R>, +inbox: Chan(E.ev.Ev)) -> IO(Unit):
+  match m:
+    case Some{r}:
+      IO.spawn(Unit, hb.rd.wait(100000n, True{}, inbox, Rd.rd.r.at(r)))
+    case None{}:
+      IO.pure(Unit, Unit{})
+
+# a reminder set (Rd.rd.set.k's verdict k): saved, and waited for
+def hb.rd.set.k(k: Nat, +s: hb.S, +f: Rd.rd.F, +at: Nat, +w: String, +text: String, +by: String, +now: Nat, +tz: U32) -> IO(E.ev.Out):
+  match k:
+    case 3n:
+      do IO<E.ev.Out>:
+        Unit <- hb.rd.save(hb.dir(s), Rd.rd.add(f, at, now, by, T.tx.trim(text)))
+        Unit <- IO.spawn(Unit, hb.rd.wait(100000n, True{}, hb.inbox(s), at))
+        return E.ev.Out{Rd.rd.set.said(Rd.rd.f.next(f), at, now, tz), False{}}
+    case 2n:
+      IO.pure(E.ev.Out, E.ev.Out{Rd.rd.no.text(), True{}})
+    case 1n:
+      IO.pure(E.ev.Out, E.ev.Out{Rd.rd.past(w, now, tz), True{}})
+    case _:
+      IO.pure(E.ev.Out, E.ev.Out{Rd.rd.bad.when(w), True{}})
+
+# one set for the time w names, by who: "mugen" (its tool), "you" (/remind)
+def hb.rd.set(+s: hb.S, +w: String, +text: String, +by: String) -> IO(E.ev.Out):
+  do IO<E.ev.Out>:
+    +now : Nat <- S.mu.wall()
+    +tz : U32 <- S.mu.tzoff(now)
+    +f : Rd.rd.F <- hb.rd.load(hb.dir(s))
+    +m : Maybe<&2, Nat> = Rd.rd.when(w, now, tz)
+    hb.rd.set.k(Rd.rd.set.k(m, now, text), s, f, Rd.rd.at.or(m), w, text, by, now, tz)
+
+def hb.rd.cancel.on(has: Bool, +s: hb.S, +f: Rd.rd.F, +id: U32) -> IO(E.ev.Out):
+  match has:
+    case True{}:
+      IO.bind(Unit, E.ev.Out, hb.rd.save(hb.dir(s), Rd.rd.with.rs(f, Rd.rd.drop(Rd.rd.f.rs(f), id))), u => IO.pure(E.ev.Out, E.ev.Out{"Reminder #" ++ U32.show(id) ++ " cancelled.", False{}}))
+    case False{}:
+      IO.pure(E.ev.Out, E.ev.Out{"No reminder #" ++ U32.show(id) ++ " (/remind lists them).", True{}})
+
+def hb.rd.cancel(+s: hb.S, +id: U32) -> IO(E.ev.Out):
+  IO.bind(Rd.rd.F, E.ev.Out, hb.rd.load(hb.dir(s)), +f => hb.rd.cancel.on(Rd.rd.is(Rd.rd.f.rs(f), id), s, f, id))
+
+def hb.rd.list(+s: hb.S) -> IO(E.ev.Out):
+  do IO<E.ev.Out>:
+    +now : Nat <- S.mu.wall()
+    tz : U32 <- S.mu.tzoff(now)
+    f : Rd.rd.F <- hb.rd.load(hb.dir(s))
+    return E.ev.Out{Rd.rd.list(Rd.rd.f.rs(f), now, tz), False{}}
+
+# the tool remind: {at, text} sets one, {cancel: N} drops one, {} lists them
+def hb.rd.tool.k(k: Nat, +s: hb.S, +input: J.Json) -> IO(E.ev.Out):
+  match k:
+    case 1n:
+      hb.rd.cancel(s, hb.num(input, "cancel", 0))
+    case 2n:
+      hb.rd.set(s, Maybe.default(&2, String, J.js.str(input, "at"), ""), Maybe.default(&2, String, J.js.str(input, "text"), ""), "mugen")
+    case _:
+      hb.rd.list(s)
+
+def hb.rd.tool(+s: hb.S, +input: J.Json) -> IO(E.ev.Out):
+  +k = Bool.pick(Nat, U32.is_gt(hb.num(input, "cancel", 0), 0), 1n, Bool.pick(Nat, String.is_empty(Maybe.default(&2, String, J.js.str(input, "at"), "")), 0n, 2n))
+  hb.rd.tool.k(k, s, input)
+
+# a tool the hub runs: zoom, date and remind at once; spawn and tell once
+# every message is summarized (their agents see the view whole)
 def hb.req(+s: hb.S, +who: String, +name: String, +input: J.Json, +reply: Chan(E.ev.Out)) -> IO(hb.S):
   Bool.pick(IO(hb.S), String.eq(name, "zoom"), IO.bind(E.ev.Out, hb.S, hb.zoom(s, input), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
     Bool.pick(IO(hb.S), String.eq(name, "date"), IO.bind(E.ev.Out, hb.S, hb.date(s, input), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
-      IO.pure(hb.S, hb.with.reqs(s, List.append(&2, hb.W, hb.reqs(s), [hb.W{who, name, input, reply}])))))
+      Bool.pick(IO(hb.S), String.eq(name, "remind"), IO.bind(E.ev.Out, hb.S, hb.rd.tool(s, input), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
+        IO.pure(hb.S, hb.with.reqs(s, List.append(&2, hb.W, hb.reqs(s), [hb.W{who, name, input, reply}]))))))
 
 # Stopping ----------------------------------------------------------------------------
 
@@ -1777,7 +1878,7 @@ def hb.cmd.code(+w: String) -> Nat:
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
         Bool.pick(Nat, String.eq(w, "/tree"), 11n, Bool.pick(Nat, String.eq(w, "/plan"), 12n, Bool.pick(Nat, String.eq(w, "/auto"), 13n, Bool.pick(Nat, String.eq(w, "/now"), 14n,
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
-            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))
+            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))
 
 def hb.pick.json(p: A.ap.Pick) -> J.Json:
   match p:
@@ -2041,6 +2142,55 @@ def hb.release.go(+ts: List<&2, String>, +s: hb.S) -> IO(hb.S):
 # every message held, logged and taken, oldest first
 def hb.release(+s: hb.S) -> IO(hb.S):
   hb.release.go(hb.held(s), hb.with.held(s, []))
+
+# the reminders due, each as mugen's own message: logged, shown, taken (a
+# turn starts for it, or the running one reads it after its tool)
+def hb.rd.give(rs: List<&2, Rd.rd.R>, +s: hb.S, +tz: U32) -> IO(hb.S):
+  match rs:
+    case []:
+      IO.pure(hb.S, s)
+    case r <> rest:
+      IO.bind(hb.S, hb.S, hb.said.shown(s, Rd.rd.say(r, tz)), s2 => hb.rd.give(rest, s2, tz))
+
+def hb.rd.save.if(go: Bool, +dir: String, f: Rd.rd.F) -> IO(Unit):
+  match go:
+    case True{}:
+      hb.rd.save(dir, f)
+    case False{}:
+      IO.pure(Unit, Unit{})
+
+# (ev.Remind) every reminder whose time came: out of the file, into the
+# chat; and a wait for the soonest left
+def hb.rd.fire(+s: hb.S) -> IO(hb.S):
+  do IO<hb.S>:
+    +f : Rd.rd.F <- hb.rd.load(hb.dir(s))
+    +now : Nat <- S.mu.wall()
+    +tz : U32 <- S.mu.tzoff(now)
+    +due : List<&2, Rd.rd.R> = Rd.rd.due(Rd.rd.f.rs(f), now)
+    +left : Rd.rd.F = Rd.rd.with.rs(f, Rd.rd.later(Rd.rd.f.rs(f), now))
+    Unit <- hb.rd.save.if(Bool.not(List.is_empty(&2, Rd.rd.R, due)), hb.dir(s), left)
+    Unit <- hb.rd.arm(Rd.rd.first(Rd.rd.f.rs(left)), hb.inbox(s))
+    hb.rd.give(due, s, tz)
+
+def hb.rd.out(o: E.ev.Out) -> String:
+  match o:
+    case E.ev.Out{t, x}:
+      t
+
+def hb.rd.cmd.k(k: Nat, +s: hb.S, +rest: String) -> IO(E.ev.Out):
+  match k:
+    case 0n:
+      hb.rd.list(s)
+    case 1n:
+      hb.rd.cancel(s, U32.from_nat(Maybe.default(&2, Nat, Nat.read(T.tx.trim(String.drop(rest, 7n))), 0n)))
+    case _:
+      +p = Rd.rd.split(rest)
+      hb.rd.set(s, Rd.rd.p.when(p), Rd.rd.p.text(p), "you")
+
+# /remind: alone, the list; `/remind cancel N`; else `/remind WHEN TEXT`
+def hb.rd.cmd(+s: hb.S, +rest: String) -> IO(hb.S):
+  +k = Bool.pick(Nat, String.is_empty(rest), 0n, Bool.pick(Nat, String.starts_with(rest, "cancel "), 1n, 2n))
+  IO.bind(E.ev.Out, hb.S, hb.rd.cmd.k(k, s, rest), o => hb.tell.user(s, hb.rd.out(o)))
 
 # 0 nothing waits any more, 1 look again, 2 cut the command
 def hb.late.k(+s: hb.S, +now: Nat, +secs: U32, +pid: U32) -> Nat:
@@ -2551,6 +2701,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
       Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "the chat's speed is " ++ A.ap.pick.speed(hb.pick(s)) ++ " (/speed slow, /speed fast, /speed next or Shift-Tab)"),
         Bool.pick(IO(hb.S), hb.has(Em.em.speeds(), sp), hb.set.pick(s, hb.with.speed(hb.pick(s), sp)),
           hb.tell.user(s, "/speed takes one of " ++ T.tx.join(Em.em.speeds(), ", ") ++ " (or next)")))
+    case 22n:
+      hb.rd.cmd(s, rest)
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
@@ -2667,6 +2819,8 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
       hb.login.seen(s, at, status)
     case Some{E.ev.Late{}}:
       hb.late.over(s)
+    case Some{E.ev.Remind{}}:
+      hb.rd.fire(s)
     case Some{E.ev.Took{+who, n}}:
       IO.pure(hb.S, hb.took(Bool.and(String.is_empty(who), hb.is.call(hb.turn(s))), s, n))
 
@@ -3200,6 +3354,8 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick) -> IO(Unit):
     +s4 : hb.S <- hb.prompt(s3)
     +s4p : hb.S <- hb.publish(s4)
     Unit <- IO.spawn(Unit, hb.em.watch(U32.to_nat(4294967295), dir, inbox, scr))
+    rf : Rd.rd.F <- hb.rd.load(dir)
+    Unit <- hb.rd.arm(Rd.rd.first(Rd.rd.f.rs(rf)), inbox)
     +s5 : hb.S <- hb.loop(U32.to_nat(4294967295), hb.alive(s4p), s4p)
     Unit <- hb.leave(s5)
     hb.bye.on(scr, dir)

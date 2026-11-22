@@ -137,6 +137,7 @@ def hl.commands() -> String:
     "- `/words`, `/words add WORD…`, `/words rm WORD…`: your words (`/help spell`)",
     "- `/help [TOPIC]`: this help, all of it, or one topic alone; `M-?`",
     "- `/version`: which mugen this is, as `mugen --version` says",
+    "- `/remind WHEN TEXT`: a reminder: TEXT comes back at WHEN as mugen's own message, which starts a turn; `/remind` alone lists them, `/remind cancel N` drops one (`/help remind`)",
     "- `/ana TASK`: your own model, ana, works on the task in this directory: `ana-mugen` runs like a `!` command, her session is its output, `/stop !` cuts it",
     "- `/restart`: leave, and start mugen again at once (after a rebuild, the new one), in the same place, with the same chat",
     "- `/quit`: leave; `Esc Esc`, `C-d`, or `C-c` on an empty input",
@@ -162,6 +163,15 @@ def hl.emacs() -> String:
     "- **Emacs mode**: `C-c C-e` in Emacs, or `M-e` here once an Emacs came, hands this input to Emacs. The input then shows what you write there, as you write it, under a pencil (`✎ emacs` in the status line); your own text waits aside. `M-e` again, typing here (mugen-web's typing too), `C-c C-e` there or leaving Emacs gives it back as it was (what you type then goes in after it).",
     "- Every other key here works as ever in emacs mode: scrolling, `C-g`, `C-s`, `Shift-Tab`, `M-m`, searching, leaving."])
 
+def hl.remind() -> String:
+  hl.lines([
+    "## Reminders",
+    "- `/remind WHEN TEXT` sets one: at WHEN, TEXT comes back to the chat as a message of mugen's own (\"(mugen, not the user) Reminder #N ...\"), so a turn starts for it, or the running one reads it between its tool calls.",
+    "- WHEN is `+90m`, `2h`, `1d` or `30s` from now; `HH:MM`, the next one (today, else tomorrow); or `YYYY-MM-DD HH:MM`, `MM-DD HH:MM`, in local time.",
+    "- `/remind` alone lists them, soonest first, with how long till each; `/remind cancel N` drops number N.",
+    "- mugen sets its own with its tool `remind` (to come back to a thing later: a limit that resets, a build, a name to retry), and sees yours there too.",
+    "- They live in `$MUGEN_DIR/reminders.json`, so a restart keeps them; one whose time passed while mugen was down comes as soon as it starts."])
+
 def hl.topics() -> List<&2, hl.Topic>:
   [hl.Topic{"writing", "the input: new lines, pastes, emacs keys, history, Tab", hl.writing()},
    hl.Topic{"working", "while mugen works: waiting messages, `↑`, `C-s`, `C-g`, goals", hl.working()},
@@ -171,6 +181,7 @@ def hl.topics() -> List<&2, hl.Topic>:
    hl.Topic{"emacs", "writing from Emacs (`M-x mugen`), emacs mode (`M-e`)", hl.emacs()},
    hl.Topic{"agents", "the agents' tabs", hl.agents()},
    hl.Topic{"shell", "`!COMMAND`, your own shell commands", hl.shell()},
+   hl.Topic{"remind", "reminders: `/remind WHEN TEXT`, mugen's own", hl.remind()},
    hl.Topic{"commands", "every command, in a list", hl.commands()},
    hl.Topic{"setup", "`MUGEN_DIR`, `MUGEN_PLAIN`, tmux, the phone", hl.setup()}]
 

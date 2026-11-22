@@ -1,0 +1,15 @@
+[Reminder #1 set for @TIME@ (@LEFT@). It comes back as a message "(mugen, not the user) Reminder #1 ..." that starts a turn, after a restart of mugen too.]
+[Reminder #2 set for @TIME@ (@LEFT@). It comes back as a message "(mugen, not the user) Reminder #2 ..." that starts a turn, after a restart of mugen too.]
+[Reminder #2 cancelled.]
+[No time in "25:00": give +90m, 2h, 1d, 30s (from now), HH:MM (the next one), or YYYY-MM-DD HH:MM, MM-DD HH:MM (local time).]
+user: (mugen, not the user) Reminder #1, for @TIME@, set @TIME@ by the user: look at the hub
+tool: remind {"at":"+1s","text":"check the hub again"}
+echo: Reminder #3 set for @TIME@ (@LEFT@). It comes back as a message "(mugen, not the user) Reminder #3 ..." that starts a turn, after a restart of mugen too.
+tool: remind {}
+echo: Reminders:
+#3 @TIME@ (@LEFT@, mugen's): check the hub again
+tool: remind {"at":"tomorrow","text":"x"}
+echo: error: No time in "tomorrow": give +90m, 2h, 1d, 30s (from now), HH:MM (the next one), or YYYY-MM-DD HH:MM, MM-DD HH:MM (local time).
+unii: Set one for myself.
+user: (mugen, not the user) Reminder #3, for @TIME@, set @TIME@ by mugen: check the hub again
+unii: Checked the hub.

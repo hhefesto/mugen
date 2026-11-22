@@ -2,7 +2,7 @@
 
 ;; Copyright 2026 hhefesto
 ;; Author: hhefesto
-;; Version: 0.25.0
+;; Version: 0.26.0
 ;; Package-Requires: ((emacs "28.1"))
 ;; Keywords: tools, convenience
 ;; URL: https://github.com/hhefesto/mugen
@@ -62,6 +62,29 @@
   "Idle seconds before the text goes to mugen's input, in emacs mode."
   :type 'number)
 
+;;;; The spellcheck
+
+(defcustom mugen-spell t
+  "Non-nil: *mugen* checks your spelling as you write (`flyspell-mode').
+It uses mugen's own spellcheck's dictionary and words: hunspell's
+`mugen-spell-dictionary', and your words, `mugen-spell-words' (mugen's
+/words and M-a), so a word known in one is known in the other."
+  :type 'boolean)
+
+(defcustom mugen-spell-program "hunspell"
+  "The hunspell the spellcheck runs.
+The flake's emacs-mugen names one that has en_US."
+  :type 'string)
+
+(defcustom mugen-spell-dictionary "en_US"
+  "The spellcheck's dictionary, as mugen's own (en_US)."
+  :type 'string)
+
+(defcustom mugen-spell-words "~/.hunspell_en_US"
+  "Your words, a word a line (hunspell's own list).
+mugen's /words and M-a keep the same file."
+  :type 'file)
+
 (defface mugen-you '((t :inherit font-lock-keyword-face :weight bold))
   "Your messages, in the chat.")
 
@@ -79,7 +102,7 @@
 
 (defconst mugen-commands
   '("/status" "/help" "/goal " "/halt" "/model " "/effort " "/speed " "/plan" "/auto"
-    "/now" "/stop" "/version" "/tree" "/export" "/login" "/restart")
+    "/now" "/stop" "/version" "/tree" "/export" "/login" "/restart" "/remind ")
   "mugen's commands, for \\[mugen-command].")
 
 ;;;; Finding mugen
@@ -538,6 +561,86 @@ It runs in a new window of the running tmux, or a new session \"mugen\"."
 
 ;;;; The keys and their manual
 
+;;;; The spellcheck's commands
+
+(declare-function flyspell-buffer "flyspell")
+(declare-function ispell-kill-ispell "ispell")
+(defvar flyspell-mode)
+(defvar ispell-local-dictionary-alist)
+(defvar ispell-personal-dictionary)
+
+(defun mugen--spell-program ()
+  "The spellcheck's hunspell, if it runs here."
+  (or (and (file-name-absolute-p mugen-spell-program)
+           (file-executable-p mugen-spell-program)
+           mugen-spell-program)
+      (executable-find mugen-spell-program)))
+
+(defun mugen--spell-on ()
+  "Spellcheck this buffer as mugen does.
+Flyspell, with hunspell, its dictionary and your words; when there is no
+hunspell, say so (and answer nil)."
+  (let ((prog (mugen--spell-program))
+        (dict mugen-spell-dictionary))
+    (if (not prog)
+        (progn (message "mugen: no spellcheck: %s isn't here (`mugen-spell-program')" mugen-spell-program)
+               nil)
+      (require 'ispell)
+      (require 'flyspell)
+      (setq-local ispell-program-name prog)
+      (setq-local ispell-local-dictionary-alist
+                  (list (list dict "[[:alpha:]]" "[^[:alpha:]]" "['’]" nil
+                              (list "-d" dict) nil 'utf-8)))
+      (setq-local ispell-local-dictionary dict)
+      (setq-local ispell-personal-dictionary (expand-file-name mugen-spell-words))
+      (flyspell-mode 1)
+      t)))
+
+(defun mugen-spell-toggle ()
+  "Spellcheck this buffer, or no longer (`flyspell-mode')."
+  (interactive)
+  (if (bound-and-true-p flyspell-mode)
+      (progn (flyspell-mode -1) (message "mugen: spellcheck off"))
+    (when (mugen--spell-on) (message "mugen: spellcheck on"))))
+
+(defun mugen-spell-word ()
+  "Fix the word at point: hunspell's guesses (mugen's M-s).
+There, i adds it to your words."
+  (interactive)
+  (unless (bound-and-true-p flyspell-mode) (mugen--spell-on))
+  (ispell-word))
+
+(defun mugen--spell-form (word)
+  "WORD as your words keep it.
+Lowercase, unless a capital follows its first letter (GitHub, NASA)."
+  (let ((case-fold-search nil))
+    (if (string-match-p "\\`.[^[:upper:]]*\\'" word) (downcase word) word)))
+
+(defun mugen-spell-add ()
+  "Add the word at point to your words (mugen's M-a).
+Then the buffer is checked anew."
+  (interactive)
+  (let ((word (thing-at-point 'word t)))
+    (unless word (user-error "mugen: no word here"))
+    (let* ((form (mugen--spell-form word))
+           (file (expand-file-name mugen-spell-words))
+           (have (and (file-readable-p file)
+                      (with-temp-buffer
+                        (insert-file-contents file)
+                        (member form (split-string (buffer-string) "\n" t))))))
+      (if have
+          (message "mugen: %s is one of your words already" form)
+        (with-temp-buffer
+          (when (file-readable-p file) (insert-file-contents file))
+          (goto-char (point-max))
+          (unless (or (bobp) (eq (char-before) ?\n)) (insert "\n"))
+          (insert form "\n")
+          (write-region (point-min) (point-max) file nil 'quiet))
+        (message "mugen: %s added to your words (%s)" form mugen-spell-words))
+      (when (bound-and-true-p flyspell-mode)
+        (ispell-kill-ispell t)
+        (flyspell-buffer)))))
+
 (defconst mugen--keys
   '(("C-c C-c"   mugen-send              "send the message (mugen's Enter)")
     ("C-<return>" mugen-send             "send it too")
@@ -556,6 +659,9 @@ It runs in a new window of the running tmux, or a new session \"mugen\"."
     ("C-c C-l"   mugen-chat              "mugen's chat, read only, beside this buffer")
     ("C-c C-j"   mugen-jump              "go to mugen's own screen (its tmux window)")
     ("C-c C-r"   mugen-reconnect         "look for mugen again (after a restart)")
+    ("C-c C-w"   mugen-spell-word        "fix the word at point: hunspell's guesses, i adds it to your words (mugen's M-s)")
+    ("C-c C-a"   mugen-spell-add         "add the word at point to your words (mugen's M-a)")
+    ("C-c C-t"   mugen-spell-toggle      "the spellcheck on or off (flyspell; mugen's /spell)")
     ("C-c C-q"   mugen-quit              "close this buffer (mugen goes on)")
     ("C-c ?"     mugen-keys              "this list"))
   "The keys of `mugen-mode': key, command, what it does.")
@@ -576,6 +682,8 @@ It runs in a new window of the running tmux, or a new session \"mugen\"."
    "\n\nIn *mugen chat* (C-c C-l): n and p go from message to message, g reads it anew, q closes.\n"
    "In mugen itself: Shift-Tab the speed, M-m plan or auto, M-e gives Emacs the input (or takes it back).\n"
    "The header line says how mugen is: version, model, effort and speed, mode, whether it works.\n"
+   "Your spelling is checked as you write (flyspell, as mugen's own: hunspell en_US and your words,\n"
+   "~/.hunspell_en_US): a red word, C-c C-w fixes it, C-c C-a adds it; flyspell's C-. and C-, work too.\n"
    "If no mugen runs, M-x mugen says why; s there (or M-x mugen-start) starts one in tmux.\n"
    "Manual: docs/emacs.md in mugen's source (~/src/mugen/docs/emacs.md).\n"))
 
@@ -623,6 +731,7 @@ It runs in a new window of the running tmux, or a new session \"mugen\"."
   (add-hook 'post-command-hook #'mugen--draft-soon nil t)
   (add-hook 'kill-buffer-hook #'mugen--bye nil t)
   (add-hook 'kill-emacs-hook #'mugen--bye-all)
+  (when mugen-spell (mugen--spell-on))
   (unless mugen--timer
     (setq mugen--timer (run-with-timer mugen-refresh mugen-refresh #'mugen--look))))
 

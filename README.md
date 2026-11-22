@@ -234,11 +234,19 @@ Commands:
   `/words add WORD…` and `/words rm WORD…` change them (`Tab` completes
   `/words rm`'s).
 - `/help`: the whole help: the keys used most, then every topic in full
-  (`writing`, `working`, `reading`, `spell`, `modes`, `agents`, `shell`,
-  `commands`, `setup`); `/help TOPIC` one of them alone (`Tab` completes
+  (`writing`, `working`, `reading`, `spell`, `modes`, `emacs`, `agents`,
+  `shell`, `remind`, `commands`, `setup`); `/help TOPIC` one of them alone (`Tab` completes
   it); `M-?` opens it. It shows as a block wrapped to the screen, from its
   head when it is longer than the screen, which a click or `M-o` folds.
 - `/version`: which mugen this is, as `mugen --version` says.
+- `/remind WHEN TEXT`: a reminder. At WHEN (`+90m`, `2h`, `1d`, `30s` from
+  now; `HH:MM`, the next one; `YYYY-MM-DD HH:MM` or `MM-DD HH:MM`, local)
+  TEXT comes back to the chat as mugen's own message, "(mugen, not the
+  user) Reminder #N ...", which starts a turn (or the running one reads it
+  between its tool calls). `/remind` alone lists them, `/remind cancel N`
+  drops one. mugen sets its own with its tool `remind` (to come back to a
+  thing later). They live in `~/.mugen/reminders.json`, so a restart keeps
+  them; one whose time passed while mugen was down comes at the start.
 - `/image PATH` (or `/image` alone, for the clipboard's image, by xclip): the
   image goes with the message being written, as a line `[image
   docs/images/NAME]` in it (kept in `~/.mugen/docs/images/`). The turn's
@@ -269,7 +277,9 @@ none runs says why and what to do (`s` there starts one in tmux). `C-c
 C-c` sends (as if typed in mugen: into its history, a command run as one),
 `M-p`/`M-n` walk mugen's history, `C-c C-k` stops, `C-c C-s` is `C-s`,
 `S-TAB` the speed, `C-c C-p` plan or auto, `C-c C-l` shows the chat,
-`C-c ?` every key. **Emacs mode** (`C-c C-e` there, or `M-e` here) hands
+`C-c ?` every key. Your spelling is checked there too (flyspell on
+mugen's hunspell `en_US` and your words, `~/.hunspell_en_US`): `C-c C-w`
+fixes the word at point, `C-c C-a` adds it to your words. **Emacs mode** (`C-c C-e` there, or `M-e` here) hands
 mugen's input to Emacs: it shows what you write there as you write it,
 your own text kept aside till it ends (`M-e` again, or typing here, or
 mugen-web's typing, gives it back). Emacs asks through files, a JSON

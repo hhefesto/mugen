@@ -1,0 +1,5 @@
+#!/bin/sh
+# a reminder of the user's comes back as mugen's own message and starts a
+# turn; mugen sets one with its tool, which comes back the same way; a
+# cancelled one never comes
+( echo "/remind +1s look at the hub"; echo "/remind +2s never"; echo "/remind cancel 2"; echo "/remind 25:00 bad"; sleep 8 ) | timeout 60 "$MUGEN"

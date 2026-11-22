@@ -12,7 +12,8 @@
 # store is wrong). Output is masked: the device's name as @HOST@, the work
 # dir as @WORK@, the data dir as @DIR@, a shell's time as "in T s" (before
 # ")", or before a cut's " by ..."), /version's
-# answer as @VERSION@, the agents' names as @AGENT1@, @AGENT2@, ...
+# answer as @VERSION@, the agents' names as @AGENT1@, @AGENT2@, ..., a
+# reminder's times (and how long till one) as @TIME@ (@LEFT@)
 #
 #   tools/scenarios.sh [NAME...]
 #
@@ -68,7 +69,7 @@ for name in "${names[@]}"; do
   done
   # (paths under $HOME are said with ~: /status's work dir in the sandbox)
   tw="~${w#"$HOME"}"
-  sed -e "s#$w/d/work#@WORK@#g" -e "s#$w/d#@DIR@#g" -e "s#$tw/d/work#@WORK@#g" -e "s#$tw/d#@DIR@#g" -e "s/$HOST/@HOST@/g" -e 's/ in [0-9]*\.[0-9] s\([) ]\)/ in T s\1/g' -e 's/^\[mugen [0-9]*\.[0-9]*\.[0-9]*\]$/[mugen @VERSION@]/' "${masks[@]}" "$w/raw" > "$w/out"
+  sed -e "s#$w/d/work#@WORK@#g" -e "s#$w/d#@DIR@#g" -e "s#$tw/d/work#@WORK@#g" -e "s#$tw/d#@DIR@#g" -e "s/$HOST/@HOST@/g" -e 's/ in [0-9]*\.[0-9] s\([) ]\)/ in T s\1/g' -e 's/^\[mugen [0-9]*\.[0-9]*\.[0-9]*\]$/[mugen @VERSION@]/' -e 's/\(Reminder #[0-9]* set for \)[0-9-]* [0-9:]* ([^)]*)/\1@TIME@ (@LEFT@)/g' -e 's/\(Reminder #[0-9]*, for \)[0-9-]* [0-9:]*, set [0-9-]* [0-9:]*/\1@TIME@, set @TIME@/g' -e 's/^\(#[0-9]* \)[0-9-]* [0-9:]* ([^,]*,/\1@TIME@ (@LEFT@,/' -e 's/has passed: it is [0-9-]* [0-9:]* now/has passed: it is @TIME@ now/' "${masks[@]}" "$w/raw" > "$w/out"
   ok=1
   expect="$src/expect"
   if [ -f "$src/expect.$WIRE" ]; then

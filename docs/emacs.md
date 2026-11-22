@@ -34,6 +34,9 @@ Emacs (`"emacs": 1`). For another chat, set `mugen-dir`.
 | `C-c C-l` | mugen's chat, read only, beside the buffer (`n` `p` `g` `q`) | |
 | `C-c C-j` | go to mugen's own screen (its tmux window) | |
 | `C-c C-r` | look for mugen again (after `/restart`) | |
+| `C-c C-w` | fix the word at point: hunspell's guesses (`i` there adds it to your words) | `M-s` |
+| `C-c C-a` | add the word at point to your words | `M-a` |
+| `C-c C-t` | the spellcheck on or off | `/spell` |
 | `C-c C-q` | close the buffer (mugen goes on) | |
 | `C-c ?` | this list, in Emacs | `M-?` |
 
@@ -76,3 +79,19 @@ order, and deletes each. While Emacs writes the input, mugen keeps
 `mugen-dir`, `mugen-return-sends`, `mugen-chat-messages`, `mugen-refresh`,
 `mugen-draft-delay`, `mugen-program`, `mugen-tmux-program`:
 `M-x customize-group RET mugen`.
+
+## Spelling
+
+`*mugen*` checks your spelling as you write, as mugen's own input does:
+`flyspell-mode`, run on hunspell's `en_US` and your words,
+`~/.hunspell_en_US` (the file mugen's `/words` and `M-a` keep, so a word
+known in one is known in the other). A word hunspell doesn't know is
+underlined. `C-c C-w` on it shows hunspell's guesses (pick one, or `i` to
+add it to your words, `a` to accept it this session); `C-c C-a` adds it to
+your words at once; flyspell's own keys work too (`C-.` fixes the word at
+point with the first guess and goes round them, `C-,` goes to the next
+underlined word, `C-c $` is a menu of guesses). `C-c C-t` turns it off and
+on. The flake's `emacs-mugen` runs mugen's own hunspell (with `en_US`);
+elsewhere `mugen-spell-program` names one, `mugen-spell-dictionary` and
+`mugen-spell-words` the dictionary and the words, and `mugen-spell` nil
+keeps it off.

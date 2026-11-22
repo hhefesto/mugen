@@ -136,7 +136,7 @@ def ag.unanswered(ps: List<&2, ag.Pend>, +env: ag.Env) -> IO(Unit):
 # Tools --------------------------------------------------------------------------
 
 def ag.hub.tool(+name: String, +boss: Bool) -> Bool:
-  Bool.or(Bool.or(String.eq(name, "zoom"), String.eq(name, "date")), Bool.and(boss, Bool.or(String.eq(name, "spawn"), String.eq(name, "tell"))))
+  Bool.or(Bool.or(String.eq(name, "zoom"), String.eq(name, "date")), Bool.and(boss, Bool.or(Bool.or(String.eq(name, "spawn"), String.eq(name, "tell")), String.eq(name, "remind"))))
 
 def ag.is.obj(+j: J.Json) -> Bool:
   match j:

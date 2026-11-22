@@ -99,6 +99,12 @@
             pname = "mugen";
             version = mugenVersion;
             src = elSrc;
+            # its spellcheck runs mugen's own hunspell, with en_US
+            postPatch = ''
+              substituteInPlace mugen.el --replace-fail \
+                '(defcustom mugen-spell-program "hunspell"' \
+                '(defcustom mugen-spell-program "${hunspellFor pkgs}/bin/hunspell"'
+            '';
           };
           # the Bend sides of the differential tests (tools/memdiff)
           memdrive = bendBinary pkgs "memdrive" "tests/MemDrive.bend";
@@ -112,6 +118,7 @@
           clipcheck = bendBinary pkgs "clipcheck" "tests/ClipCheck.bend";
           editcheck = bendBinary pkgs "editcheck" "tests/EditCheck.bend";
           emacscheck = bendBinary pkgs "emacscheck" "tests/EmacsCheck.bend";
+          remindcheck = bendBinary pkgs "remindcheck" "tests/RemindCheck.bend";
         }
       );
 
@@ -271,6 +278,13 @@
           # dir (bend/tests/EmacsCheck.bend)
           emacs = pkgs.runCommand "emacs" { } ''
             ${self.packages.${system}.emacscheck}/bin/emacscheck $TMPDIR/emacscheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # reminders (bend/tests/RemindCheck.bend): the times as written,
+          # a /remind's words, the file, the due and the later, the texts
+          remind = pkgs.runCommand "remind" { } ''
+            ${self.packages.${system}.remindcheck}/bin/remindcheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

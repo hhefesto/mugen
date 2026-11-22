@@ -1,0 +1,6 @@
+#!/bin/sh
+# a reminder outlives mugen: set, mugen gone before its time, it comes as
+# soon as the next mugen starts
+echo "/remind +1s after the restart" | timeout 60 "$MUGEN"
+sleep 2
+( sleep 3 ) | timeout 60 "$MUGEN"

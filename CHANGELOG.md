@@ -2,6 +2,29 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.26.0 (2026-11-22)
+
+- Reminders (the user: "Add to mugen the ability to get reminders"):
+  `/remind WHEN TEXT` sets one, and mugen sets its own with a new tool,
+  `remind` (`{at, text}`; `{cancel: N}` drops one; `{}` lists them). At
+  WHEN (`+90m`, `2h`, `1d`, `30s` from now; `HH:MM`, the next one;
+  `YYYY-MM-DD HH:MM`, `MM-DD HH:MM`, local) TEXT comes back as mugen's own
+  message, "(mugen, not the user) Reminder #N, for ..., set ... by ...:
+  TEXT", which starts a turn, or reaches the running one between its tool
+  calls. `/remind` alone lists them; `/remind cancel N`. They live in the
+  data dir's `reminders.json`, so a restart keeps them; one whose time
+  passed while mugen was down comes as soon as it starts. A wait looks at
+  the wall clock every 10 minutes at most (a suspend can't make one late
+  by more). Help topic `remind`; check `remind` (RemindCheck.bend, 38);
+  scenarios `remind`, `remind-restart`.
+- Emacs: `*mugen*` checks your spelling as you write (flyspell on mugen's
+  own hunspell `en_US` and your words, `~/.hunspell_en_US`, the file
+  `/words` keeps): `C-c C-w` fixes the word at point (hunspell's guesses;
+  `i` adds it to your words), `C-c C-a` adds it to your words, `C-c C-t`
+  turns it off and on. `mugen-spell`, `mugen-spell-program` (the flake's
+  `emacs-mugen` names mugen's hunspell), `mugen-spell-dictionary`,
+  `mugen-spell-words`. ERT 25.
+
 ## 0.25.0 (2026-11-22)
 
 - `Shift-Tab` goes round the speed, not the effort (the user: "Shift-Tab

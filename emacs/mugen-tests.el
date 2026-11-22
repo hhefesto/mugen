@@ -13,6 +13,9 @@
 (require 'ert)
 (require 'mugen)
 
+;; (the spellcheck is tested on its own, below: elsewhere no hunspell starts)
+(setq mugen-spell nil)
+
 (defvar mugen-test--procs nil "The stand-ins started.")
 
 (defmacro mugen-test--with-dir (&rest body)
@@ -329,6 +332,49 @@
         (mugen-return))
       (should (equal (buffer-string) ""))
       (should (equal (car (last (mugen-test--asks))) '((do . "send") (text . "a")))))))
+
+;;;; The spellcheck
+
+(ert-deftest mugen-test-spell-form ()
+  ;; as mugen's Spell.bend keeps a word: lowercase, unless a capital follows
+  ;; its first letter
+  (should (equal (mugen--spell-form "Hello") "hello"))
+  (should (equal (mugen--spell-form "bend") "bend"))
+  (should (equal (mugen--spell-form "GitHub") "GitHub"))
+  (should (equal (mugen--spell-form "NASA") "NASA")))
+
+(ert-deftest mugen-test-spell-add ()
+  ;; the word at point goes to your words once, a line of its own
+  (let* ((dir (make-temp-file "mugen-spell-" t))
+         (mugen-spell-words (expand-file-name "words" dir)))
+    (with-temp-file mugen-spell-words (insert "telomare"))
+    (with-temp-buffer
+      (insert "Hhefesto wrote")
+      (goto-char (point-min))
+      (mugen-spell-add)
+      (mugen-spell-add))
+    (should (equal (with-temp-buffer (insert-file-contents mugen-spell-words) (buffer-string))
+                   "telomare\nhhefesto\n"))
+    (delete-directory dir t)))
+
+(ert-deftest mugen-test-spell-none ()
+  ;; no hunspell: no flyspell, and the buffer works on
+  (let ((mugen-spell-program "/nonexistent/hunspell"))
+    (with-temp-buffer
+      (should-not (mugen--spell-on))
+      (should-not (bound-and-true-p flyspell-mode)))))
+
+(ert-deftest mugen-test-spell-on ()
+  ;; with hunspell: flyspell, on mugen's dictionary and your words
+  (skip-unless (executable-find "hunspell"))
+  (let ((mugen-spell-program "hunspell")
+        (mugen-spell-words "~/.hunspell_en_US"))
+    (with-temp-buffer
+      (should (mugen--spell-on))
+      (should flyspell-mode)
+      (should (equal ispell-local-dictionary "en_US"))
+      (should (equal ispell-personal-dictionary (expand-file-name "~/.hunspell_en_US")))
+      (flyspell-mode -1))))
 
 (provide 'mugen-tests)
 ;;; mugen-tests.el ends here
