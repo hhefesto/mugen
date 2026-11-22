@@ -9,6 +9,7 @@ import ./Pretty.bend as P
 import ./Pic.bend as Pc
 import ./Spell.bend as Sp
 import ./Store.bend as St
+import ./Emacs.bend as Em
 
 # Screen: mugen on a terminal, full screen. One computation owns the
 # terminal: it reads the keys (raw mode), draws the chat, and sends the
@@ -26,7 +27,10 @@ import ./Store.bend as St
 #
 # Keys: Enter sends; Shift-, Alt-, Ctrl-Enter or C-j make a new line (so
 # does a "\" ending the text); C-s sends the waiting messages now (Hub's
-# /now), and with none it searches; C-g stops mugen's turn; Shift-Tab switches plan and auto mode;
+# /now), and with none it searches; C-g stops mugen's turn; Shift-Tab goes
+# round the velocity (the effort: how long Claude thinks before it answers);
+# M-m switches plan and auto mode; M-e hands the input to an Emacs (emacs
+# mode, see Emacs) and takes it back;
 # Esc twice, C-c on an empty input or C-d leave. The terminal comes back as it was on every way out, a signal's
 # too (Sys.bend mu.raw).
 #
@@ -59,9 +63,9 @@ type sc.Blk is Data:
 
 # How the hub is: whether mugen works and at what since when; the messages
 # waiting for it, and those handed to its running call (each a line);
-# the status line (SGR in it); the agents at work
+# the status line (SGR in it); the agents at work; plan mode; the effort
 type sc.St is Data:
-  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool}
+  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool, effort: String}
 
 # what the screen hears: a key (and when, IO.now), an entry to show, the
 # hub's state, a tick (5 a second), stdin's end, and the hub leaving (the
@@ -84,11 +88,12 @@ type sc.In is Data:
   sc.Spelt{words: List<&2, String>, out: S.mu.Out}
   sc.Since{from: U32}
   sc.Old{before: U32, from: U32, ms: List<&2, sc.OldM>}
+  sc.Emacs{ask: Em.em.Ask}
 
 # what never changes: the hub's inbox, our own, home (~ in paths), the
-# history's file
+# history's file, the data dir
 type sc.Cf is Data:
-  sc.Cf{hub: Chan(E.ev.Ev), me: Chan(sc.In), home: String, hfile: String}
+  sc.Cf{hub: Chan(E.ev.Ev), me: Chan(sc.In), home: String, hfile: String, dir: String}
 
 # where the chat's top row was when last drawn: its block's id (0 none),
 # the row's place in that block (from the block's top), and the rows
@@ -143,89 +148,138 @@ type sc.Ends is Data:
 type sc.Three is Data:
   sc.Three{a: String, b: String, c: String}
 
+# emacs mode (see Emacs): the Emacs that came (its pid; 0 none), whether it
+# writes the input now, the user's own input kept aside meanwhile, the
+# text it last sent and its cursor there
+type sc.Em is Data:
+  sc.Em{pid: U32, on: Bool, own: D.ed.Ed, text: String, at: Nat}
+
 type sc.S is Data:
-  sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp}
+  sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp, em: sc.Em}
 
 def sc.idle() -> sc.St:
-  sc.St{False{}, "", 0n, [], [], "", [], False{}}
+  sc.St{False{}, "", 0n, [], [], "", [], False{}, ""}
+
+def sc.em.none() -> sc.Em:
+  sc.Em{0, False{}, D.ed.new([]), "", 0n}
 
 # Fields -------------------------------------------------------------------------
 
 def sc.cf(s: sc.S) -> sc.Cf:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       c
 
 def sc.ed(s: sc.S) -> D.ed.Ed:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       e
 
 def sc.tr(s: sc.S) -> sc.Tr:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       t
 
 def sc.tm(s: sc.S) -> sc.Tm:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       m
 
 def sc.st(s: sc.S) -> sc.St:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       st
 
 def sc.u(s: sc.S) -> sc.U:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       u
 
 def sc.with.ed(s: sc.S, +e2: D.ed.Ed) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
-      sc.S{c, e2, t, m, st, u, z, k}
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e2, t, m, st, u, z, k, em}
 
 def sc.with.tr(s: sc.S, +t2: sc.Tr) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
-      sc.S{c, e, t2, m, st, u, z, k}
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e, t2, m, st, u, z, k, em}
 
 def sc.with.tm(s: sc.S, +m2: sc.Tm) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
-      sc.S{c, e, t, m2, st, u, z, k}
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e, t, m2, st, u, z, k, em}
 
 def sc.with.st(s: sc.S, +st2: sc.St) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
-      sc.S{c, e, t, m, st2, u, z, k}
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e, t, m, st2, u, z, k, em}
 
 def sc.with.u(s: sc.S, +u2: sc.U) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
-      sc.S{c, e, t, m, st, u2, z, k}
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e, t, m, st, u2, z, k, em}
 
 def sc.z(s: sc.S) -> sc.Sel:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       z
 
 def sc.with.z(s: sc.S, +z2: sc.Sel) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
-      sc.S{c, e, t, m, st, u, z2, k}
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e, t, m, st, u, z2, k, em}
 
 # the spellcheck's state (Spell.bend)
 def sc.sp(s: sc.S) -> Sp.sp.Sp:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
       k
 
 def sc.with.sp(s: sc.S, +k2: Sp.sp.Sp) -> sc.S:
   match s:
-    case sc.S{c, e, t, m, st, u, z, k}:
-      sc.S{c, e, t, m, st, u, z, k2}
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e, t, m, st, u, z, k2, em}
+
+# emacs mode's state
+def sc.em(s: sc.S) -> sc.Em:
+  match s:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      em
+
+def sc.with.em(s: sc.S, +em2: sc.Em) -> sc.S:
+  match s:
+    case sc.S{c, e, t, m, st, u, z, k, em}:
+      sc.S{c, e, t, m, st, u, z, k, em2}
+
+def sc.em.pid(m: sc.Em) -> U32:
+  match m:
+    case sc.Em{p, o, w, t, a}:
+      p
+
+def sc.em.on(m: sc.Em) -> Bool:
+  match m:
+    case sc.Em{p, o, w, t, a}:
+      o
+
+def sc.em.own(m: sc.Em) -> D.ed.Ed:
+  match m:
+    case sc.Em{p, o, w, t, a}:
+      w
+
+def sc.em.text(m: sc.Em) -> String:
+  match m:
+    case sc.Em{p, o, w, t, a}:
+      t
+
+def sc.em.at(m: sc.Em) -> Nat:
+  match m:
+    case sc.Em{p, o, w, t, a}:
+      a
+
+# whether an Emacs writes the input now
+def sc.emacs(+s: sc.S) -> Bool:
+  sc.em.on(sc.em(s))
 
 def sc.sel.none(+rows: List<&2, String>) -> sc.Sel:
   sc.Sel{False{}, False{}, 0, 0, 0, 0, rows, 0}
@@ -284,29 +338,37 @@ def sc.sel.off(z: sc.Sel) -> sc.Sel:
 
 def sc.cf.hub(c: sc.Cf) -> Chan(E.ev.Ev):
   match c:
-    case sc.Cf{h, m, ho, hf}:
+    case sc.Cf{h, m, ho, hf, dr}:
       h
 
 def sc.cf.me(c: sc.Cf) -> Chan(sc.In):
   match c:
-    case sc.Cf{h, m, ho, hf}:
+    case sc.Cf{h, m, ho, hf, dr}:
       m
 
 def sc.cf.home(c: sc.Cf) -> String:
   match c:
-    case sc.Cf{h, m, ho, hf}:
+    case sc.Cf{h, m, ho, hf, dr}:
       ho
 
 def sc.cf.hfile(c: sc.Cf) -> String:
   match c:
-    case sc.Cf{h, m, ho, hf}:
+    case sc.Cf{h, m, ho, hf, dr}:
       hf
+
+def sc.cf.dir(c: sc.Cf) -> String:
+  match c:
+    case sc.Cf{h, m, ho, hf, dr}:
+      dr
 
 def sc.hub(+s: sc.S) -> Chan(E.ev.Ev):
   sc.cf.hub(sc.cf(s))
 
 def sc.home(+s: sc.S) -> String:
   sc.cf.home(sc.cf(s))
+
+def sc.dir(+s: sc.S) -> String:
+  sc.cf.dir(sc.cf(s))
 
 def sc.tr.blks(t: sc.Tr) -> List<&2, sc.Blk>:
   match t:
@@ -660,49 +722,60 @@ def sc.with.focus(+s: sc.S, +t: String) -> sc.S:
 
 def sc.st.busy(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       b
 
 def sc.st.what(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       w
 
 def sc.st.since(t: sc.St) -> Nat:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       si
 
 def sc.st.wait(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       wa
 
 def sc.st.sent(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       se
 
 def sc.st.line(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       l
 
 def sc.st.agents(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       a
 
 # whether mugen is in plan mode (Hub's /plan), else auto
 def sc.st.plan(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
       pl
 
 def sc.st.with.plan(t: sc.St, +p2: Bool) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl}:
-      sc.St{b, w, si, wa, se, l, a, p2}
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+      sc.St{b, w, si, wa, se, l, a, p2, ef}
+
+# the chat's effort (Hub's /effort): the velocity Shift-Tab goes round
+def sc.st.effort(t: sc.St) -> String:
+  match t:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+      ef
+
+def sc.st.with.effort(t: sc.St, +e2: String) -> sc.St:
+  match t:
+    case sc.St{b, w, si, wa, se, l, a, pl, ef}:
+      sc.St{b, w, si, wa, se, l, a, pl, e2}
 
 # Blocks -------------------------------------------------------------------------
 
@@ -1021,6 +1094,10 @@ def sc.fd.row(+f: sc.Fd, +w: U32) -> String:
 def sc.placeholder() -> String:
   "Enter sends \u{b7} Alt-Enter: a new line \u{b7} C-s sends waiting now \u{b7} C-g stops mugen \u{b7} Esc Esc leaves"
 
+# while an Emacs writes the input (emacs mode), and has nothing yet
+def sc.em.placeholder() -> String:
+  "emacs mode: what you write in Emacs shows here, C-c C-c there sends it \u{b7} M-e takes the input back"
+
 # The spellcheck's box as laid out: its rows (none: no box), its column and
 # row on the screen (from 1), its width
 type sc.Bx is Data:
@@ -1163,8 +1240,9 @@ def sc.flags.go(on: Bool, +s: sc.S) -> List<&2, Sp.sp.F>:
       +e = sc.ed(s)
       Sp.sp.flag(Sp.sp.words(D.ed.text(e), String.length(D.ed.pre(e))), Sp.sp.bad(sc.sp(s)))
 
+# (none while an Emacs writes the input: it has its own)
 def sc.flags(+s: sc.S) -> List<&2, Sp.sp.F>:
-  sc.flags.go(Sp.sp.on(sc.sp(s)), s)
+  sc.flags.go(Bool.and(Sp.sp.on(sc.sp(s)), Bool.not(sc.emacs(s))), s)
 
 # the box for the word the keys fix, over it, if it shows (open, and its
 # row among those shown); w the screen's width
@@ -1193,14 +1271,24 @@ def sc.status.base(+s: sc.S) -> String:
 def sc.status(+s: sc.S) -> String:
   +ags = sc.st.agents(sc.st(s))
   +ts = sc.tabs(ags, sc.focus(s))
-  sc.status.base(s) ++ Bool.pick(String, List.is_empty(&2, String, ts), "", P.pp.paint("2", " \u{b7} ") ++ sc.tabs.paint(ts, sc.focus(s), ags))
+  sc.status.base(s) ++ Bool.pick(String, sc.emacs(s), P.pp.paint("2", " \u{b7} ") ++ P.pp.paint("1;36", "\u{270e} emacs"), "")
+    ++ Bool.pick(String, List.is_empty(&2, String, ts), "", P.pp.paint("2", " \u{b7} ") ++ sc.tabs.paint(ts, sc.focus(s), ags))
 
-def sc.prompt(rs: List<&2, String>, +first: Bool) -> List<&2, String>:
+# the input's first row starts with a lambda, or a pencil while an Emacs
+# writes it
+def sc.glyph(on: Bool) -> String:
+  match on:
+    case True{}:
+      P.pp.paint("1;36", "\u{270e}")
+    case False{}:
+      P.pp.paint("1;35", "\u{3bb}")
+
+def sc.prompt(rs: List<&2, String>, +first: Bool, +g: String) -> List<&2, String>:
   match rs:
     case []:
       []
     case r <> rest:
-      (Bool.pick(String, first, P.pp.paint("1;35", "\u{3bb}") ++ " ", "  ") ++ r) <> sc.prompt(rest, False{})
+      (Bool.pick(String, first, g ++ " ", "  ") ++ r) <> sc.prompt(rest, False{}, g)
 
 # the input's mask (Spell.bend: 1 a bad word) with the region in it (2, 3), while the mark is set
 def sc.rg.mask(r: Maybe<&2, D.ed.Rg>, +m: String) -> String:
@@ -1226,10 +1314,10 @@ def sc.low(+s: sc.S) -> sc.Low:
   +fd = sc.fd(s)
   +info = Bool.pick(List<&2, String>, sc.fd.on(fd), [sc.fd.row(fd, w)], Bool.pick(List<&2, String>, Bool.not(String.is_empty(hint)), [P.pp.sgr.cut(P.pp.paint("2", hint), w)], sc.find.row(D.ed.find(e))))
   +empty = D.ed.is.empty(e)
-  +input = Bool.pick(List<&2, String>, empty, [P.pp.paint("2", P.pp.fit(sc.placeholder(), (w - 2 : U32)))], shown)
+  +input = Bool.pick(List<&2, String>, empty, [P.pp.paint("2", P.pp.fit(Bool.pick(String, sc.emacs(s), sc.em.placeholder(), sc.placeholder()), (w - 2 : U32)))], shown)
   +head = List.concat(&2, String, [[sc.rule(w, sc.off(s))], sc.act(s), sc.queue(s), info, [P.pp.sgr.cut(sc.status(s), w)]])
   +nh = U32.from_nat(List.length(&2, String, head))
-  +rows = List.append(&2, String, head, sc.prompt(input, True{}))
+  +rows = List.append(&2, String, head, sc.prompt(input, True{}, sc.glyph(sc.emacs(s))))
   +nl = U32.from_nat(List.length(&2, String, rows))
   +h = sc.h(s)
   +y0 = (Bool.pick(U32, U32.is_gt(h, nl), (h - nl : U32), 0) + (nh + 1 : U32) : U32)
@@ -2613,10 +2701,11 @@ def sc.all(+s: sc.S) -> sc.S:
 # 13 M-> or End on an empty input, 14 the wheel up, 15 down, 16 a press, 17
 # nothing, 18 a drag, 19 a let go, 20 Up on an empty input with messages
 # waiting, 21 M-Left and 22 M-Right with tabs shown, 23 M-s, 24 M-S, 25 M-1
-# to M-9 (the spellcheck's), 27 Shift-Tab (plan or auto), 28 the mouse moved
+# to M-9 (the spellcheck's), 27 Shift-Tab (the velocity, round), 28 the mouse moved
 # (no button held), 29 M-a (a word to your words, or out), 30 M-? (/help),
 # 31 M-Up, M-p or M-{ (mugen's answer before), 32 M-Down, M-n or M-} (the
-# one after).
+# one after), 35 M-m (plan or auto), 36 M-e (emacs mode on or off); 37 is
+# a key of the input's while an Emacs writes it (sc.em.gate).
 # While searching, Enter, C-g, Esc and Shift-Tab are the search's.
 #
 # Emacs's (2026-11-12): with the mark set, C-g sets it off (it stops mugen
@@ -2690,6 +2779,10 @@ def sc.key.k(key: K.ky.Key, +find: Bool, +empty: Bool, +back: Bool, +tabs: Bool,
       31n
     case K.ky.Meta{125}:
       32n
+    case K.ky.Meta{109}:
+      35n
+    case K.ky.Meta{101}:
+      36n
     case K.ky.Meta{+c}:
       Bool.pick(Nat, P.pp.in(c, 49, 57), 25n, 0n)
     case K.ky.Mouse{35, x, y, up}:
@@ -2907,16 +3000,225 @@ def sc.meta.c(key: K.ky.Key) -> U32:
     case _:
       0
 
-# Shift-Tab: plan mode, or back to auto (the hub's /plan and /auto), as in
-# Claude Code. The mode shows at once, the hub's state says it after.
+# M-m: plan mode, or back to auto (the hub's /plan and /auto); Shift-Tab
+# did it till 0.24.0 (as in Claude Code, whose Alt-M does it too). The mode
+# shows at once, the hub's state says it after.
 def sc.mode.flip(+s: sc.S) -> IO(sc.S):
   +st = sc.st(s)
   +plan = Bool.not(sc.st.plan(st))
-  +say = Bool.pick(String, plan, P.pp.paint("1;33", "plan mode") ++ P.pp.paint("2", ": mugen reads and proposes, changing nothing \u{b7} Shift-Tab: auto"),
-    P.pp.paint("1;32", "auto mode") ++ P.pp.paint("2", ": mugen runs its tools as it needs them \u{b7} Shift-Tab: plan"))
+  +say = Bool.pick(String, plan, P.pp.paint("1;33", "plan mode") ++ P.pp.paint("2", ": mugen reads and proposes, changing nothing \u{b7} M-m: auto"),
+    P.pp.paint("1;32", "auto mode") ++ P.pp.paint("2", ": mugen runs its tools as it needs them \u{b7} M-m: plan"))
   do IO<sc.S>:
     Unit <- sc.send(s, Bool.pick(String, plan, "/plan", "/auto"))
     return sc.dirty(sc.with.hint(sc.with.st(s, sc.st.with.plan(st, plan)), say), 1)
+
+# Shift-Tab: the velocity, round (Emacs.bend em.next; from an Emacs, the
+# one it names): the chat's effort, how long Claude thinks before it
+# answers, low (the fastest answers) to max (the slowest, the most
+# thought), by the hub's /effort. It shows at once (the status line's word
+# after the model), the hub's state says it after.
+def sc.speed.say(+e: String) -> String:
+  P.pp.paint("1;36", "effort " ++ e) ++ P.pp.paint("2", ": " ++ Em.em.feel(e) ++ " \u{b7} Shift-Tab: " ++ Em.em.next(e))
+
+def sc.speed.to(ok: Bool, +s: sc.S, +e: String) -> IO(sc.S):
+  match ok:
+    case True{}:
+      do IO<sc.S>:
+        Unit <- sc.send(s, "/effort " ++ e)
+        return sc.dirty(sc.with.hint(sc.with.st(s, sc.st.with.effort(sc.st(s), e)), sc.speed.say(e)), 1)
+    case False{}:
+      IO.pure(sc.S, sc.dirty(sc.with.hint(s, "no effort " ++ e ++ "; one of " ++ String.join(Em.em.efforts(), ", ")), 1))
+
+def sc.speed(+s: sc.S, +to: String) -> IO(sc.S):
+  +e = Bool.pick(String, String.is_empty(to), Em.em.next(sc.st.effort(sc.st(s))), to)
+  sc.speed.to(Em.em.known(Em.em.efforts(), e), s, e)
+
+# Emacs --------------------------------------------------------------------------
+#
+# An Emacs (emacs/mugen.el, M-x mugen) asks through run/emacs/in
+# (Emacs.bend); the hub hands each ask here as an sc.Emacs. Its messages are
+# sent as the input's are (the history keeps them, a /command shows as one
+# typed), whatever the input holds. In emacs mode (its drive on, or M-e
+# once it said hello) it writes the input: the input shows its text as it
+# comes (its drafts), the user's own kept aside. M-e, a key here that
+# would change the input (sc.em.gate: typing takes it back, so mugen-web's
+# typing is never lost either), the Emacs's drive off, its bye, or its
+# process gone (looked at each tick) end it, and the user's text is back.
+# While one drives, run/emacs/driven says "pid N".
+
+# the input as the Emacs has it: its text, the cursor at
+def sc.em.ed(+t: String, +at: Nat) -> D.ed.Ed:
+  D.ed.with(D.ed.new([]), String.reverse(String.take(t, at)), String.drop(t, at))
+
+def sc.em.with.pid(m: sc.Em, +p2: U32) -> sc.Em:
+  match m:
+    case sc.Em{p, o, w, t, a}:
+      sc.Em{p2, o, w, t, a}
+
+def sc.em.keep(m: sc.Em, +t2: String, +a2: Nat) -> sc.Em:
+  match m:
+    case sc.Em{p, o, w, t, a}:
+      sc.Em{p, o, w, t2, a2}
+
+# run/emacs/driven written (on) or gone
+def sc.em.mark(on: Bool, +dir: String, +pid: U32) -> IO(Unit):
+  match on:
+    case True{}:
+      IO.bind(Result<&1, &1, U32 & String, Unit>, Unit, S.mu.save(Em.em.driven(dir), "pid " ++ U32.show(pid) ++ "\n", 0), r => IO.pure(Unit, Unit{}))
+    case False{}:
+      IO.bind(Result<&1, &1, U32 & String, Unit>, Unit, S.mu.unlink(Em.em.driven(dir)), r => IO.pure(Unit, Unit{}))
+
+def sc.em.say.on(+pid: U32) -> String:
+  P.pp.paint("1;36", "emacs mode") ++ P.pp.paint("2", ": Emacs (pid " ++ U32.show(pid) ++ ") writes the input, C-c C-c there sends \u{b7} M-e takes it back")
+
+# emacs mode on (was: it already is), for the Emacs of pid: the input its
+# text, the user's kept aside; or off: the user's back. As it is, nothing.
+def sc.em.go(on: Bool, was: Bool, +s: sc.S, +pid: U32) -> IO(sc.S):
+  match on was:
+    case True{} False{}:
+      +m = sc.em(s)
+      +s1 = sc.with.ed(sc.with.em(s, sc.Em{pid, True{}, sc.ed(s), sc.em.text(m), sc.em.at(m)}), sc.em.ed(sc.em.text(m), sc.em.at(m)))
+      IO.bind(Unit, sc.S, sc.em.mark(True{}, sc.dir(s), pid), u => IO.pure(sc.S, sc.dirty(sc.with.hint(s1, sc.em.say.on(pid)), 2)))
+    case False{} True{}:
+      +m = sc.em(s)
+      +s1 = sc.with.ed(sc.with.em(s, sc.Em{sc.em.pid(m), False{}, D.ed.new([]), sc.em.text(m), sc.em.at(m)}), sc.em.own(m))
+      IO.bind(Unit, sc.S, sc.em.mark(False{}, sc.dir(s), 0), u => IO.pure(sc.S, sc.dirty(sc.with.hint(s1, "emacs mode off: the input is yours again"), 2)))
+    case _ _:
+      IO.pure(sc.S, s)
+
+# M-e: emacs mode off, or on for the Emacs that came
+def sc.em.toggle(+s: sc.S) -> IO(sc.S):
+  +m = sc.em(s)
+  +on = sc.em.on(m)
+  +pid = sc.em.pid(m)
+  Bool.pick(IO(sc.S), Bool.or(on, U32.is_gt(pid, 0)), sc.em.go(Bool.not(on), on, s, pid),
+    IO.pure(sc.S, sc.dirty(sc.with.hint(s, "no Emacs is here: in Emacs, M-x mugen; then C-c C-e there (or M-e here) lets it write the input"), 1)))
+
+# an Emacs gone (its bye, or its process ended): emacs mode off, if it
+# was on, and no Emacs known
+def sc.em.left(+s: sc.S, +why: String) -> IO(sc.S):
+  do IO<sc.S>:
+    +s1 : sc.S <- sc.em.go(False{}, sc.emacs(s), s, 0)
+    return sc.dirty(sc.with.hint(sc.with.em(s1, sc.em.with.pid(sc.em(s1), 0)), why), 1)
+
+def sc.em.bye(same: Bool, +s: sc.S, +pid: U32) -> IO(sc.S):
+  match same:
+    case True{}:
+      sc.em.left(s, "Emacs (pid " ++ U32.show(pid) ++ ") left: the input is mugen's")
+    case False{}:
+      IO.pure(sc.S, s)
+
+# each tick, the Emacs that came looked for (signal 0): gone without a bye
+# (Emacs killed), it is let go
+def sc.em.gone(alive: Bool, +s: sc.S, +pid: U32) -> IO(sc.S):
+  match alive:
+    case True{}:
+      IO.pure(sc.S, s)
+    case False{}:
+      sc.em.left(s, "Emacs (pid " ++ U32.show(pid) ++ ") is gone: the input is mugen's")
+
+def sc.em.look(+s: sc.S) -> IO(sc.S):
+  +pid = sc.em.pid(sc.em(s))
+  Bool.pick(IO(sc.S), U32.is_eq(pid, 0), IO.pure(sc.S, s), IO.bind(U32, sc.S, S.mu.kill(pid, 0, 0), r => sc.em.gone(U32.is_eq(r, 0), s, pid)))
+
+# its draft: kept, and shown as the input while it drives
+def sc.em.draft(on: Bool, +s: sc.S, +t: String, +at: Nat) -> sc.S:
+  match on:
+    case True{}:
+      sc.dirty(sc.with.ed(sc.with.em(s, sc.em.keep(sc.em(s), t, at)), sc.em.ed(t, at)), 1)
+    case False{}:
+      sc.with.em(s, sc.em.keep(sc.em(s), t, at))
+
+# a message of its: the history's newest (the user's own input's, kept
+# aside or not, as it is); while it drives, the input it showed is empty
+def sc.em.remember(on: Bool, +s: sc.S, +t: String) -> sc.S:
+  match on:
+    case True{}:
+      +m = sc.em(s)
+      sc.with.ed(sc.with.em(s, sc.Em{sc.em.pid(m), True{}, D.ed.remember(sc.em.own(m), t), "", 0n}), D.ed.new([]))
+    case False{}:
+      sc.with.ed(s, D.ed.remember(sc.ed(s), t))
+
+# a message of its sent, as Enter sends the input's (the history file
+# keeps it; a /command shows as one typed), the user's own input as it was
+def sc.em.send(empty: Bool, +s: sc.S, +t: String) -> IO(sc.S):
+  match empty:
+    case True{}:
+      IO.pure(sc.S, s)
+    case False{}:
+      +cmd = String.starts_with(String.trim(t), "/")
+      +s1 = sc.em.remember(sc.emacs(s), s, t)
+      do IO<sc.S>:
+        Unit <- sc.send(s, t)
+        a : Result<&1, &1, U32 & String, Nat> <- S.mu.append(sc.cf.hfile(sc.cf(s)), sc.hist.enc(t) ++ "\n", 0)
+        return Bool.pick(sc.S, cmd, sc.add(s1, "", "say", "\u{203a} " ++ String.trim(t), False{}), sc.dirty(s1, 1))
+
+# what an Emacs asks (Emacs.bend em.Ask)
+def sc.em.ask(+s: sc.S, a: Em.em.Ask) -> IO(sc.S):
+  match a:
+    case Em.em.Hello{+pid}:
+      IO.pure(sc.S, sc.dirty(sc.with.hint(sc.with.em(s, sc.em.with.pid(sc.em(s), pid)), "Emacs (pid " ++ U32.show(pid) ++ ") is here: its messages come as yours \u{b7} M-e (or C-c C-e there) lets it write the input"), 1))
+    case Em.em.Bye{+pid}:
+      sc.em.bye(U32.is_eq(pid, sc.em.pid(sc.em(s))), s, pid)
+    case Em.em.Drive{on, +pid}:
+      sc.em.go(on, sc.emacs(s), s, pid)
+    case Em.em.Draft{+t, +at}:
+      IO.pure(sc.S, sc.em.draft(sc.emacs(s), s, t, at))
+    case Em.em.Send{+t}:
+      sc.em.send(String.is_empty(String.trim(t)), s, t)
+    case Em.em.Stop{}:
+      IO.bind(Unit, sc.S, sc.send(s, "/stop"), u => IO.pure(sc.S, s))
+    case Em.em.Now{}:
+      IO.bind(Unit, sc.S, sc.send(s, "/now"), u => IO.pure(sc.S, s))
+    case Em.em.Velocity{+to}:
+      sc.speed(s, to)
+    case Em.em.Bad{+w}:
+      IO.pure(sc.S, sc.dirty(sc.with.hint(s, "Emacs asked what this mugen doesn't know: " ++ w), 1))
+
+# In emacs mode a key that would change the input (an edit, Enter, Tab, Up's
+# take-back, the spellcheck's fixes and your words, the region's cut and
+# copy) takes the input back from Emacs, and is then the input's (37): so
+# typing here (or mugen-web, which types into this pane) is never lost.
+# C-c on a text only takes it back (38); the mouse's moves open no box (17).
+# Every other key is as ever.
+def sc.em.gate.k(k: Nat, +empty: Bool) -> Nat:
+  match k:
+    case 0n:
+      37n
+    case 1n:
+      37n
+    case 2n:
+      Bool.pick(Nat, empty, 2n, 38n)
+    case 9n:
+      37n
+    case 20n:
+      37n
+    case 23n:
+      37n
+    case 24n:
+      37n
+    case 25n:
+      37n
+    case 28n:
+      17n
+    case 29n:
+      37n
+    case 33n:
+      37n
+    case 34n:
+      37n
+    case _:
+      k
+
+def sc.em.gate(on: Bool, k: Nat, +empty: Bool) -> Nat:
+  match on:
+    case True{}:
+      sc.em.gate.k(k, empty)
+    case False{}:
+      k
+
+def sc.em.took() -> String:
+  "emacs mode off: typing here took the input back (M-e gives it to Emacs again)"
 
 # Events ------------------------------------------------------------------------
 
@@ -2981,7 +3283,7 @@ def sc.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
     case 25n:
       IO.pure(sc.S, sc.fix(s, Nat.sub(U32.to_nat(sc.meta.c(key)), 49n)))
     case 27n:
-      sc.mode.flip(s)
+      sc.speed(s, "")
     case 28n:
       IO.pure(sc.S, sc.hover(s, sc.mouse.x(key), sc.mouse.y(key)))
     case 29n:
@@ -2996,6 +3298,10 @@ def sc.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
       sc.kill.copy(s, key)
     case 34n:
       sc.kill.copy(s, key)
+    case 35n:
+      sc.mode.flip(s)
+    case 36n:
+      sc.em.toggle(s)
     case _:
       IO.pure(sc.S, s)
 
@@ -3014,13 +3320,30 @@ def sc.key.of(cx: Bool, +key: K.ky.Key, +find: Bool, +empty: Bool, +back: Bool, 
     case False{}:
       sc.key.k(key, find, empty, back, tabs, mk)
 
-def sc.key.plain(+s: sc.S, +key: K.ky.Key) -> IO(sc.S):
+def sc.key.k.of(+s: sc.S, +key: K.ky.Key) -> Nat:
   +e = sc.ed(s)
   +back = Bool.not(List.is_empty(&2, String, sc.st.wait(sc.st(s))))
   +tabs = Bool.not(List.is_empty(&2, String, sc.tabs(sc.st.agents(sc.st(s)), sc.focus(s))))
-  +k = sc.key.of(D.ed.cx(e), key, Maybe.is_some(&2, String, D.ed.find(e)), D.ed.is.empty(e), back, tabs, D.ed.region.on(e))
+  sc.key.of(D.ed.cx(e), key, Maybe.is_some(&2, String, D.ed.find(e)), D.ed.is.empty(e), back, tabs, D.ed.region.on(e))
+
+def sc.key.do(+k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
   +s1 = Bool.pick(sc.S, Bool.or(Nat.is_eq(k, 8n), Nat.is_eq(k, 28n)), s, sc.with.esc(s, 0n))
   sc.key.go(k, s1, key)
+
+# in emacs mode (sc.em.gate): a key that would change the input takes it
+# back first, then is the input's as ever (37); C-c on a text only takes it
+# back (38)
+def sc.key.take(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
+  match k:
+    case 37n:
+      IO.bind(sc.S, sc.S, sc.em.go(False{}, True{}, s, 0), +s2 => IO.bind(sc.S, sc.S, sc.key.do(sc.key.k.of(s2, key), s2, key), s3 => IO.pure(sc.S, sc.dirty(sc.with.hint(s3, sc.em.took()), 1))))
+    case 38n:
+      IO.bind(sc.S, sc.S, sc.em.go(False{}, True{}, s, 0), s2 => IO.pure(sc.S, sc.dirty(sc.with.hint(s2, sc.em.took()), 1)))
+    case _:
+      sc.key.do(k, s, key)
+
+def sc.key.plain(+s: sc.S, +key: K.ky.Key) -> IO(sc.S):
+  sc.key.take(sc.em.gate(sc.emacs(s), sc.key.k.of(s, key), D.ed.is.empty(sc.ed(s))), s, key)
 
 # a key while the chat is searched: 1 a character, 2 Backspace, 3 C-r, 4 C-s,
 # 5 Enter, 6 C-g or Esc, 7 a paste; 8 what says nothing of the search (the
@@ -3216,7 +3539,8 @@ def sc.tick(+s: sc.S) -> IO(sc.S):
     +s1 : sc.S = sc.size(sc.with.now(s, now), ws)
     +live : Bool = Bool.or(Bool.or(sc.st.busy(sc.st(s1)), Maybe.is_some(&2, sc.Blk, sc.running(sc.blks(s1)))), Bool.not(List.is_empty(&2, String, sc.st.agents(sc.st(s1)))))
     +s2 : sc.S <- sc.phone(Bool.not(U32.is_eq(sc.w(s), sc.w(s1))), Bool.pick(sc.S, live, sc.dirty(s1, 1), s1))
-    sc.spell(s2)
+    +s3 : sc.S <- sc.em.look(s2)
+    sc.spell(s3)
 
 # the hub leaves: the terminal as it was, the hub told
 def sc.bye(+s: sc.S, +done: Chan(Unit)) -> IO(sc.S):
@@ -3250,6 +3574,8 @@ def sc.on(+s: sc.S, m: Maybe<&1, sc.In>) -> IO(sc.S):
       IO.pure(sc.S, sc.with.tr(s, sc.tr.with.old(sc.tr(s), from)))
     case Some{sc.Old{+before, +from, ms}}:
       sc.old.got(s, before, from, ms)
+    case Some{sc.Emacs{a}}:
+      sc.em.ask(s, a)
 
 # what more came meanwhile, taken before drawing
 def sc.drain(n: Nat, p: Poll<&1, &1, Maybe<&1, sc.In>, Unit>, +s: sc.S) -> IO(sc.S):
@@ -3347,15 +3673,15 @@ def sc.ticker(n: Nat, +me: Chan(sc.In), r: Result<&1, &1, sc.In, Unit>) -> IO(Un
 # Starting -----------------------------------------------------------------------
 
 # the screen, run till the hub says Bye: hub its inbox, me ours, home (~ in
-# paths), the history's file
-def sc.run(+hub: Chan(E.ev.Ev), +me: Chan(sc.In), +home: String, +hfile: String) -> IO(Unit):
+# paths), the history's file, the data dir
+def sc.run(+hub: Chan(E.ev.Ev), +me: Chan(sc.In), +home: String, +hfile: String, +dir: String) -> IO(Unit):
   do IO<Unit>:
     r : U32 <- S.mu.raw(1, sc.back())
     Unit <- IO.write(sc.init())
     ws : U32 <- S.mu.winsize()
     hist : List<&2, String> <- sc.hist.load(hfile)
     now : Nat <- IO.now()
-    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, "", [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none()}, sc.sel.none([]), Sp.sp.new()}, ws)
+    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile, dir}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, "", [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none()}, sc.sel.none([]), Sp.sp.new(), sc.em.none()}, ws)
     Unit <- IO.spawn(Unit, sc.reader(me))
     Unit <- IO.spawn(Unit, sc.ticker(sc.fuel(), me, Done{Unit{}}))
     +s0p : sc.S <- sc.phone(True{}, s0)

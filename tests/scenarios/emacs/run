@@ -1,0 +1,17 @@
+#!/bin/sh
+# M-x mugen's messages reach mugen as typed ones: an Emacs in batch
+# (emacs/mugen.el, $MUGEN_EL) finds this mugen by its lock and writes its
+# asks into run/emacs/in, and mugen (pipe mode: no screen) takes a message
+# as a line typed, newlines and all; the velocity (Shift-Tab's, C-c C-v) as
+# /effort next (medium, the default, to high); a stop as /stop. Each ask's
+# file is gone once read.
+e() { emacs -Q --batch -L "$MUGEN_EL" -l mugen --eval "$1" > /dev/null 2>&1 || echo "emacs failed: $1" >&2; }
+( sleep 2
+  e '(mugen-send-string "hello from emacs")'
+  sleep 2
+  e '(mugen-send-string "two\nlines")'
+  sleep 2
+  e '(mugen-velocity)'
+  sleep 1
+  e '(mugen-stop)'
+  sleep 2 ) | timeout 60 "$MUGEN"

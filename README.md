@@ -92,7 +92,7 @@ agents) and the chat's last messages, so a restart shows where you were:
 ──────────────────────────────────────────────────────────────
 ⠼ mugen works · 12s · ▸ shell 9s  nix build .#mugen
 ⧗ 1 waiting: «and run the tests after» · C-s sends now
-opus-5.5 · medium · 87% left · auto
+opus-5.5 · medium slow · 87% left · auto
 λ
 ```
 
@@ -113,9 +113,9 @@ answer before and after the one you read, past its thoughts, its tools and
 what they said: the answer comes to the top, under the message it answers, and on back
 through every answer of the chat (older ones read from its log). Under the chat:
 what runs and for how long (the tool too), the messages waiting for mugen,
-the status line (where mugen works, the model, its effort, the context
-left before mugen folds its oldest lines at 128 KB, the mode), and the
-input.
+the status line (where mugen works, the model, its effort and speed, the
+context left before mugen folds its oldest lines at 128 KB, the mode), and
+the input.
 
 Keys:
 - `Enter` sends. While mugen works, the message waits, and says so, and
@@ -135,8 +135,16 @@ Keys:
   A message that has waited 5 minutes with no tool returned does this by
   itself when a shell command is what holds it, and tells you.
 - `C-g` (`/stop`): stop mugen's turn.
-- `Shift-Tab`: plan mode, or back to auto mode (as `/plan` and `/auto`),
-  as in Claude Code; the status line and a line under the chat say which.
+- `Shift-Tab`: the velocity, round: the chat's effort, how long Claude
+  thinks before it answers, `low` (the fastest answers) → `medium` →
+  `high` → `xhigh` → `max` (the slowest, the most thought) → `low` (as
+  `/effort next`). The status line says it after the model, with the
+  speed (`opus-5.5 · xhigh slow`); a line under the chat says what it
+  means and what comes next.
+- `M-m`: plan mode, or back to auto mode (as `/plan` and `/auto`;
+  `Shift-Tab` did it till 0.24.0, Claude Code's Alt-M does it too); the
+  status line and a line under the chat say which.
+- `M-e`: emacs mode, the input written from Emacs (below), or yours again.
 - `Esc Esc`, `C-d`, `C-c` on an empty input (`/quit`): leave. `C-c` on
   text clears it (`C-y` brings it back).
 - Emacs keys (`C-a`, `C-e`, `C-k`, `C-u`, `C-w`, `C-y`, `M-b`, `M-f`,
@@ -210,13 +218,14 @@ Commands:
   `/goal off` drop it too). After each turn a check
   answers met, not met (mugen is told to keep working) or waiting on you (a
   note; nothing more till your next message).
-- `/model opus-5.5|sonnet-5.5|haiku-5.5`, `/effort low..max`. Only the
+- `/model opus-5.5|sonnet-5.5|haiku-5.5`, `/effort low..max` (`/effort
+  next`: the one after, as `Shift-Tab`). Only the
   model picked answers: never an earlier one in its place (Claude Code's
   switch on a refusal or an outage is turned off). A refused turn ends
   with "No reply: stopped: refusal"; a busy or unavailable model is
   waited and asked again.
 - `/plan`: mugen reads and proposes, changing nothing. `/auto` lets it act.
-  `Shift-Tab` switches between them.
+  `M-m` switches between them.
 - `/spell on|off`: the spellcheck (on as mugen starts); `/spell` alone
   switches it.
 - `/words`: your words (the spellcheck's, `~/.hunspell_en_US`);
@@ -244,11 +253,26 @@ Commands:
 - `/status`, `/mouse`, `/tree`, `/export`, `/quit`.
 
 For [mugen-web](https://github.com/hhefesto/mugen-web) (the chat in a
-browser), mugen writes its state beside the log, in `~/.mugen/run/`:
-`state.json` (mode, model, effort, room left, goal, agents, the messages
-waiting, account, limits), `said.jsonl` (what it shows only on its screen:
-commands' replies, `/status`, `/help`), `thoughts.jsonl` (its thoughts),
-and `term.json` while a `!` command runs in a window of its own.
+browser) and Emacs, mugen writes its state beside the log, in
+`~/.mugen/run/`: `state.json` (mode, model, effort, speed, room left,
+goal, agents, the messages waiting, account, limits; `"emacs": 1`),
+`said.jsonl` (what it shows only on its screen: commands' replies,
+`/status`, `/help`), `thoughts.jsonl` (its thoughts), and `term.json`
+while a `!` command runs in a window of its own.
+
+**From Emacs.** `emacs/mugen.el` (the flake's `packages.emacs-mugen`)
+gives Emacs `M-x mugen`: a buffer to write mugen's messages in, beside its
+own input, both at once. It finds the running mugen by its lock, and if
+none runs says why and what to do (`s` there starts one in tmux). `C-c
+C-c` sends (as if typed in mugen: into its history, a command run as one),
+`M-p`/`M-n` walk mugen's history, `C-c C-k` stops, `C-c C-s` is `C-s`,
+`S-TAB` the velocity, `C-c C-p` plan or auto, `C-c C-l` shows the chat,
+`C-c ?` every key. **Emacs mode** (`C-c C-e` there, or `M-e` here) hands
+mugen's input to Emacs: it shows what you write there as you write it,
+your own text kept aside till it ends (`M-e` again, or typing here, or
+mugen-web's typing, gives it back). Emacs asks through files, a JSON
+object each in `run/emacs/in/`, read five times a second and deleted;
+nothing listens on a port. The manual: [docs/emacs.md](docs/emacs.md).
 
 Whatever is running when you quit resumes at the next start. Leaving kills
 every process the tools started; if mugen dies any other way, a watchdog

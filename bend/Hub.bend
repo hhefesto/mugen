@@ -22,6 +22,7 @@ import ./Code.bend as Cc
 import ./Pic.bend as Pc
 import ./Screen.bend as Sc
 import ./Pretty.bend as Pp
+import ./Emacs.bend as Em
 
 # Hub: the chat (UniiChat's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -1231,7 +1232,7 @@ def hb.kept.pick(k: M.me.Kept, p2: J.Json) -> M.me.Kept:
 # Agents -----------------------------------------------------------------------------
 
 def hb.efforts() -> List<&2, String>:
-  ["low", "medium", "high", "xhigh", "max"]
+  Em.em.efforts()
 
 def hb.has(xs: List<&2, String>, +x: String) -> Bool:
   match xs:
@@ -1911,7 +1912,7 @@ def hb.status.lines(+s: hb.S, +lim: String) -> String:
   hb.row(s, "account", hb.cfg.acct(hb.cfg(s)))
     ++ hb.row(s, "limits", lim)
     ++ hb.row(s, "chat", U32.show(M.me.count(m)) ++ " messages · view " ++ U32.show(U32.div(M.me.v.size(M.me.view(m)), 1000)) ++ " KB, " ++ U32.show(hb.left(s)) ++ "% left before it folds · " ++ U32.show(M.me.nbusy(m)) ++ " summarizing")
-    ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ ")")
+    ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ " · speed " ++ A.ap.pick.speed(p) ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ ")")
     ++ hb.row(s, "mode", Bool.pick(String, hb.plan(s), hb.paint(hb.tty(s), "33", "plan") ++ ": mugen reads and proposes; /auto lets it act", hb.paint(hb.tty(s), "32", "auto") ++ ": mugen runs its tools as it needs them; /plan to plan first"))
     ++ hb.row(s, "work dir", hb.workdir(s))
     ++ hb.row(s, "goal", hb.goal.text(hb.goal(s)))
@@ -2502,8 +2503,9 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
     case 6n:
       Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "the chat runs on " ++ hb.pick.label(hb.pick(s))), hb.set.pick(s, hb.with.model(hb.pick(s), rest)))
     case 7n:
-      Bool.pick(IO(hb.S), hb.has(hb.efforts(), rest), hb.set.pick(s, hb.with.effort(hb.pick(s), rest)),
-        hb.tell.user(s, "/effort takes one of " ++ T.tx.join(hb.efforts(), ", ")))
+      +e = Bool.pick(String, String.eq(rest, "next"), Em.em.next(A.ap.pick.effort(hb.pick(s))), rest)
+      Bool.pick(IO(hb.S), hb.has(hb.efforts(), e), hb.set.pick(s, hb.with.effort(hb.pick(s), e)),
+        hb.tell.user(s, "/effort takes one of " ++ T.tx.join(hb.efforts(), ", ") ++ " (or next)"))
     case 8n:
       hb.status.show(s)
     case 10n:
@@ -2713,7 +2715,7 @@ def hb.status.term(+t: String, +dot: String) -> String:
 
 def hb.status.line(+s: hb.S) -> String:
   +dot = Tm.tm.esc("2", " · ")
-  hb.status.term(hb.ui.term(hb.ui(s)), dot) ++ Tm.tm.esc("36", hb.pick.model(hb.pick(s))) ++ dot ++ A.ap.pick.effort(hb.pick(s)) ++ dot
+  hb.status.term(hb.ui.term(hb.ui(s)), dot) ++ Tm.tm.esc("36", hb.pick.model(hb.pick(s))) ++ dot ++ A.ap.pick.pace(hb.pick(s)) ++ dot
     ++ U32.show(hb.left(s)) ++ "% left" ++ dot ++ hb.mode.text(hb.plan(s))
 
 def hb.prompt.text(+s: hb.S) -> String:
@@ -2798,7 +2800,7 @@ def hb.state.send(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S) -> IO(Unit):
   match m:
     case Some{+c}:
       +what = hb.ui.what(hb.ui(s))
-      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s)}})
+      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s), A.ap.pick.effort(hb.pick(s))}})
     case None{}:
       IO.pure(Unit, Unit{})
 
@@ -2826,12 +2828,12 @@ def hb.pub.strs(xs: List<&2, String>) -> List<&2, J.Json>:
 
 def hb.pub.state(+s: hb.S, +lim: String) -> String:
   +p = hb.pick(s)
-  J.js.write(J.JObj{[J.JKv{"plan", J.JBool{hb.plan(s)}}, J.JKv{"model", J.JStr{hb.pick.model(p)}}, J.JKv{"effort", J.JStr{A.ap.pick.effort(p)}},
+  J.js.write(J.JObj{[J.JKv{"plan", J.JBool{hb.plan(s)}}, J.JKv{"model", J.JStr{hb.pick.model(p)}}, J.JKv{"effort", J.JStr{A.ap.pick.effort(p)}}, J.JKv{"speed", J.JStr{A.ap.pick.speed(p)}},
     J.JKv{"left", J.js.u32(hb.left(s))}, J.JKv{"goal", J.JStr{Maybe.default(&2, String, hb.goal(s), "")}},
     J.JKv{"agents", J.JArr{hb.pub.strs(hb.working(hb.agents(s)))}}, J.JKv{"busy", J.JBool{hb.working.now(s)}},
     J.JKv{"held", J.JArr{hb.pub.strs(List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))))}},
     J.JKv{"account", J.JStr{hb.cfg.acct(hb.cfg(s))}}, J.JKv{"limits", J.JStr{lim}}, J.JKv{"count", J.js.u32(M.me.count(hb.mem(s)))},
-    J.JKv{"work", J.JStr{hb.workdir(s)}}, J.JKv{"version", J.JStr{hb.cfg.version(hb.cfg(s))}}]}) ++ "\n"
+    J.JKv{"work", J.JStr{hb.workdir(s)}}, J.JKv{"version", J.JStr{hb.cfg.version(hb.cfg(s))}}, J.JKv{"emacs", J.js.u32(Em.em.version())}]}) ++ "\n"
 
 def hb.pub.same(r: Result<&1, &1, U32 & String, String>, +t: String) -> Bool:
   match r:
@@ -3076,10 +3078,55 @@ def hb.screen.open(on: Bool, +c: hb.Cfg, +inbox: Chan(E.ev.Ev)) -> IO(Maybe<&2, 
     case True{}:
       do IO<Maybe<&2, Chan(Sc.sc.In)>>:
         +me : Chan(Sc.sc.In) <- Chan.new(Sc.sc.In, 4096)
-        Unit <- IO.spawn(Unit, Sc.sc.run(inbox, me, hb.cfg.home(c), hb.cfg.dir(c) ++ "/history"))
+        Unit <- IO.spawn(Unit, Sc.sc.run(inbox, me, hb.cfg.home(c), hb.cfg.dir(c) ++ "/history", hb.cfg.dir(c)))
         return Some{me}
     case False{}:
       IO.bind(Unit, Maybe<&2, Chan(Sc.sc.In)>, IO.spawn(Unit, Tm.tm.reader(inbox)), u => IO.pure(Maybe<&2, Chan(Sc.sc.In)>, None{}))
+
+# Emacs (Emacs.bend): its asks in run/emacs/in, looked for five times a
+# second (a computation of its own), each handed to the screen; with no
+# screen, its messages are lines as typed, its stop, now and velocity the
+# commands they are (/stop, /now, /effort), and the rest let be
+def hb.em.line(a: Em.em.Ask) -> String:
+  match a:
+    case Em.em.Send{+t}:
+      t
+    case Em.em.Stop{}:
+      "/stop"
+    case Em.em.Now{}:
+      "/now"
+    case Em.em.Velocity{+to}:
+      "/effort " ++ Bool.pick(String, String.is_empty(to), "next", to)
+    case _:
+      ""
+
+def hb.em.plain(+inbox: Chan(E.ev.Ev), +t: String) -> IO(Unit):
+  Bool.pick(IO(Unit), String.is_empty(T.tx.trim(t)), IO.pure(Unit, Unit{}), E.ev.send(inbox, E.ev.Line{t}))
+
+def hb.em.one(m: Maybe<&2, Chan(Sc.sc.In)>, +inbox: Chan(E.ev.Ev), a: Em.em.Ask) -> IO(Unit):
+  match m:
+    case Some{+c}:
+      Sc.sc.tell(c, Sc.sc.Emacs{a})
+    case None{}:
+      hb.em.plain(inbox, hb.em.line(a))
+
+def hb.em.give(xs: List<&2, Em.em.Ask>, +inbox: Chan(E.ev.Ev), +scr: Maybe<&2, Chan(Sc.sc.In)>) -> IO(Unit):
+  match xs:
+    case []:
+      IO.pure(Unit, Unit{})
+    case a <> rest:
+      IO.bind(Unit, Unit, hb.em.one(scr, inbox, a), u => hb.em.give(rest, inbox, scr))
+
+def hb.em.watch(n: Nat, +dir: String, +inbox: Chan(E.ev.Ev), +scr: Maybe<&2, Chan(Sc.sc.In)>) -> IO(Unit):
+  match n:
+    case 1n+f:
+      do IO<Unit>:
+        Unit <- IO.sleep(200)
+        xs : List<&2, Em.em.Ask> <- Em.em.take(dir)
+        Unit <- hb.em.give(xs, inbox, scr)
+        hb.em.watch(f, dir, inbox, scr)
+    case 0n:
+      IO.pure(Unit, Unit{})
 
 def hb.cfg.screen(c: hb.Cfg) -> Bool:
   match c:
@@ -3134,11 +3181,14 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick) -> IO(Unit):
     Unit <- hb.recent.on(scr, s1)
     r0 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(dir ++ "/run/restart")
     r1 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(dir ++ "/run/term.json")
+    r2 : Result<&1, &1, U32 & String, Unit> <- S.mu.mkdirs(Em.em.in(dir))
+    r3 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(Em.em.driven(dir))
     Unit <- hb.welcome(s1)
     +s2 : hb.S <- hb.resume(s1)
     +s3 : hb.S <- hb.after(s2)
     +s4 : hb.S <- hb.prompt(s3)
     +s4p : hb.S <- hb.publish(s4)
+    Unit <- IO.spawn(Unit, hb.em.watch(U32.to_nat(4294967295), dir, inbox, scr))
     +s5 : hb.S <- hb.loop(U32.to_nat(4294967295), hb.alive(s4p), s4p)
     Unit <- hb.leave(s5)
     hb.bye.on(scr, dir)

@@ -608,6 +608,14 @@ def ed.taken(e: ed.Ed, +t: String) -> ed.Ed:
       +h2 = Bool.pick(List<&2, String>, String.eq(Maybe.default(&2, String, List.get(&2, String, h, 0n), ""), t), List.drop(&2, String, h, 1n), h)
       ed.Ed{String.reverse(text), "", c, h2, 0n, "", None{}, ed.ex.fresh(x)}
 
+# a text sent from elsewhere (an Emacs's): the history's newest, the input
+# as it was
+def ed.remember(e: ed.Ed, +t: String) -> ed.Ed:
+  match e:
+    case ed.Ed{p, q, c, +h, a, d, f, x}:
+      +keep = Bool.or(String.is_empty(t), String.eq(Maybe.default(&2, String, List.get(&2, String, h, 0n), ""), t))
+      ed.Ed{p, q, c, List.take(&2, String, Bool.pick(List<&2, String>, keep, h, t <> h), 2000n), a, d, f, x}
+
 # the text sent: the input empty, the text the history's newest
 def ed.sent(e: ed.Ed) -> ed.Ed:
   match e:
@@ -944,7 +952,7 @@ def ed.key(+e: ed.Ed, +key: K.ky.Key) -> ed.Ed:
 # what may follow some
 def ed.words() -> List<&2, String>:
   List.append(&2, String, ["/help", "/quit", "/stop", "/now", "/goal", "/halt", "/model", "/effort", "/status", "/tree", "/export", "/plan", "/auto", "/login", "/restart", "/ana", "/version", "/mouse", "/image", "/spell", "/words",
-    "/model opus-5.5", "/model sonnet-5.5", "/model haiku-5.5", "/effort low", "/effort medium", "/effort high", "/effort xhigh", "/effort max", "/spell on", "/spell off", "/words add", "/words rm"], Hl.hl.cmds())
+    "/model opus-5.5", "/model sonnet-5.5", "/model haiku-5.5", "/effort low", "/effort medium", "/effort high", "/effort xhigh", "/effort max", "/effort next", "/spell on", "/spell off", "/words add", "/words rm"], Hl.hl.cmds())
 
 def ed.starting(ws: List<&2, String>, +p: String) -> List<&2, String>:
   match ws:

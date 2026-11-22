@@ -1,0 +1,7 @@
+#!/bin/sh
+# every ask was read and its file deleted; the effort mugen keeps is high
+set -e
+[ -d "$1/run/emacs/in" ]
+[ -z "$(ls -A "$1/run/emacs/in")" ]
+jq -e '.pick.effort == "high"' "$1/view.json" > /dev/null
+jq -e '.emacs == 1 and .effort == "high" and .speed == "slow"' "$1/run/state.json" > /dev/null

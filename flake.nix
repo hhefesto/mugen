@@ -47,6 +47,20 @@
       # hunspell and its en_US dictionary, for the input's spellcheck
       # (bend/Spell.bend runs `hunspell -a -d en_US`)
       hunspellFor = pkgs: pkgs.hunspell.withDicts (d: [ d.en_US ]);
+      # mugen's version, as Main.bend's mn.version says it (the one place it
+      # lives): Emacs's package is named with it, and mugen.el's header must
+      # say the same (the check elisp)
+      mugenVersion =
+        let
+          ls = lib.splitString "\n" (builtins.readFile ./bend/Main.bend);
+          i = lib.lists.findFirstIndex (l: l == "def mn.version() -> String:") null ls;
+        in
+        builtins.head (builtins.match "  \"([0-9.]+)\"" (builtins.elemAt ls (i + 1)));
+      # Emacs's side (emacs/mugen.el): the file alone, not its tests
+      elSrc = lib.fileset.toSource {
+        root = ./emacs;
+        fileset = ./emacs/mugen.el;
+      };
       # A Bend 2 program compiled to a native binary (C via clang).
       bendBinary =
         pkgs: name: entry:
@@ -79,6 +93,13 @@
               --suffix PATH : ${lib.makeBinPath [ pkgs.bash pkgs.util-linux ]}
           '';
           default = self.packages.${system}.mugen;
+          # M-x mugen: Emacs writes to the running mugen (emacs/mugen.el,
+          # byte-compiled, in share/emacs/site-lisp; docs/emacs.md)
+          emacs-mugen = pkgs.emacsPackages.trivialBuild {
+            pname = "mugen";
+            version = mugenVersion;
+            src = elSrc;
+          };
           # the Bend sides of the differential tests (tools/memdiff)
           memdrive = bendBinary pkgs "memdrive" "tests/MemDrive.bend";
           mergecheck = bendBinary pkgs "mergecheck" "tests/MergeCheck.bend";
@@ -90,6 +111,7 @@
           findcheck = bendBinary pkgs "findcheck" "tests/FindCheck.bend";
           clipcheck = bendBinary pkgs "clipcheck" "tests/ClipCheck.bend";
           editcheck = bendBinary pkgs "editcheck" "tests/EditCheck.bend";
+          emacscheck = bendBinary pkgs "emacscheck" "tests/EmacsCheck.bend";
         }
       );
 
@@ -144,13 +166,15 @@
                   pkgs.util-linux
                   # (a ! command's terminal of its own: tests/scenarios/term)
                   pkgs.tmux
+                  # (an Emacs in batch, writing to mugen: tests/scenarios/emacs)
+                  pkgs.emacs-nox
                 ];
               }
               ''
                 export HOME=$TMPDIR
                 for wire in claude api; do
                   WIRE=$wire MUGEN=${self.packages.${system}.mugen-unwrapped}/bin/mugen SCENARIOS_DIR=$TMPDIR/scenarios-$wire \
-                    CASES=${./tests/scenarios} bash ${./tools}/scenarios.sh
+                    CASES=${./tests/scenarios} MUGEN_EL=${elSrc} bash ${./tools}/scenarios.sh
                 done
                 touch $out
               '';
@@ -242,6 +266,24 @@
             [ "$(grep -c '^ok ' result)" = 27 ]
             touch $out
           '';
+          # Emacs's asks (Emacs.bend), the velocity, the keys around them and
+          # emacs mode's gate, the status line's speed, the asks taken from a
+          # dir (bend/tests/EmacsCheck.bend)
+          emacs = pkgs.runCommand "emacs" { } ''
+            ${self.packages.${system}.emacscheck}/bin/emacscheck $TMPDIR/emacscheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # emacs/mugen.el: its header's version is mugen's, it byte-compiles
+          # with no warning, and its ERT tests pass (emacs/mugen-tests.el)
+          elisp = pkgs.runCommand "elisp" { nativeBuildInputs = [ pkgs.emacs-nox ]; } ''
+            export HOME=$TMPDIR
+            cp ${./emacs}/mugen.el ${./emacs}/mugen-tests.el .
+            grep -qx ';; Version: ${mugenVersion}' mugen.el
+            emacs -Q --batch --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile mugen.el
+            emacs -Q --batch -L . -l mugen-tests -f ert-run-tests-batch-and-exit
+            touch $out
+          '';
           # `mugen --version` says a MAJOR.MINOR.PATCH, and -V the same
           version = pkgs.runCommand "version" { } ''
             m=${self.packages.${system}.mugen-unwrapped}/bin/mugen
@@ -284,6 +326,8 @@
               pkgs.bun
               pkgs.curl
               pkgs.jq
+              # the scenario emacs's Emacs, in batch
+              pkgs.emacs-nox
             ];
           };
         }

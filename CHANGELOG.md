@@ -2,6 +2,41 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.24.0 (2026-11-22)
+
+- Emacs: `emacs/mugen.el` (the flake's `packages.emacs-mugen`) gives
+  `M-x mugen`, a buffer to write mugen's messages in beside its own input,
+  both at once. It finds the running mugen by `$MUGEN_DIR/lock`; if none
+  runs it says why (no lock, its pid gone, a mugen older than this) and
+  what to do, and `s` there starts one in tmux. A message sent from there
+  comes as one typed and sent (the history keeps it, a command shows as
+  one), the input as it was. Keys: `C-c C-c` sends, `M-p`/`M-n`/`M-r`
+  mugen's history, `C-c C-k` stop, `C-c C-s` now, `S-TAB`/`C-c C-v` the
+  velocity, `C-c C-p` plan or auto, `C-c C-e` emacs mode, `C-c /` a
+  command, `C-c C-l` the chat (read only), `C-c C-j` mugen's tmux window,
+  `C-c ?` the keys; docs/emacs.md. It asks through files: a JSON object
+  each in `run/emacs/in/` (renamed into place once whole), read five times
+  a second, in their names' order, and deleted (bend/Emacs.bend);
+  `run/state.json` says `"emacs": 1`.
+- Emacs mode: `C-c C-e` in Emacs, or `M-e` here once an Emacs came, hands
+  the input to Emacs: it shows what is written there as it is written,
+  under a pencil (`✎ emacs` on the status line), the user's own text kept
+  aside. `M-e` again, typing here (mugen-web's typing too, so none is
+  lost), the Emacs's own off, its buffer closed or its process gone gives
+  the input back as it was. `run/emacs/driven` names the Emacs meanwhile.
+- `Shift-Tab` goes round the velocity, the chat's effort: `low` (the
+  fastest answers) to `max` (the slowest, the most thought), then `low`;
+  a line under the chat says what it means and what comes next. Plan and
+  auto moved to `M-m` (Claude Code's Alt-M). `/effort next` is the one
+  after.
+- The chat's speed (`MUGEN_PICK`'s third part, `slow` or `fast`) shows
+  after its effort: the status line `opus-5.5 · xhigh slow`, `/status`'s
+  `effort xhigh · speed slow`, `run/state.json`'s `speed`, Emacs's header
+  line. On Claude Code the speed is only said (it goes to the API alone).
+- Flake checks `emacs` (bend/tests/EmacsCheck.bend) and `elisp` (the
+  byte-compile, ERT); scenario `emacs` (an Emacs in batch writes to the
+  real mugen).
+
 ## 0.23.0 (2026-11-19)
 
 - Only the model picked answers, never an earlier one in its place. Claude

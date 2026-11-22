@@ -284,6 +284,7 @@ footer { color: var(--ink-2); font-size: var(--s-small); border-top: 1px solid v
       <li><a href="#settings">Settings</a></li>
       <li><a href="#phone">From your phone</a></li>
       <li><a href="#web">In a browser</a></li>
+      <li><a href="#emacs">In Emacs</a></li>
       <li><a href="#trouble">When it goes wrong</a></li>
     </ol>
   </nav>
@@ -377,7 +378,9 @@ mugen --api</pre>
             <tr><td><kbd>Alt-Enter</kbd></td><td>A new line in the message (<kbd>Shift-Enter</kbd> and <kbd>C-j</kbd> too, where the terminal sends them apart from <kbd>Enter</kbd>). A paste comes whole, its new lines kept, as one message.</td></tr>
             <tr><td><kbd>C-s</kbd></td><td>Sends the waiting messages now (<code>/now</code>). If mugen is running a shell command, the command is cut: mugen gets its output so far, then your messages. Otherwise its turn stops, and a new one starts with them. With no turn yet (they wait for the summaries before them), it says once what holds them: a usage limit, when it resets, and that <code>/login</code> to another account goes on now.</td></tr>
             <tr><td><kbd>C-g</kbd></td><td>Stops mugen's turn (<code>/stop</code>).</td></tr>
-            <tr><td><kbd>Shift-Tab</kbd></td><td>Plan mode, or back to auto mode (as <code>/plan</code> and <code>/auto</code>), as in Claude Code. The status line and a line under the chat say which.</td></tr>
+            <tr><td><kbd>Shift-Tab</kbd></td><td>The velocity, round: the effort, how long Claude thinks before it answers, <code>low</code> (the fastest answers) → <code>medium</code> → <code>high</code> → <code>xhigh</code> → <code>max</code> (the slowest, the most thought) → <code>low</code> (as <code>/effort next</code>). The status line says it after the model, with the speed (<code>opus-5.5 · xhigh slow</code>); a line under the chat says what it means and what comes next.</td></tr>
+            <tr><td><kbd>M-m</kbd></td><td>Plan mode, or back to auto mode (as <code>/plan</code> and <code>/auto</code>; <kbd>Shift-Tab</kbd> did it till 0.24.0). The status line and a line under the chat say which.</td></tr>
+            <tr><td><kbd>M-e</kbd></td><td>Emacs mode: an Emacs that came (<code>M-x mugen</code>, <a href="#emacs">below</a>) writes the input, or the input is yours again.</td></tr>
             <tr><td><kbd>Esc</kbd> <kbd>Esc</kbd></td><td>Leaves mugen. So do <kbd>C-d</kbd> and <kbd>C-c</kbd> on an empty input; <kbd>C-c</kbd> on text clears it (<kbd>C-y</kbd> brings it back).</td></tr>
             <tr><td><kbd>PgUp</kbd> <kbd>PgDn</kbd>, the wheel</td><td>Scroll the chat. <kbd>Home</kbd> on an empty input (or <kbd>M-&lt;</kbd>) goes to its top, <kbd>End</kbd> (or <kbd>M-&gt;</kbd>) back to its end; in a text they are its line's start and end.</td></tr>
             <tr><td>a click, <kbd>M-o</kbd> (<kbd>C-o</kbd>)</td><td>Opens or folds a block; all of them.</td></tr>
@@ -406,8 +409,8 @@ mugen --api</pre>
             <tr><td><code>/now</code></td><td>As <kbd>C-s</kbd>: the waiting messages, sent at once.</td></tr>
             <tr><td><code>/goal TEXT</code></td><td>A goal mugen keeps working toward. After each turn a check asks whether it is met; until it is, mugen is told to keep working, unless its next step needs your answer or approval: then a note says so, and the goal waits for your next message. <code>/halt</code> drops it, as do <code>/goal clear</code> and <code>/goal off</code>.</td></tr>
             <tr><td><code>/model LABEL</code></td><td><code>opus-5.5</code> (default), <code>sonnet-5.5</code>, <code>haiku-5.5</code>, or a model id.</td></tr>
-            <tr><td><code>/effort LEVEL</code></td><td><code>low</code>, <code>medium</code> (default), <code>high</code>, <code>xhigh</code>, <code>max</code>.</td></tr>
-            <tr><td><code>/plan</code>, <code>/auto</code></td><td>Plan mode: mugen reads and proposes a plan, and runs no shell, writes and edits nothing, starts no agents. Auto mode (the default) lets it act. The mode shows on the status line; <kbd>Shift-Tab</kbd> switches it.</td></tr>
+            <tr><td><code>/effort LEVEL</code></td><td><code>low</code>, <code>medium</code> (default), <code>high</code>, <code>xhigh</code>, <code>max</code>; <code>/effort next</code> the one after (<kbd>Shift-Tab</kbd>).</td></tr>
+            <tr><td><code>/plan</code>, <code>/auto</code></td><td>Plan mode: mugen reads and proposes a plan, and runs no shell, writes and edits nothing, starts no agents. Auto mode (the default) lets it act. The mode shows on the status line; <kbd>M-m</kbd> switches it.</td></tr>
             <tr><td><code>/login</code></td><td>Signs Claude Code in again, to switch accounts from inside the chat: a link to sign in with the account you want (copied too); if its page shows a code, <code>/login CODE</code> gives it. The chat's next call goes with that account; a turn stopped at a usage limit goes on at once with it.</td></tr>
             <tr><td><code>/status</code></td><td>The opening status again: account, limits, chat and view, models, mode, work dir, goal, agents.</td></tr>
             <tr><td><code>/image PATH</code></td><td>The image at PATH (png, jpeg, gif or webp; <code>/image</code> alone: the clipboard's) goes with the message being written: a line <code>[image docs/images/NAME]</code> in it names it. The model sees it with that message; <code>zoom(id, 1)</code> shows it again.</td></tr>
@@ -582,7 +585,9 @@ mugen --api</pre>
     main.cc.in              <span class="c">claude's stdin (a pipe)</span>
     main.pid  main.cc.pid   <span class="c">the running shell command's group, claude's</span>
     groups                  <span class="c">every group the calls started: pid and start time</span>
-    state.json              <span class="c">mode, model, effort, room left, goal, agents, waiting messages (for mugen-web)</span>
+    state.json              <span class="c">mode, model, effort, speed, room left, goal, agents, waiting messages (for mugen-web and Emacs)</span>
+    emacs/in/               <span class="c">what an Emacs asks (M-x mugen): a JSON file an ask, read and deleted</span>
+    emacs/driven            <span class="c">while an Emacs writes the input (emacs mode): its pid</span>
     said.jsonl              <span class="c">what mugen showed only on its screen: command replies, /status, /help</span>
     thoughts.jsonl          <span class="c">its thoughts (✻), by where they sit in the log</span>
     term.json  term/        <span class="c">a <code>!</code> command running in a window of its own; its output and exit</span>
@@ -645,6 +650,28 @@ mugen --api</pre>
         <li><strong><code>!ns</code></strong>, from the menu or typed: the command runs in its own tmux window (as on the screen), and a panel shows that window and says where to type the password; a bar above the message box (“!ns waits for your password”) stays until the command ends and opens the panel again. Its box types into the window, the password for sudo too, only on the page opened over the tailnet (WireGuard from the phone to the computer, end to end), never through the public name, where Cloudflare and the tunnel's host would carry it; the password goes from the page to the window by tmux's paste, never to mugen, never on a command line.</li>
       </ul>
       <p>mugen 0.11.0 and later write what the page needs beside the log (<code>run/state.json</code>, <code>said.jsonl</code>, <code>thoughts.jsonl</code>, <code>term.json</code>); with an older mugen the page shows what the log says alone.</p>
+    </section>
+
+    <section id="emacs">
+      <div class="eyebrow">In Emacs</div>
+      <h2>Writing from Emacs</h2>
+      <p><code>emacs/mugen.el</code> (in mugen's flake: <code>packages.emacs-mugen</code>) gives Emacs <code>M-x mugen</code>: a buffer, <code>*mugen*</code>, to write mugen's messages in, beside mugen's own input, both at once. It finds the mugen of <code>mugen-dir</code> (<code>$MUGEN_DIR</code>, else <code>~/.mugen</code>) by its <code>lock</code>; if none runs it says why (no lock, the pid gone, a mugen older than 0.24.0) and what to do, and <kbd>s</kbd> there starts one in a tmux window. What you send comes as if typed in mugen's input: into its history, a command run as a command; what you were writing in mugen stays as it is. The header line says how mugen is: its version, model, effort and speed, the mode, whether it works, the messages waiting.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>In <code>*mugen*</code></th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>C-c C-c</kbd> (<kbd>C-RET</kbd>)</td><td>Sends the message; <kbd>RET</kbd> is a new line (it sends with <code>mugen-return-sends</code>).</td></tr>
+            <tr><td><kbd>M-p</kbd> <kbd>M-n</kbd> <kbd>M-r</kbd></td><td>mugen's history (its own <code>history</code> file): before, after, pick one.</td></tr>
+            <tr><td><kbd>C-c C-k</kbd>, <kbd>C-c C-s</kbd></td><td>Stop mugen's turn (its <kbd>C-g</kbd>); send the waiting messages now (its <kbd>C-s</kbd>).</td></tr>
+            <tr><td><kbd>S-TAB</kbd>, <kbd>C-c C-v</kbd></td><td>The velocity, round (its <kbd>Shift-Tab</kbd>); <kbd>C-u C-c C-v</kbd> picks the effort by name.</td></tr>
+            <tr><td><kbd>C-c C-p</kbd>, <kbd>C-c /</kbd></td><td>Plan or auto mode; any command (<code>/status</code>, <code>/goal …</code>).</td></tr>
+            <tr><td><kbd>C-c C-e</kbd></td><td>Emacs mode: mugen's own input shows this buffer as you write (under a pencil, <code>✎ emacs</code> on its status line), your own text there kept aside; again, <kbd>M-e</kbd> in mugen, typing in mugen (mugen-web's too) or Emacs leaving gives it back.</td></tr>
+            <tr><td><kbd>C-c C-l</kbd>, <kbd>C-c C-j</kbd></td><td>mugen's chat, read only, beside the buffer (<kbd>n</kbd>, <kbd>p</kbd> from message to message); mugen's own screen (its tmux window made the one shown).</td></tr>
+            <tr><td><kbd>C-c C-r</kbd>, <kbd>C-c C-q</kbd>, <kbd>C-c ?</kbd></td><td>Look for mugen again; close the buffer; the keys, a short manual.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Emacs asks through files: each ask a JSON object in <code>run/emacs/in/</code>, written whole and renamed into place, read five times a second and deleted. mugen 0.24.0 and later say they read them (<code>"emacs": 1</code> in <code>run/state.json</code>). The manual: <code>docs/emacs.md</code>.</p>
     </section>
 
     <section id="trouble">

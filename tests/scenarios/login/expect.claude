@@ -16,7 +16,7 @@ If the page then shows a code, paste it here as /login CODE. The account you sig
   account   fresh@example.com · Max plan, on Claude Code
   limits    shown after the first reply
   chat      0 messages · view 0 KB, 100% left before it folds · 0 summarizing
-  model     opus-5.5 · effort medium · summaries on haiku-5.5 (high)
+  model     opus-5.5 · effort medium · speed slow · summaries on haiku-5.5 (high)
   mode      auto: mugen runs its tools as it needs them; /plan to plan first
   work dir  @WORK@/main
   goal      none

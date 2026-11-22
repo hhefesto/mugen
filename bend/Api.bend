@@ -559,6 +559,18 @@ def ap.pick.effort(p: ap.Pick) -> String:
     case ap.Pick{m, e, s}:
       e
 
+# its speed: slow, or fast (the API's fast mode; Claude Code is given
+# none, so there it is only said)
+def ap.pick.speed(p: ap.Pick) -> String:
+  match p:
+    case ap.Pick{m, e, s}:
+      s
+
+# how it goes, as the status line says it after the model: the effort,
+# then the speed ("xhigh slow")
+def ap.pick.pace(+p: ap.Pick) -> String:
+  ap.pick.effort(p) ++ " " ++ ap.pick.speed(p)
+
 def ap.ask.pick(a: ap.Ask) -> ap.Pick:
   match a:
     case ap.Ask{p, sy, b, t, se, pa}:

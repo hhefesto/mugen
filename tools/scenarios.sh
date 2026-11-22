@@ -17,7 +17,8 @@
 #   tools/scenarios.sh [NAME...]
 #
 # BUN and MUGEN default to `bun` and run/mugen; SCENARIOS_DIR to
-# run/scenarios.
+# run/scenarios; MUGEN_EL (emacs/mugen.el's dir, for the Emacs that
+# scenario emacs runs in batch) to emacs/.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
@@ -25,6 +26,7 @@ BUN=${BUN:-bun}
 MUGEN=${MUGEN:-$ROOT/run/mugen}
 WORK=${SCENARIOS_DIR:-$ROOT/run/scenarios}
 CASES=${CASES:-$ROOT/tests/scenarios}
+export MUGEN_EL=${MUGEN_EL:-$ROOT/emacs}
 HOST=$(uname -n)
 rm -rf "$WORK"
 mkdir -p "$WORK"
