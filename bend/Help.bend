@@ -68,7 +68,8 @@ def hl.reading() -> String:
   hl.lines([
     "## Reading the chat",
     "- `PgUp`, `PgDn` and the wheel scroll. On an empty input `Home` (or `M-<`) goes to the top, `End` (or `M->`) back to the end.",
-    "- While you are scrolled up, nothing new moves what you read; `M->` follows the end again.",
+    "- While you are scrolled up, nothing new moves what you read, not even a message you send; `M->` follows the end again.",
+    "- Your messages and mugen's answers show the time they were logged, dim, at the right of the blank row over them (`21:40`), and the day where it changes (`Fri Nov 27 \u{b7} 21:40`).",
     "- `M-↑` and `M-↓` (or Emacs's `M-p` and `M-n`, or `M-{` and `M-}`) go to mugen's answer before and after the one you read, past its thoughts, its tools and what they said: the answer comes to the top, under the message it answers. They go on past the chat's oldest answer, through every answer of the chat (older ones read from its log). Past the last one, `M-↓` goes to the end. On an agent's tab they go through the agent's answers.",
     "- `C-r` searches the chat back, `C-s` forward, as Emacs's isearch: type and it goes to the match, the others lit. `C-r` and `C-s` go to the match before and after, and past the last one they go round. `Enter` stays there, `C-g` or `Esc` goes back to where you were, any other key stays there and is then a key of its own. `C-r` or `C-s` on no text takes the last search's. All lowercase finds any case; a capital makes it exact.",
     "- The search looks at what is drawn, so not inside a folded block, and it goes past the chat's top into its log's older messages, as `M-p` does. With messages waiting `C-s` sends them (`/now`) instead: begin with `C-r`, then `C-s` goes forward.",

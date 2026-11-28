@@ -2,6 +2,27 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.28.0 (2026-11-28)
+
+- Times on the chat (the user, 11-28: "timestamps on answers (mugen's
+  bullet points) and my inputs (make it pretty and not bulky)"): your
+  messages and mugen's answers show the local time they were logged, dim,
+  at the right end of the blank row over them, so a time costs no row:
+  `21:40`, and with the day where it is not the day of the one before (or
+  on the first the chat shows): `Fri Nov 27 · 21:40`. The times are the
+  log's own (every message's `date`): the chat's last messages as it opens,
+  the older ones `M-↑` reads from the log, each new one as it is logged.
+  An agent's tab, tools, thoughts and notes show none. Screen.bend: the
+  blocks keep the time and whether the day shows (Times), `sc.PutAt` and
+  `sc.OldM` bring them; Hub.bend `hb.put.now`, `hb.at.of`.
+- Sending holds the view (the user: "send mugen ... while at not the end
+  of the transcript and have mugen respect the position I'm at (so no
+  moving me to the end when I write something)"): `Enter` no longer takes
+  the chat to its end; scrolled up, what you read stays, the message and
+  what answers it come below (the rule says how many rows), and `M->` or
+  `End` goes there; at the end, the end is followed as before. mugen-web's
+  typing and Emacs's sends are sends too.
+
 ## 0.27.1 (2026-11-28)
 
 - No lag on a burst typed without the terminal's paste marks (the user,

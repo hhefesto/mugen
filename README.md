@@ -88,6 +88,7 @@ agents) and the chat's last messages, so a restart shows where you were:
   │     1   one
   │     2 - tow
   │     2 + two
+                                                        21:40
 ● Fixed: tow is now two.
 ──────────────────────────────────────────────────────────────
 ⠼ mugen works · 12s · ▸ shell 9s  nix build .#mugen
@@ -107,8 +108,10 @@ open, whole: a click folds or opens one, `M-o` all of them (`C-o` too,
 unless tmux takes it as its prefix). `PgUp`,
 `PgDn` and the wheel scroll; `Home` on an empty input (or `M-<`) goes to
 the top, `End` (or `M->`) back to the end. While scrolled up, nothing that
-comes (a new entry, a result under its call) moves what you read, and `M->`
-follows the end again. `M-↑` and `M-↓` (or Emacs's `M-p` and `M-n`, or `M-{` and `M-}`) go to mugen's
+comes (a new entry, a result under its call, a message you send) moves what
+you read, and `M->` follows the end again. Your messages and mugen's
+answers show the time they were logged, dim, at the right of the blank row
+over them (`21:40`), with the day where it changes (`Fri Nov 27 · 21:40`). `M-↑` and `M-↓` (or Emacs's `M-p` and `M-n`, or `M-{` and `M-}`) go to mugen's
 answer before and after the one you read, past its thoughts, its tools and
 what they said: the answer comes to the top, under the message it answers, and on back
 through every answer of the chat (older ones read from its log). Under the chat:

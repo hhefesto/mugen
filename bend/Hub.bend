@@ -506,12 +506,34 @@ def hb.when() -> IO(hb.When):
 
 # Printing -------------------------------------------------------------------------
 
+# an entry to the screen with the local time it is logged at (Sc.sc.PutAt:
+# the screen shows it on the user's messages and mugen's answers)
+def hb.put.now(+c: Chan(Sc.sc.In), +who: String, +kind: String, +text: String) -> IO(Unit):
+  do IO<Unit>:
+    +now : Nat <- S.mu.wall()
+    tz : U32 <- S.mu.tzoff(now)
+    Sc.sc.tell(c, Sc.sc.PutAt{who, kind, text, C.ck.local(now, tz)})
+
+# a logged date (ISO) as the local time (ms; 0: none)
+def hb.at.go(none: Bool, +date: String) -> IO(Nat):
+  match none:
+    case True{}:
+      IO.pure(Nat, 0n)
+    case False{}:
+      +t = C.ck.parse(date)
+      IO.bind(U32, Nat, S.mu.tzoff(t), tz => IO.pure(Nat, C.ck.local(t, tz)))
+
+def hb.at.of(+date: String) -> IO(Nat):
+  hb.at.go(Nat.is_lt(String.length(date), 20n), date)
+
 # an entry shown: on the full screen, to it (the user's own words it showed
-# as they were sent); else printed (a tool starting only on the screen)
+# as they were sent; mugen's answers with their time); else printed (a
+# tool starting only on the screen)
 def hb.print.on(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S, +who: String, +kind: String, +text: String) -> IO(Unit):
   match m:
     case Some{+c}:
-      Bool.pick(IO(Unit), Bool.and(String.eq(kind, "user"), String.is_empty(who)), IO.pure(Unit, Unit{}), Sc.sc.tell(c, Sc.sc.Put{who, kind, text}))
+      Bool.pick(IO(Unit), Bool.and(String.eq(kind, "user"), String.is_empty(who)), IO.pure(Unit, Unit{}),
+        Bool.pick(IO(Unit), String.eq(kind, "unii"), hb.put.now(c, who, kind, text), Sc.sc.tell(c, Sc.sc.Put{who, kind, text})))
     case None{}:
       Bool.pick(IO(Unit), Bool.or(String.eq(kind, "run"), Bool.and(hb.tty(s), Bool.and(String.eq(kind, "user"), String.is_empty(who)))), IO.pure(Unit, Unit{}),
         Bool.pick(IO(Unit), String.eq(kind, "usage"), Bool.pick(IO(Unit), hb.tty(s), IO.print(Tm.tm.status(True{}, Tm.tm.who(who) ++ text)), IO.pure(Unit, Unit{})),
@@ -2118,7 +2140,7 @@ def hb.said(+s: hb.S, +text: String) -> IO(hb.S):
 def hb.shown.user(m: Maybe<&2, Chan(Sc.sc.In)>, +t: String) -> IO(Unit):
   match m:
     case Some{+c}:
-      Sc.sc.tell(c, Sc.sc.Put{"", "user", t})
+      hb.put.now(c, "", "user", t)
     case None{}:
       IO.pure(Unit, Unit{})
 
@@ -2738,10 +2760,10 @@ def hb.is.check(t: hb.T, +goal: String) -> Bool:
     case _:
       False{}
 
-def hb.older.put(keep: Bool, +k: String, +t: String, acc: List<&2, Sc.sc.OldM>) -> List<&2, Sc.sc.OldM>:
+def hb.older.put(keep: Bool, +k: String, +t: String, +at: Nat, acc: List<&2, Sc.sc.OldM>) -> List<&2, Sc.sc.OldM>:
   match keep:
     case True{}:
-      Sc.sc.OldM{k, t} <> acc
+      Sc.sc.OldM{k, t, at} <> acc
     case False{}:
       acc
 
@@ -2760,6 +2782,13 @@ def hb.older.text(m: Maybe<&2, St.st.Root>) -> String:
     case None{}:
       ""
 
+def hb.older.date(m: Maybe<&2, St.st.Root>) -> String:
+  match m:
+    case Some{r}:
+      St.st.root.date(r)
+    case None{}:
+      ""
+
 def hb.older.go(n: Nat, stop: Bool, +dir: String, +before: U32, +i: U32, +got: Bool, +acc: List<&2, Sc.sc.OldM>) -> IO(Sc.sc.In):
   match n stop:
     case 1n+f False{}:
@@ -2767,7 +2796,8 @@ def hb.older.go(n: Nat, stop: Bool, +dir: String, +before: U32, +i: U32, +got: B
         +j : U32 = (i - U32.min(i, 1) : U32)
         +m : Maybe<&2, St.st.Root> <- St.st.message(dir, j)
         +k : String = M.me.kind.of(m)
-        +acc2 : List<&2, Sc.sc.OldM> = hb.older.put(hb.older.keep(k), k, hb.older.text(m), acc)
+        at : Nat <- hb.at.of(hb.older.date(m))
+        +acc2 : List<&2, Sc.sc.OldM> = hb.older.put(hb.older.keep(k), k, hb.older.text(m), at, acc)
         +turn : Bool = Bool.or(String.eq(k, "user"), String.eq(k, "work"))
         hb.older.go(f, Bool.or(U32.is_eq(j, 0), Bool.and(got, turn)), dir, before, j, Bool.or(got, String.eq(k, "unii")), acc2)
     case _ _:
@@ -3211,7 +3241,7 @@ def hb.locked(+dir: String, +home: String, r: Result<&1, &1, U32 & String, Unit>
 def hb.recent.one(+c: Chan(Sc.sc.In), m: Maybe<&2, St.st.Root>) -> IO(Unit):
   match m:
     case Some{+r}:
-      Sc.sc.tell(c, Sc.sc.Put{"", St.st.root.kind(r), St.st.root.text(r)})
+      IO.bind(Nat, Unit, hb.at.of(St.st.root.date(r)), at => Sc.sc.tell(c, Sc.sc.PutAt{"", St.st.root.kind(r), St.st.root.text(r), at}))
     case None{}:
       IO.pure(Unit, Unit{})
 
