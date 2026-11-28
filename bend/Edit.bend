@@ -60,8 +60,11 @@ def ed.find(e: ed.Ed) -> Maybe<&2, String>:
     case ed.Ed{p, q, c, h, a, d, f, x}:
       f
 
-def ed.is.empty(+e: ed.Ed) -> Bool:
-  String.is_empty(ed.text(e))
+# (both halves empty: the text is not built, a key asks it twice)
+def ed.is.empty(e: ed.Ed) -> Bool:
+  match e:
+    case ed.Ed{pre, post, c, h, a, d, f, x}:
+      Bool.and(String.is_empty(pre), String.is_empty(post))
 
 # the text set whole, the cursor at its end
 def ed.set(e: ed.Ed, +text: String) -> ed.Ed:
@@ -925,12 +928,29 @@ def ed.changed.on(ch: Bool, +e0: ed.Ed, +e1: ed.Ed, +k: Nat, +ws: Bool) -> ed.Ed
     case False{}:
       e1
 
+# whether the text changed: a character typed outside a search (typed) put
+# itself in, so the texts are not built and compared (the whole input, at
+# each key: a burst of n keys cost n times the input)
+def ed.ch(typed: Bool, +e0: ed.Ed, +e2: ed.Ed) -> Bool:
+  match typed:
+    case True{}:
+      True{}
+    case False{}:
+      Bool.not(String.eq(ed.text(e0), ed.text(e2)))
+
+def ed.typed(key: K.ky.Key, +e: ed.Ed) -> Bool:
+  match key:
+    case K.ky.Char{c}:
+      Maybe.is_none(&2, String, ed.find(e))
+    case _:
+      False{}
+
 # after an edit: emacs's state kept up (Undo's own keys keep theirs)
-def ed.after(+e0: ed.Ed, +e1: ed.Ed, +k: Nat, +ws: Bool) -> ed.Ed:
+def ed.after(+e0: ed.Ed, +e1: ed.Ed, +k: Nat, +ws: Bool, typed: Bool) -> ed.Ed:
   +last = ed.ex.last(ed.ex(e0))
   +kill = Bool.or(Nat.is_eq(k, 2n), Nat.is_eq(k, 3n))
   +e2 = ed.merge.on(Bool.and(kill, Bool.or(Nat.is_eq(last, 2n), Nat.is_eq(last, 3n))), e0, e1, Nat.is_eq(k, 2n))
-  +ch = Bool.and(Bool.not(Nat.is_eq(k, 5n)), Bool.not(String.eq(ed.text(e0), ed.text(e2))))
+  +ch = Bool.and(Bool.not(Nat.is_eq(k, 5n)), ed.ch(typed, e0, e2))
   +e3 = ed.changed.on(ch, e0, e2, k, ws)
   ed.with.ex(e3, ed.ex.with.last(ed.ex(e3), Bool.pick(Nat, Nat.is_lt(k, 5n), k, 0n)))
 
@@ -938,9 +958,9 @@ def ed.key.on(cx: Bool, +e: ed.Ed, +key: K.ky.Key) -> ed.Ed:
   match cx:
     case True{}:
       +e0 = ed.with.cx(e, False{})
-      ed.after(e0, ed.cx.key(e0, key), Bool.pick(Nat, K.ky.is.char(key, 117), 5n, 6n), False{})
+      ed.after(e0, ed.cx.key(e0, key), Bool.pick(Nat, K.ky.is.char(key, 117), 5n, 6n), False{}, False{})
     case False{}:
-      ed.after(e, ed.key.core(e, key), ed.kind(key, ed.region.on(e)), ed.key.ws(key))
+      ed.after(e, ed.key.core(e, key), ed.kind(key, ed.region.on(e)), ed.key.ws(key), ed.typed(key, e))
 
 # a key: C-x's second, or an edit (the history's search's, if one is on)
 def ed.key(+e: ed.Ed, +key: K.ky.Key) -> ed.Ed:

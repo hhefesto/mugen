@@ -80,6 +80,7 @@ type sc.OldM is Data:
 
 type sc.In is Data:
   sc.Key{key: K.ky.Key, at: Nat}
+  sc.Keys{keys: List<&2, K.ky.Key>, at: Nat}
   sc.Put{who: String, kind: String, text: String}
   sc.State{st: sc.St}
   sc.Tick{}
@@ -2659,11 +2660,21 @@ def sc.quit(+s: sc.S) -> IO(sc.S):
 
 # after an edit: the word the mouse pointed at forgotten (the box follows
 # the cursor), the box Esc closed kept closed only while on the same word
+# (the words are found again only when a box was closed: with none, 0, the
+# answer is 0 whatever the word; finding them at each key was the whole
+# input spellchecked a key, quadratic in a burst)
+def sc.sp.shut.next(shut: Nat, +s: sc.S) -> Nat:
+  match shut:
+    case 0n:
+      0n
+    case 1n+p:
+      +e = sc.ed(s)
+      +k = Sp.sp.key.of(Sp.sp.target(sc.flags(s), String.length(D.ed.pre(e)), 0n))
+      Bool.pick(Nat, Nat.is_eq(k, 1n+p), k, 0n)
+
 def sc.sp.moved(+s: sc.S) -> sc.S:
   +sp = sc.sp(s)
-  +e = sc.ed(s)
-  +k = Sp.sp.key.of(Sp.sp.target(sc.flags(s), String.length(D.ed.pre(e)), 0n))
-  sc.with.sp(s, Sp.sp.with.shut(Sp.sp.with.mx(sp, 0n), Bool.pick(Nat, Nat.is_eq(k, Sp.sp.shut(sp)), k, 0n)))
+  sc.with.sp(s, Sp.sp.with.shut(Sp.sp.with.mx(sp, 0n), sc.sp.shut.next(Sp.sp.shut(sp), s)))
 
 # what an edit says under the chat: the mark set, a C-x waiting, else nothing
 def sc.edit.say(+e: D.ed.Ed, +key: K.ky.Key) -> String:
@@ -4107,12 +4118,28 @@ def sc.bye(+s: sc.S, +done: Chan(Unit)) -> IO(sc.S):
     x : Result<&1, &1, Unit, Unit> <- Chan.send(Unit, done, Unit{})
     return sc.with.done(s)
 
+# a read's keys (sc.Keys), each as its own sc.Key was, in order, till one
+# ends the screen
+def sc.keys.go(ks: List<&2, K.ky.Key>, done: Bool, +s: sc.S) -> IO(sc.S):
+  match ks done:
+    case _ True{}:
+      IO.pure(sc.S, s)
+    case [] False{}:
+      IO.pure(sc.S, s)
+    case k <> rest False{}:
+      IO.bind(sc.S, sc.S, sc.key(s, k), +s1 => sc.keys.go(rest, sc.u.done(sc.u(s1)), s1))
+
+def sc.keys.on(ks: List<&2, K.ky.Key>, +s: sc.S) -> IO(sc.S):
+  sc.keys.go(ks, sc.u.done(sc.u(s)), s)
+
 def sc.on(+s: sc.S, m: Maybe<&1, sc.In>) -> IO(sc.S):
   match m:
     case None{}:
       IO.pure(sc.S, sc.with.done(s))
     case Some{sc.Key{+key, +at}}:
       sc.key(sc.with.now(s, at), key)
+    case Some{sc.Keys{ks, +at}}:
+      sc.keys.on(ks, sc.with.now(s, at))
     case Some{sc.Put{+who, +kind, +text}}:
       sc.put(sc.put.k(kind), s, who, kind, text)
     case Some{sc.State{+st}}:
@@ -4161,12 +4188,18 @@ def sc.loop(n: Nat, go: Bool, +s: sc.S) -> IO(Unit):
 
 # Reading the keys ---------------------------------------------------------------
 
+# A read's keys go to the screen as one message (sc.Keys), taken in order
+# before the screen is drawn once: a burst typed or pasted without the
+# terminal's paste marks (tmux send-keys, a terminal without bracketed
+# paste) was a message a key, and a draw a key (the input laid out and
+# spellchecked whole each time: quadratic, 6.9 s of the one loop for 4000
+# characters, 11-27)
 def sc.keys(ks: List<&2, K.ky.Key>, +at: Nat, +me: Chan(sc.In)) -> IO(Unit):
   match ks:
     case []:
       IO.pure(Unit, Unit{})
-    case k <> rest:
-      IO.bind(Result<&1, &1, sc.In, Unit>, Unit, Chan.send(sc.In, me, sc.Key{k, at}), r => sc.keys(rest, at, me))
+    case ks:
+      IO.bind(Result<&1, &1, sc.In, Unit>, Unit, Chan.send(sc.In, me, sc.Keys{ks, at}), r => IO.pure(Unit, Unit{}))
 
 # after a read failed: 0 the end, 1 read again, 2 read again in a while.
 # The terminal held by another process group (a shell with job control that

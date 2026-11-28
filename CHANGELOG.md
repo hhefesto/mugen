@@ -2,6 +2,23 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.27.1 (2026-11-28)
+
+- No lag on a burst typed without the terminal's paste marks (the user,
+  11-27: "Something in mugen seems to be lagging sometimes"): a read's keys
+  go to the screen as one message, taken in order (each as before) and
+  drawn once after them, where each was a message and a draw of the whole
+  input; a key no longer spellchecks the whole input to keep a box Esc
+  closed closed (only when one was), a character typed no longer builds
+  and compares the whole input to see that it changed, nor an empty
+  input's test the whole text. tmux send-keys -l into a fresh mugen, the
+  loop's CPU until the screen shows the last character: 2000 characters
+  180 -> 56 ms, 4000 701 -> 116 ms, 8000 3002 -> 326 ms (0.25.0 -> 0.27.1;
+  through mugen-web, 4000 characters had cost 6.9 s, 11-27).
+- The agents' shell commands run at nice 10 (and what they start: builds,
+  tests), so mugen's one loop, at 0, is not starved by them (at a load of
+  30 it waited for a CPU a quarter as long again as it ran).
+
 ## 0.27.0 (2026-11-22)
 
 - Copy mode (the user: "move my point within mugen with a simple key

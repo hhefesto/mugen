@@ -222,9 +222,12 @@ def tl.chomp(+s: String) -> String:
 # password fails at once). It names itself, then a pipeline: an sh runs
 # $SHELL -c on "exec 2>&1" and the command and keeps its status; cat takes
 # the output till all that holds it ends. No job control (`set -m`), which
-# under dash gives the shell the terminal (issue #1)
+# under dash gives the shell the terminal (issue #1). The job runs at nice
+# 10 (and what it starts: builds, tests, gates), so mugen's one event loop,
+# at 0, is not starved by what its agents run (at a load of 30 on 16 cores
+# it waited for a CPU a quarter as long again as it ran, 11-27).
 def tl.shell.script() -> String:
-  "cd \"$2\" || exit 125\necho $$ > \"$1\"\necho \"$$ $(cut -d' ' -f22 /proc/$$/stat 2> /dev/null)\" >> \"$7\"\nsh -c '\"$0\" -c \"exec 2>&1\n$1\" < /dev/null; echo $? > \"$2\"' \"$3\" \"$4\" \"$6\" 2>&1 | cat > \"$5\""
+  "cd \"$2\" || exit 125\nrenice -n 10 -p $$ > /dev/null 2>&1\necho $$ > \"$1\"\necho \"$$ $(cut -d' ' -f22 /proc/$$/stat 2> /dev/null)\" >> \"$7\"\nsh -c '\"$0\" -c \"exec 2>&1\n$1\" < /dev/null; echo $? > \"$2\"' \"$3\" \"$4\" \"$6\" 2>&1 | cat > \"$5\""
 
 def tl.text.of(r: Result<&1, &1, U32 & String, String>) -> String:
   match r:
