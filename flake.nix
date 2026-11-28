@@ -120,6 +120,16 @@
           emacscheck = bendBinary pkgs "emacscheck" "tests/EmacsCheck.bend";
           remindcheck = bendBinary pkgs "remindcheck" "tests/RemindCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
+          # the tools around the sources, in Bend (bend/tools): Prompts.bend
+          # from the pinned UniiChat, defs put before their callers, `+`
+          # marks where the checker asks (with the pinned bend on its PATH)
+          promptsgen = bendBinary pkgs "promptsgen" "tools/PromptsGen.bend";
+          order = bendBinary pkgs "order" "tools/Order.bend";
+          plus =
+            pkgs.runCommand "plus" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+              makeWrapper ${bendBinary pkgs "plus" "tools/Plus.bend"}/bin/plus $out/bin/plus \
+                --prefix PATH : ${lib.makeBinPath [ (bendFor pkgs) ]}
+            '';
         }
       );
 
@@ -209,19 +219,12 @@
                 touch $out
               '';
           # Prompts.bend is UniiChat's own prompts, word for word
-          prompts =
-            pkgs.runCommand "prompts"
-              {
-                nativeBuildInputs = [
-                  pkgs.python3
-                  pkgs.diffutils
-                ];
-              }
-              ''
-                python3 ${./tools/prompts.py} ${uniichat} > Prompts.bend
-                diff -u ${./bend/Prompts.bend} Prompts.bend
-                touch $out
-              '';
+          # (bend/tools/PromptsGen.bend makes it anew from the pinned UniiChat)
+          prompts = pkgs.runCommand "prompts" { nativeBuildInputs = [ pkgs.diffutils ]; } ''
+            ${self.packages.${system}.promptsgen}/bin/promptsgen ${uniichat} > Prompts.bend
+            diff -u ${./bend/Prompts.bend} Prompts.bend
+            touch $out
+          '';
           # View.merge against Memory.merge on random views of any shape
           merge =
             pkgs.runCommand "merge"
@@ -328,6 +331,21 @@
           type = "app";
           program = "${self.packages.${system}.bend}/bin/bend";
           meta.description = "The pinned Bend 2 compiler and checker";
+        };
+        order = {
+          type = "app";
+          program = "${self.packages.${system}.order}/bin/order";
+          meta.description = "order FILE: calls to defs below; order --fix FILE: those defs moved up";
+        };
+        plus = {
+          type = "app";
+          program = "${self.packages.${system}.plus}/bin/plus";
+          meta.description = "plus FILE: + marks put where the checker asks";
+        };
+        promptsgen = {
+          type = "app";
+          program = "${self.packages.${system}.promptsgen}/bin/promptsgen";
+          meta.description = "promptsgen UNIICHAT_DIR > bend/Prompts.bend";
         };
       });
 
