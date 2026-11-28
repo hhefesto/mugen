@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The differential test: UniiChat's own Memory.ts (harness.ts, under bun) and
 # Memory.bend (bend/tests/MemDrive.bend, native) run the same stream
-# (gen.ts) and must print the same trace and leave the same files.
+# (bend/tests/MemGen.bend) and must print the same trace and leave the same
+# files.
 #
 #   tools/memdiff/run.sh [N [SEED]]
 #
@@ -14,8 +15,9 @@
 # and so must main/, tree/ and view.json (but its "main" and "tree": how far
 # UniiChat's own index is built, which mugen leaves at [0, 0]).
 #
-# UNIICHAT is UniiChat's source (the flake's devShell sets it); BUN and
-# MEMDRIVE default to `bun` and run/memdrive; MEMDIFF_DIR to run/memdiff.
+# UNIICHAT is UniiChat's source (the flake's devShell sets it); BUN, MEMGEN and
+# MEMDRIVE default to `bun`, run/memgen and run/memdrive; MEMDIFF_DIR to
+# run/memdiff.
 set -euo pipefail
 
 N=${1:-5000}
@@ -24,13 +26,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 UNIICHAT=${UNIICHAT:?set UNIICHAT to UniiChat\'s source (nix develop sets it)}
 BUN=${BUN:-bun}
+MEMGEN=${MEMGEN:-$ROOT/run/memgen}
 MEMDRIVE=${MEMDRIVE:-$ROOT/run/memdrive}
 WORK=${MEMDIFF_DIR:-$ROOT/run/memdiff}
 export TZ=UTC
 
 rm -rf "$WORK"
 mkdir -p "$WORK"
-"$BUN" "$HERE/gen.ts" "$SEED" "$N" "$WORK/s"
+"$MEMGEN" "$SEED" "$N" "$WORK/s"
 
 same() {
   local a=$1 b=$2 what=$3

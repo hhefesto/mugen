@@ -108,6 +108,7 @@
           };
           # the Bend sides of the differential tests (tools/memdiff)
           memdrive = bendBinary pkgs "memdrive" "tests/MemDrive.bend";
+          memgen = bendBinary pkgs "memgen" "tests/MemGen.bend";
           mergecheck = bendBinary pkgs "mergecheck" "tests/MergeCheck.bend";
           apicheck = bendBinary pkgs "apicheck" "tests/ApiCheck.bend";
           golden = bendBinary pkgs "golden" "tests/Golden.bend";
@@ -152,6 +153,7 @@
               ''
                 export HOME=$TMPDIR
                 UNIICHAT=${uniichat} MEMDRIVE=${self.packages.${system}.memdrive}/bin/memdrive \
+                  MEMGEN=${self.packages.${system}.memgen}/bin/memgen \
                   MEMDIFF_DIR=$TMPDIR/memdiff bash ${./tools/memdiff}/run.sh 5000 1
                 touch $out
               '';

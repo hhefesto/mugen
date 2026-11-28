@@ -30,7 +30,8 @@ first: each says what it owns.
 ## Tests (all are flake checks: `nix flake check`)
 
 - `memdiff`: Memory.bend against UniiChat's Memory.ts, step for step
-  (`tools/memdiff/run.sh N SEED`; both sides must print the same trace and
+  (`tools/memdiff/run.sh N SEED`, with run/memgen and run/memdrive built
+  from bend/tests/MemGen.bend and MemDrive.bend; both sides must print the same trace and
   leave byte-identical logs). Run it after any change to Memory, View, Store,
   Tree, Text or Json.
 - `merge`: View.merge against Memory.merge on random views.
@@ -79,9 +80,6 @@ that can be written in bend"). What is not:
   (TypeScript, run by bun): they run UniiChat's own TypeScript (Clip.ts,
   Memory.ts, Machine.ts) as the reference the Bend is checked against. A
   Bend port of them would check Bend against Bend.
-- `tools/memdiff/gen.ts`: the random stream both sides of `memdiff` run. It
-  imports nothing of UniiChat and could be Bend (a port must give the same
-  stream, byte for byte); not ported yet.
 - `tools/fakeclaude.ts`: the stand-in for Claude Code's CLI. It keeps
   stream-json open both ways with mugen while it runs mugen's MCP server as
   a child and talks JSON-RPC to it a line at a time; Base runs a child only
@@ -94,7 +92,8 @@ that can be written in bend"). What is not:
 - Shell (`tools/*.sh`, `tools/memdiff/run.sh`): thin drivers of the checks
   (they start the programs and compare what they print and leave).
 - Python: none. `bend/tools/` holds what were tools/prompts.py, order.py
-  and plus.py.
+  and plus.py; `bend/tests/MemGen.bend`, what was tools/memdiff/gen.ts
+  (`memdiff`'s random stream, the same bytes).
 
 ## Bend 2 traps (each cost real time here)
 

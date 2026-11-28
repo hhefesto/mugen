@@ -1,6 +1,7 @@
 // The TypeScript side of the differential test: UniiChat's own Memory.ts
-// runs steps [FROM, TO) of a stream (gen.ts) on DIR, printing a trace the
-// Bend side (bend/tests/MemDrive.bend) prints too, line for line:
+// runs steps [FROM, TO) of a stream (bend/tests/MemGen.bend) on DIR,
+// printing a trace the Bend side (bend/tests/MemDrive.bend) prints too,
+// line for line:
 //
 //   bun harness.ts UNIICHAT_DIR DIR STREAM_DIR FROM TO > trace
 //

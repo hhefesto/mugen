@@ -10,7 +10,7 @@ import ../Store.bend as St
 import ../Memory.bend as M
 
 # The Bend side of the differential test (tools/memdiff): Memory.bend runs
-# steps [FROM, TO) of a stream (tools/memdiff/gen.ts) on DIR, printing the
+# steps [FROM, TO) of a stream (bend/tests/MemGen.bend) on DIR, printing the
 # trace tools/memdiff/harness.ts prints running UniiChat's own Memory.ts,
 # line for line (that file says what each line means):
 #
