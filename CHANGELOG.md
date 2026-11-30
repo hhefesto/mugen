@@ -2,6 +2,29 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.29.0 (2026-11-29)
+
+- Gemini, on Google's Antigravity CLI (the user, 11-29: "add antigravity
+  compatibility ('agy -p' or whatever fits best) i want to be able to use
+  gemini 4 with mugen", and of the sign-in, "both modes"): `mugen --agy`
+  runs the chat on `agy` signed in with your Google account (run `agy` once
+  to sign in), `mugen --agy-key` on `agy` with `GEMINI_API_KEY`
+  (`MUGEN_WIRE=agy`, `agy-key`; `MUGEN_AGY` the agy to run). agy runs as
+  Claude Code does: stream-json both ways, its tool loop its own, mugen's
+  tools over the same MCP relay (every tool eager; agy's own commands,
+  files and pages denied for the run; its web search kept when a call
+  searches). A call runs in a workspace of its own (`run/NAME.agy`): the
+  system prompt is the custom agent `mugen`'s, the MCP server is in
+  `.agents/mcp_config.json`. agy's events are read as Claude Code's
+  (Agy.bend `ay.feed`): a response's deltas joined into one reply, a user
+  input taken as the oldest message sent, agy's own tools logged as calls
+  and results, its result's error with its HTTP status (429 and 5xx wait,
+  as busy). The models default to `gemini-4-carbon:high` and, for the
+  summaries, `gemini-4-hydrogen:high`; a pick kept by `/model` names its
+  vendor, and one wire doesn't take the other's. agy takes text only: an
+  image is named by its line, not sent. `/login` on agy says to sign in with
+  `agy`; the status says what pays (the Google account's plan, or the key).
+
 ## 0.28.0 (2026-11-28)
 
 - Times on the chat (the user, 11-28: "timestamps on answers (mugen's

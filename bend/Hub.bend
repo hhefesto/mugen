@@ -1130,7 +1130,7 @@ def hb.limited(+s: hb.S, +now: Nat, +tz: U32, +at: Nat) -> IO(hb.S):
     +s2 : hb.S <- hb.note(s, "Usage limit: mugen goes on by itself at " ++ hb.limit.when(wake, now, tz)
       ++ Bool.pick(String, known, ", a minute after it resets", " (it tries again every 30 minutes)") ++ ". A message of yours goes on sooner.")
     Unit <- IO.spawn(Unit, hb.limit.wait(hb.inbox(s2), M.me.count(hb.mem(s2)), U32.from_nat(Nat.div(Nat.sub(wake, now), 1000n))))
-    Unit <- hb.limit.watch(Cc.cc.on(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s2)))), s2, Nat.div(wake, 1000n))
+    Unit <- hb.limit.watch(Cc.cc.claude(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s2)))), s2, Nat.div(wake, 1000n))
     return s2
 
 # the turn's call failed: at a usage limit, mugen goes on by itself later;
@@ -1902,10 +1902,15 @@ def hb.cmd.code(+w: String) -> Nat:
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
             Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))
 
-def hb.pick.json(p: A.ap.Pick) -> J.Json:
+# whose models a pick names: Claude's (on the API or Claude Code), or
+# Gemini's on agy; a pick kept for the one is not taken by the other
+def hb.vendor(+c: hb.Cfg) -> String:
+  Bool.pick(String, Cc.cc.agy(A.ap.cfg.cc(hb.cfg.api(c))), "agy", "claude-api")
+
+def hb.pick.json(+vendor: String, p: A.ap.Pick) -> J.Json:
   match p:
     case A.ap.Pick{m, e, sp}:
-      J.JObj{[J.JKv{"vendor", J.JStr{"claude-api"}}, J.JKv{"model", J.JStr{m}}, J.JKv{"effort", J.JStr{e}}, J.JKv{"speed", J.JStr{sp}}]}
+      J.JObj{[J.JKv{"vendor", J.JStr{vendor}}, J.JKv{"model", J.JStr{m}}, J.JKv{"effort", J.JStr{e}}, J.JKv{"speed", J.JStr{sp}}]}
 
 def hb.pick.label(p: A.ap.Pick) -> String:
   match p:
@@ -1913,7 +1918,7 @@ def hb.pick.label(p: A.ap.Pick) -> String:
       m ++ ":" ++ e ++ ":" ++ sp
 
 def hb.set.pick(+s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
-  +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(p)))
+  +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(hb.cfg(s)), p)))
   do IO<hb.S>:
     Unit <- M.me.save(m)
     hb.tell.user(hb.with.pick(hb.with.mem(s, m), p), "the chat now runs on " ++ hb.pick.label(p))
@@ -1985,15 +1990,26 @@ def hb.limits.got(r: Result<&1, &1, U32 & String, String>, +tz: U32) -> String:
     case Fail{e}:
       "shown after the first reply"
 
+# the chat runs on Claude Code (its sign-in, its plan's limits)
 def hb.on.cc(+s: hb.S) -> Bool:
-  Cc.cc.on(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
+  Cc.cc.claude(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
+
+# the chat runs on agy (Agy.bend), signed in with Google or with a key
+def hb.on.agy(+s: hb.S) -> Bool:
+  Cc.cc.agy(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
+
+# what pays for the calls, where no plan's limits are known
+def hb.billed(+s: hb.S) -> String:
+  +c = A.ap.cfg.cc(hb.cfg.api(hb.cfg(s)))
+  Bool.pick(String, Cc.cc.agy.key(c), "billed per token to the Gemini API key (on agy)",
+    Bool.pick(String, Cc.cc.agy(c), "your Google account's plan, on agy (its limits unknown here)", "billed per token to the API key"))
 
 def hb.limits(+s: hb.S) -> IO(String):
   do IO<String>:
     +now : Nat <- S.mu.wall()
     tz : U32 <- S.mu.tzoff(now)
     r : Result<&1, &1, U32 & String, String> <- S.mu.read_file(hb.dir(s) ++ "/run/limits.json")
-    return Bool.pick(String, hb.on.cc(s), hb.limits.got(r, tz), "billed per token to the API key")
+    return Bool.pick(String, hb.on.cc(s), hb.limits.got(r, tz), hb.billed(s))
 
 def hb.paint(tty: Bool, +code: String, +text: String) -> String:
   match tty:
@@ -2536,9 +2552,11 @@ def hb.login.code.got(+s: hb.S, o: S.mu.Out) -> IO(hb.S):
 def hb.login.code(+s: hb.S, +code: String) -> IO(hb.S):
   IO.bind(S.mu.Out, hb.S, S.mu.run("bash", ["-c", hb.login.put(), hb.dir(s) ++ "/run/login", code], "", 4096, 10000), o => hb.login.code.got(s, o))
 
-# /login alone starts a sign-in; /login CODE gives it the page's code
+# /login alone starts a sign-in; /login CODE gives it the page's code. On
+# agy there is none to start: agy signs in on its own terminal.
 def hb.login(+s: hb.S, +rest: String) -> IO(hb.S):
-  Bool.pick(IO(hb.S), String.is_empty(rest), hb.login.begin(s), hb.login.code(s, rest))
+  Bool.pick(IO(hb.S), hb.on.agy(s), hb.tell.user(s, "this chat runs on agy (Gemini), and /login is Claude Code's sign-in. To sign agy in, or to switch its Google account, run `agy` in a terminal (/logout there signs it out); with `mugen --agy-key` it uses GEMINI_API_KEY and no sign-in"),
+    Bool.pick(IO(hb.S), String.is_empty(rest), hb.login.begin(s), hb.login.code(s, rest)))
 
 # the link copied, on the full screen (what sc.clip says: "" nowhere, or
 # only into tmux's buffer under a terminal that drops OSC 52: sc.clip.took)
@@ -3198,10 +3216,15 @@ def hb.resume(+s: hb.S) -> IO(hb.S):
   Bool.pick(IO(hb.S), List.is_empty(&2, String, work), IO.pure(hb.S, s),
     IO.bind(hb.P, hb.S, hb.push(s, "note", text), +p => hb.resume.go(work, hb.p.s(p), hb.p.msg(p), text)))
 
-def hb.pick.of(+j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
+def hb.pick.of.go(+j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
   match d:
     case A.ap.Pick{+m, +e, +sp}:
       A.ap.Pick{Maybe.default(&2, String, J.js.str(j, "model"), m), Maybe.default(&2, String, J.js.str(j, "effort"), e), Maybe.default(&2, String, J.js.str(j, "speed"), sp)}
+
+# the pick kept (/model, /effort, /speed), if it names this wire's vendor's
+# models; else d
+def hb.pick.of(+vendor: String, +j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
+  Bool.pick(A.ap.Pick, String.eq(Maybe.default(&2, String, J.js.str(j, "vendor"), ""), vendor), hb.pick.of.go(j, d), d)
 
 def hb.cfg.jobs(c: hb.Cfg) -> U32:
   match c:
@@ -3365,7 +3388,7 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick) -> IO(Unit):
     wd : S.mu.Out <- S.mu.run("bash", ["-c", hb.watch(), groups], "", 4096, 10000)
     +inbox : Chan(E.ev.Ev) <- Chan.new(E.ev.Ev, 4096)
     +junk : Chan(String) <- Chan.new(String, 1)
-    +pick : A.ap.Pick = hb.pick.of(M.me.kept.pick(M.me.kept(mem)), chat)
+    +pick : A.ap.Pick = hb.pick.of(hb.vendor(c), M.me.kept.pick(M.me.kept(mem)), chat)
     pane : String <- S.mu.env("TMUX_PANE", "")
     Unit <- hb.tmux.keys(Bool.and(hb.cfg.screen(c), Bool.not(String.is_empty(pane))))
     +scr : Maybe<&2, Chan(Sc.sc.In)> <- hb.screen.open(hb.cfg.screen(c), c, inbox)

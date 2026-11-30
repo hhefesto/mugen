@@ -10,6 +10,7 @@ import ./Tools.bend as L
 import ./Code.bend as C
 import ./Mcp.bend as Q
 import ./Pic.bend as Pc
+import ./Agy.bend as Y
 
 # Agent: a call in mugen's own loop (UniiChat's Agent.ts), for mugen's turn or
 # an agent: each step sends every item and reads one output; its tool calls
@@ -444,6 +445,54 @@ def ag.tail.start(+ch: Chan(ag.Cv), +quit: Chan(Unit), +ctl: String) -> IO(Unit)
     b : Result<&1, &1, U32 & String, File> <- File.open(ctl ++ ".cc.mcp.in", "r")
     ag.tail.open(ch, quit, a, b)
 
+# agy's events read as Claude Code's (Agy.bend ay.feed): every line the
+# files give passes here, the events' made Claude Code's (a response's
+# text held till it is done), MCP's and the files' end as they are, so
+# their order holds; it ends with the files'
+def ag.ay.fed(ev: Bool, +line: String, +text: String) -> Y.ay.Fed:
+  match ev:
+    case True{}:
+      Y.ay.feed(line, text)
+    case False{}:
+      Y.ay.Fed{[line], text}
+
+def ag.ay.send(ls: List<&2, String>, +k: U32, +ch: Chan(ag.Cv)) -> IO(Unit):
+  match ls:
+    case []:
+      IO.pure(Unit, Unit{})
+    case l <> t:
+      IO.bind(Unit, Unit, ag.cv.send(ch, ag.CLine{k, l}), u => ag.ay.send(t, k, ch))
+
+def ag.ay.relay(fuel: Nat, m: Maybe<&1, ag.Cv>, +text: String, +pre: Chan(ag.Cv), +ch: Chan(ag.Cv)) -> IO(Unit):
+  match fuel m:
+    case 1n+f Some{ag.CLine{+k, +line}}:
+      +fed = ag.ay.fed(U32.is_eq(k, 0), line, text)
+      do IO<Unit>:
+        Unit <- ag.ay.send(Y.ay.fed.lines(fed), k, ch)
+        m2 : Maybe<&1, ag.Cv> <- Chan.recv(ag.Cv, pre)
+        ag.ay.relay(f, m2, Y.ay.fed.text(fed), pre, ch)
+    case 1n+f Some{ag.CEnd{e}}:
+      ag.cv.send(ch, ag.CEnd{e})
+    case 1n+f Some{x}:
+      do IO<Unit>:
+        Unit <- ag.cv.send(ch, x)
+        m2 : Maybe<&1, ag.Cv> <- Chan.recv(ag.Cv, pre)
+        ag.ay.relay(f, m2, text, pre, ch)
+    case _ _:
+      IO.pure(Unit, Unit{})
+
+# the files followed: on agy through the relay, else straight to the call
+def ag.ay.start(agy: Bool, +ch: Chan(ag.Cv), +quit: Chan(Unit), +ctl: String) -> IO(Unit):
+  match agy:
+    case True{}:
+      do IO<Unit>:
+        +pre : Chan(ag.Cv) <- Chan.new(ag.Cv, 4096)
+        Unit <- IO.spawn(Unit, ag.tail.start(pre, quit, ctl))
+        m : Maybe<&1, ag.Cv> <- Chan.recv(ag.Cv, pre)
+        ag.ay.relay(U32.to_nat(4294967295), m, "", pre, ch)
+    case False{}:
+      ag.tail.start(ch, quit, ctl)
+
 # Claude Code's stdin, held: each text written, the FIFO closed once texts
 # closes (its end of file for Claude Code)
 def ag.hold(fuel: Nat, m: Maybe<&1, String>, +texts: Chan(String), r: File & Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
@@ -617,35 +666,60 @@ def ag.cc.with.taken(s: ag.Cs, +uuid: String, +ps: List<&2, ag.Pend>) -> ag.Cs:
     case ag.Cs{+i, +f, +se, h, l, m, p, r, o, st, le, w}:
       ag.Cs{i, Bool.or(f, String.eq(i, uuid)), ag.strs.del(se, uuid), h, l, m, ps, r, o, st, le, w}
 
+# the oldest message not taken yet: the call's own, else the first sent
+def ag.cc.first(se: List<&2, String>) -> String:
+  match se:
+    case []:
+      ""
+    case x <> t:
+      x
+
+def ag.cc.oldest.of(f: Bool, +i: String, se: List<&2, String>) -> String:
+  match f:
+    case False{}:
+      i
+    case True{}:
+      ag.cc.first(se)
+
+def ag.cc.oldest(s: ag.Cs) -> String:
+  match s:
+    case ag.Cs{i, f, se, h, l, m, p, r, o, st, le, w}:
+      ag.cc.oldest.of(f, i, se)
+
+# the id a user event says back: agy says none (Agy.bend ay.taken), but takes
+# messages in order, so it took the oldest
+def ag.cc.said.id(+s: ag.Cs, +said: String) -> String:
+  Bool.pick(String, String.eq(said, C.cc.taken()), ag.cc.oldest(s), said)
+
 # a user event: one of ours taken (its id said back: a hub's message is
 # told taken), or tool results
 def ag.cc.user(+env: ag.Env, +s: ag.Cs, +j: J.Json) -> IO(ag.Cs):
-  +uuid = C.cc.s(j, "uuid")
+  +uuid = ag.cc.said.id(s, C.cc.s(j, "uuid"))
   do IO<ag.Cs>:
     +ps : List<&2, ag.Pend> <- ag.entries(ag.cc.echoes(C.cc.blocks(j), ag.cs.ps(s)), env, ag.cs.ps(s))
     Unit <- ag.took(env, Bool.pick(Nat, ag.strs.has(ag.cs.sent(s), uuid), 1n, 0n))
     return ag.cc.with.taken(s, uuid, ps)
 
 # the held messages onto stdin, each with an id of its own: sent
-def ag.cc.flush.go(hs: List<&2, String>, +texts: Chan(String), +sent: List<&2, String>) -> IO(List<&2, String>):
+def ag.cc.flush.go(hs: List<&2, String>, +cc: C.cc.Cfg, +texts: Chan(String), +sent: List<&2, String>) -> IO(List<&2, String>):
   match hs:
     case []:
       IO.pure(List<&2, String>, sent)
     case t <> rest:
       do IO<List<&2, String>>:
         +u : String <- C.cc.uuid()
-        r : Result<&1, &1, String, Unit> <- Chan.send(String, texts, C.cc.say(t, u))
-        ag.cc.flush.go(rest, texts, List.append(&2, String, sent, [u]))
+        r : Result<&1, &1, String, Unit> <- Chan.send(String, texts, C.cc.say(cc, t, u))
+        ag.cc.flush.go(rest, cc, texts, List.append(&2, String, sent, [u]))
 
-def ag.cc.flush(+texts: Chan(String), s: ag.Cs) -> IO(ag.Cs):
+def ag.cc.flush(+env: ag.Env, +texts: Chan(String), s: ag.Cs) -> IO(ag.Cs):
   match s:
     case ag.Cs{i, f, se, h, l, m, p, r, o, st, le, w}:
-      IO.bind(List<&2, String>, ag.Cs, ag.cc.flush.go(h, texts, se), se2 => IO.pure(ag.Cs, ag.Cs{i, f, se2, [], l, m, p, r, o, st, le, w}))
+      IO.bind(List<&2, String>, ag.Cs, ag.cc.flush.go(h, A.ap.cfg.cc(ag.cfg(env)), texts, se), se2 => IO.pure(ag.Cs, ag.Cs{i, f, se2, [], l, m, p, r, o, st, le, w}))
 
-def ag.cc.flush.if(b: Bool, +texts: Chan(String), +s: ag.Cs) -> IO(ag.Cs):
+def ag.cc.flush.if(b: Bool, +env: ag.Env, +texts: Chan(String), +s: ag.Cs) -> IO(ag.Cs):
   match b:
     case True{}:
-      ag.cc.flush(texts, s)
+      ag.cc.flush(env, texts, s)
     case False{}:
       IO.pure(ag.Cs, s)
 
@@ -713,7 +787,7 @@ def ag.cc.result(+env: ag.Env, +texts: Chan(String), +s: ag.Cs, +j: J.Json) -> I
   do IO<ag.Cs>:
     Unit <- ag.show(env, "usage", C.cc.usage(Maybe.default(&2, J.Json, J.js.field(j, "usage"), J.JObj{[]})))
     Unit <- ag.cc.lost.say(lost, env)
-    +s2 : ag.Cs <- ag.cc.flush.if(Bool.and(Bool.and(fine, held), Bool.not(lost)), texts, s)
+    +s2 : ag.Cs <- ag.cc.flush.if(Bool.and(Bool.and(fine, held), Bool.not(lost)), env, texts, s)
     Unit <- ag.cc.close.if(Bool.or(Bool.not(fine), Bool.and(taken, Bool.not(held))), texts)
     Unit <- ag.cc.halt.if(Bool.or(lost, Bool.and(Bool.not(fine), Bool.not(taken))), env, texts)
     +w : String <- Bool.pick(IO(String), open, C.cc.uuid(), IO.pure(String, ""))
@@ -872,7 +946,7 @@ def ag.cc.mcp.on(call: Bool, k: Nat, +env: ag.Env, +ask: A.ap.Ask, +texts: Chan(
     case True{}:
       do IO<ag.Cs>:
         +a : String <- ag.cc.call(env, ask, ag.cc.off(ag.cs.res(s)), m)
-        +s2 : ag.Cs <- ag.cc.flush(texts, s)
+        +s2 : ag.Cs <- ag.cc.flush(env, texts, s)
         Unit <- ag.cc.answer(env, a)
         return s2
     case False{}:
@@ -1007,21 +1081,22 @@ def ag.cc.drain(n: Nat, need: Nat, m: Maybe<&1, ag.Cv>, +ch: Chan(ag.Cv), +left:
 # how the call ended: stopped; answered (its last output's replies), or
 # stopped by the model (a refusal, a stop reason); else the AI service's
 # doing (no result: busy)
-def ag.cc.done.of(r: Maybe<&2, C.cc.Res>, +replies: String) -> ag.Next:
+def ag.cc.done.of(r: Maybe<&2, C.cc.Res>, +agy: Bool, +replies: String) -> ag.Next:
   match r:
     case Some{C.cc.Res{g, +ok, +status, +stop, +why}}:
       Bool.pick(ag.Next, Bool.and(ok, C.cc.fine(stop)), ag.Done{True{}, replies, 0},
         Bool.pick(ag.Next, ok, ag.Done{False{}, "stopped: " ++ stop, 1},
-          Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(status, why), 3})))
+          Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(agy, status, why), 3})))
     case None{}:
       ag.Done{False{}, ag.busy(), 3}
 
-def ag.cc.done(+s: ag.Cs) -> ag.Next:
-  Bool.pick(ag.Next, ag.cs.stop(s), ag.Done{False{}, "stopped", 2}, ag.cc.done.of(ag.cs.res(s), T.tx.join(ag.cs.last(s), "\n\n")))
+def ag.cc.done(+env: ag.Env, +s: ag.Cs) -> ag.Next:
+  Bool.pick(ag.Next, ag.cs.stop(s), ag.Done{False{}, "stopped", 2}, ag.cc.done.of(ag.cs.res(s), C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), T.tx.join(ag.cs.last(s), "\n\n")))
 
-# Claude Code's complaint, shown when it ended with no result
+# Claude Code's complaint (or agy's), shown when it ended with no result
 def ag.cc.said(+env: ag.Env, +err: String) -> IO(Unit):
-  Bool.pick(IO(Unit), String.is_empty(err), IO.pure(Unit, Unit{}), ag.show(env, "mind", "claude: " ++ String.take(err, 2000n)))
+  +who = Bool.pick(String, C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), "agy: ", "claude: ")
+  Bool.pick(IO(Unit), String.is_empty(err), IO.pure(Unit, Unit{}), ag.show(env, "mind", who ++ String.take(err, 2000n)))
 
 def ag.cc.err(+env: ag.Env, +s: ag.Cs) -> IO(Unit):
   Bool.pick(IO(Unit), Bool.or(Maybe.is_some(&2, C.cc.Res, ag.cs.res(s)), ag.cs.stop(s)), IO.pure(Unit, Unit{}),
@@ -1037,7 +1112,7 @@ def ag.end.cc(+env: ag.Env, next: ag.Next, +left: U32) -> IO(Unit):
 # the end: stdin, the readers and `says` closed; left, what the call never
 # took (sent and not taken, held, and what came once stdin closed)
 def ag.cc.end(+env: ag.Env, +says: Chan(E.ev.Say), +ch: Chan(ag.Cv), +texts: Chan(String), +quit: Chan(Unit), +s: ag.Cs) -> IO(Unit):
-  +next = ag.cc.done(s)
+  +next = ag.cc.done(env, s)
   do IO<Unit>:
     Unit <- Chan.close(String, texts)
     Unit <- Chan.close(Unit, quit)
@@ -1090,31 +1165,52 @@ def ag.cc.failed(bad: Bool, +ctl: String) -> IO(Unit):
     case False{}:
       IO.pure(Unit, Unit{})
 
-# A call run on Claude Code to its end, told to the hub, as ag.api.run's
+# our tools' names (agy's workspace lists each, Agy.bend ay.mcp)
+def ag.tool.names(ds: List<&2, J.Json>) -> List<&2, String>:
+  match ds:
+    case []:
+      []
+    case +d <> t:
+      Maybe.default(&2, String, J.js.str(d, "name"), "") <> ag.tool.names(t)
+
+# agy's workspace written (Agy.bend): the system prompt as its agent's, our
+# MCP server with our tools, web search if the call searches
+def ag.ay.files(agy: Bool, +ws: String, +ask: A.ap.Ask, +ctl: String) -> IO(Unit):
+  match agy:
+    case True{}:
+      C.cc.ay.files(ws, A.ap.ask.system(ask), C.cc.mcp.ay(ctl, ag.tool.names(ag.ask.tools(ask))), Bool.not(U32.is_eq(ag.ask.searches(ask), 0)))
+    case False{}:
+      IO.pure(Unit, Unit{})
+
+# A call run on Claude Code (or agy, in its workspace) to its end, told to
+# the hub, as ag.api.run's
 def ag.cc.run(+env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
   +cc = A.ap.cfg.cc(ag.cfg(env))
+  +agy = C.cc.agy(cc)
   +ctl = ag.ctl(env)
+  +ws = C.cc.ws(ctl)
   +cwd = L.tl.env.cwd(ag.tools(env))
   +keep = C.cc.keeps(cc, True{})
   +p = A.ap.ask.pick(ask)
   do IO<Unit>:
     Unit <- ag.cc.files(ctl, A.ap.ask.system(ask))
     mk : Result<&1, &1, U32 & String, Unit> <- S.mu.mkdirs(cwd)
+    Unit <- ag.ay.files(agy, ws, ask, ctl)
     +u : String <- C.cc.uuid()
     +sid : String = Bool.pick(String, keep, u, "")
     +debug : String <- Bool.pick(IO(String), keep, C.cc.debug.file(cc, ag.cc.name(ag.who(env)), u), IO.pure(String, ""))
     +tools : String = Bool.pick(String, U32.is_eq(ag.ask.searches(ask), 0), "", "WebSearch")
     +run : C.cc.Run = C.cc.Run{A.ap.pick.id(p), A.ap.pick.effort(p), ctl ++ ".cc.system", tools, C.cc.mcp(ctl), sid, debug, False{}, String.eq(A.ap.pick.speed(p), "fast")}
-    o : S.mu.Out <- C.cc.start(cc, ctl, cwd, C.cc.args(cc, run))
+    o : S.mu.Out <- C.cc.start(cc, ctl, Bool.pick(String, agy, ws, cwd), C.cc.argv(cc, run, ws))
     Unit <- ag.cc.failed(Bool.not(U32.is_eq(ag.out.status(o), 0)), ctl)
     +ch : Chan(ag.Cv) <- Chan.new(ag.Cv, 4096)
     +texts : Chan(String) <- Chan.new(String, 256)
     +quit : Chan(Unit) <- Chan.new(Unit, 1)
-    Unit <- IO.spawn(Unit, ag.tail.start(ch, quit, ctl))
+    Unit <- IO.spawn(Unit, ag.ay.start(agy, ch, quit, ctl))
     Unit <- IO.spawn(Unit, IO.bind(Result<&1, &1, U32 & String, File>, Unit, File.open(ctl ++ ".cc.in", "w"), r => ag.hold.open(texts, r)))
     Unit <- IO.spawn(Unit, IO.bind(Maybe<&1, E.ev.Say>, Unit, Chan.recv(E.ev.Say, says), m => ag.fwd(U32.to_nat(4294967295), m, says, ch)))
     +first : String <- C.cc.uuid()
-    r : Result<&1, &1, String, Unit> <- Chan.send(String, texts, C.cc.user(C.cc.parts(A.ap.ask.blocks(ask), False{}), first))
+    r : Result<&1, &1, String, Unit> <- Chan.send(String, texts, C.cc.user(cc, C.cc.parts(A.ap.ask.blocks(ask), False{}), first))
     +s0 : ag.Cs = ag.Cs{first, False{}, [], [], [], "", [], None{}, True{}, False{}, 0, ""}
     m : Maybe<&1, ag.Cv> <- Chan.recv(ag.Cv, ch)
     +s : ag.Cs <- ag.cc.loop(U32.to_nat(4294967295), m, env, ask, ch, texts, s0)

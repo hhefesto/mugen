@@ -12,23 +12,30 @@ import ./Code.bend as C
 # Bend). It runs on Claude Code's CLI (`claude -p`, the login of a Claude
 # plan), or with --api on the Messages API (an API key); `mugen login` signs
 # Claude Code in (claude auth login), to another account too, and `mugen
-# logout` signs it out. Its settings come from the
-# environment:
+# logout` signs it out. With --agy it runs on Gemini, on Google's
+# Antigravity CLI (agy, signed in with a Google account: `agy` signs it
+# in), and with --agy-key on agy with a Gemini API key (Agy.bend). Its
+# settings come from the environment:
 #
 #   ANTHROPIC_API_KEY     with --api, the API key (curl reads it; it is never
 #                         in argv); Claude Code's calls never see it
-#   MUGEN_WIRE         api: as --api
+#   GEMINI_API_KEY     with --agy-key, the Gemini API key (agy reads it);
+#                         with --agy, agy never sees it
+#   MUGEN_WIRE         api: as --api; agy: as --agy; agy-key: as --agy-key
 #   MUGEN_CLAUDE       the claude to run (claude)
+#   MUGEN_AGY          the agy to run (agy)
 #   MUGEN_DEBUG_DIR    where a chat call's Claude Code debug log goes (none)
 #   MUGEN_TRANSCRIPTS  whose calls Claude Code keeps as sessions: chat (the
 #                         turns', agents', goal checks'), all, none
 #   MUGEN_DIR          the data dir (~/.mugen): the chat's logs, tree, view
 #   MUGEN_WORK         the tools' work dir (DIR/work), a dir per agent
-#   MUGEN_PICK         the chat's model:effort[:speed] (opus-5.5:medium:slow),
-#                         till /model or /effort picks another
-#   MUGEN_COMPACTOR    the summaries' (haiku-5.5:high:slow)
+#   MUGEN_PICK         the chat's model:effort[:speed] (opus-5.5:medium:slow;
+#                         on agy gemini-4-carbon:high:slow), till /model or
+#                         /effort picks another
+#   MUGEN_COMPACTOR    the summaries' (haiku-5.5:high:slow; on agy
+#                         gemini-4-hydrogen:high:slow)
 #   MUGEN_RULES        a file of the user's instructions (DIR/rules.md)
-#   MUGEN_JOBS         summaries at once (8 on Claude Code, 48 with --api)
+#   MUGEN_JOBS         summaries at once (8 on Claude Code or agy, 48 with --api)
 #   MUGEN_SYNC         1 (default): each log write is fsynced; 0: not
 #   MUGEN_MAX_TOKENS   a reply's most tokens (16000)
 #   MUGEN_PLAIN        1: on a terminal, lines as they come and a prompt,
@@ -72,19 +79,27 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.28.0"
+  "0.29.0"
 
 def mn.usage() -> String:
-  "usage: mugen [--api | login | logout | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen --version  says mugen's version"
+  "usage: mugen [--api | --agy | --agy-key | login | logout | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  mugen --agy  runs on Gemini, on Google's Antigravity CLI (agy), signed in with a Google account (run `agy` once to sign in)\n  mugen --agy-key  runs on Gemini, on agy, with GEMINI_API_KEY\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen --version  says mugen's version"
+
+# a wire's flag (w) after what came before (v): w, unless another came
+# before it (the usage)
+def mn.wire.flag(+v: U32, +w: U32) -> U32:
+  Bool.pick(U32, Bool.or(U32.is_eq(v, 0), U32.is_eq(v, w)), w, 2)
 
 # what the arguments ask: 0 Claude Code, 1 the API (--api), 2 the usage
 # (anything else), 3 a sign-in (login, alone), 4 the version (--version or
-# -V, alone), 5 a sign-out (logout, alone)
+# -V, alone), 5 a sign-out (logout, alone), 6 agy signed in with Google
+# (--agy), 7 agy with a Gemini API key (--agy-key)
 def mn.flag(+v: U32, +x: String) -> U32:
-  Bool.pick(U32, String.eq(x, "--api"), Bool.pick(U32, U32.is_ge(v, 3), 2, U32.max(v, 1)),
-    Bool.pick(U32, String.eq(x, "login"), Bool.pick(U32, U32.is_eq(v, 0), 3, 2),
-      Bool.pick(U32, String.eq(x, "logout"), Bool.pick(U32, U32.is_eq(v, 0), 5, 2),
-        Bool.pick(U32, Bool.or(String.eq(x, "--version"), String.eq(x, "-V")), Bool.pick(U32, U32.is_eq(v, 0), 4, 2), 2))))
+  Bool.pick(U32, String.eq(x, "--api"), mn.wire.flag(v, 1),
+    Bool.pick(U32, String.eq(x, "--agy"), mn.wire.flag(v, 6),
+      Bool.pick(U32, String.eq(x, "--agy-key"), mn.wire.flag(v, 7),
+        Bool.pick(U32, String.eq(x, "login"), Bool.pick(U32, U32.is_eq(v, 0), 3, 2),
+          Bool.pick(U32, String.eq(x, "logout"), Bool.pick(U32, U32.is_eq(v, 0), 5, 2),
+            Bool.pick(U32, Bool.or(String.eq(x, "--version"), String.eq(x, "-V")), Bool.pick(U32, U32.is_eq(v, 0), 4, 2), 2))))))
 
 def mn.flags(xs: List<String>, +v: U32) -> U32:
   match xs:
@@ -121,15 +136,54 @@ def mn.claude(on: Bool, +prog: String) -> IO(String):
     case False{}:
       IO.pure(String, "an API key (ANTHROPIC_API_KEY), on the Messages API")
 
+# agy there to run (its version said), the account it runs with; agy has no
+# sign-in status to ask, so a sign-in missing is said by the first call
+def mn.agy.got(+key: Bool, +prog: String, o: S.mu.Out) -> IO(String):
+  match o:
+    case S.mu.Out{status, +out, +err}:
+      +v = T.tx.trim(out)
+      Bool.pick(IO(String), U32.is_eq(status, 0),
+        IO.pure(String, Bool.pick(String, key, "a Gemini API key (GEMINI_API_KEY)", "your Google account (agy's sign-in)") ++ ", on agy " ++ v),
+        IO.die(String, 1, "mugen: cannot run " ++ prog ++ " (MUGEN_AGY): " ++ T.tx.trim(err) ++ "\nInstall Google's Antigravity CLI (agy), sign it in by running `agy` once, then run `mugen --agy` (or `mugen --agy-key` with GEMINI_API_KEY)."))
+
+# with a key, the key there (agy reads it from the environment)
+def mn.agy.key(key: Bool, r: Result<&1, &1, U32 & String, String>) -> IO(Unit):
+  match key r:
+    case True{} Fail{e}:
+      IO.die(Unit, 1, "mugen: set GEMINI_API_KEY (agy reads it from the environment), or run `mugen --agy` with agy signed in to your Google account")
+    case _ _:
+      IO.pure(Unit, Unit{})
+
+def mn.agy(+key: Bool, +prog: String) -> IO(String):
+  do IO<String>:
+    r : Result<&1, &1, U32 & String, String> <- IO.get_env("GEMINI_API_KEY")
+    Unit <- mn.agy.key(key, r)
+    o : S.mu.Out <- S.mu.run(prog, ["--version"], "", 65536, 60000)
+    mn.agy.got(key, prog, o)
+
+# who the calls run as, on the wire (0 the API, 1 Claude Code, 2 agy, 3 agy
+# with a key)
+def mn.acct(+wire: U32, +claude: String, +agy: String) -> IO(String):
+  Bool.pick(IO(String), U32.is_ge(wire, 2), mn.agy(U32.is_eq(wire, 3), agy), mn.claude(U32.is_eq(wire, 1), claude))
+
+# the wire: the flag's (1 --api, 6 --agy, 7 --agy-key), else MUGEN_WIRE's
+# (api, agy, agy-key), else Claude Code: 0 the API, 1 Claude Code, 2 agy
+# signed in with Google, 3 agy with GEMINI_API_KEY
+def mn.wire(+v: U32, +env: String) -> U32:
+  Bool.pick(U32, U32.is_eq(v, 1), 0, Bool.pick(U32, U32.is_eq(v, 6), 2, Bool.pick(U32, U32.is_eq(v, 7), 3,
+    Bool.pick(U32, String.eq(env, "api"), 0, Bool.pick(U32, String.eq(env, "agy"), 2, Bool.pick(U32, String.eq(env, "agy-key"), 3, 1))))))
+
 def mn.trans(+s: String) -> U32:
   Bool.pick(U32, String.eq(s, "none"), 0, Bool.pick(U32, String.eq(s, "all"), 2, 1))
 
-def mn.run(+home: String, +api: Bool) -> IO(Unit):
+def mn.run(+home: String, +wr: U32) -> IO(Unit):
+  +api = U32.is_eq(wr, 0)
+  +agy = U32.is_ge(wr, 2)
   do IO<Unit>:
     +dir : String <- S.mu.env("MUGEN_DIR", home ++ "/.mugen")
     +work : String <- S.mu.env("MUGEN_WORK", dir ++ "/work")
-    pick : String <- S.mu.env("MUGEN_PICK", "opus-5.5:medium:slow")
-    comp : String <- S.mu.env("MUGEN_COMPACTOR", "haiku-5.5:high:slow")
+    pick : String <- S.mu.env("MUGEN_PICK", Bool.pick(String, agy, "gemini-4-carbon:high:slow", "opus-5.5:medium:slow"))
+    comp : String <- S.mu.env("MUGEN_COMPACTOR", Bool.pick(String, agy, "gemini-4-hydrogen:high:slow", "haiku-5.5:high:slow"))
     rpath : String <- S.mu.env("MUGEN_RULES", dir ++ "/rules.md")
     rules : Result<&1, &1, U32 & String, String> <- S.mu.read_file(rpath)
     jobs : String <- S.mu.env("MUGEN_JOBS", Bool.pick(String, api, "48", "8"))
@@ -140,7 +194,8 @@ def mn.run(+home: String, +api: Bool) -> IO(Unit):
     key : Result<&1, &1, U32 & String, String> <- IO.get_env("ANTHROPIC_API_KEY")
     Unit <- mn.key(api, curl, key)
     +claude : String <- S.mu.env("MUGEN_CLAUDE", "claude")
-    +acct : String <- mn.claude(Bool.not(api), claude)
+    +agyp : String <- S.mu.env("MUGEN_AGY", "agy")
+    +acct : String <- mn.acct(wr, claude, agyp)
     debug : String <- S.mu.env("MUGEN_DEBUG_DIR", "")
     trans : String <- S.mu.env("MUGEN_TRANSCRIPTS", "chat")
     url : String <- S.mu.env("MUGEN_API_URL", "https://api.anthropic.com/v1/messages")
@@ -151,7 +206,7 @@ def mn.run(+home: String, +api: Bool) -> IO(Unit):
     host : String <- S.mu.host()
     i : U32 <- S.mu.isatty(0)
     o : U32 <- S.mu.isatty(1)
-    +cc : C.cc.Cfg = C.cc.Cfg{Bool.pick(U32, api, 0, 1), claude, debug, mn.trans(trans), dir ++ "/run", work}
+    +cc : C.cc.Cfg = C.cc.Cfg{wr, Bool.pick(String, agy, agyp, claude), debug, mn.trans(trans), dir ++ "/run", work}
     +wire : A.ap.Cfg = A.ap.Cfg{curl, url, mn.nat(max, 16000), web, mn.nat(unit, 1000), cc}
     +tty : Bool = Bool.and(U32.is_eq(i, 1), U32.is_eq(o, 1))
     +screen : Bool = Bool.and(tty, Bool.not(Bool.or(String.eq(plain, "1"), String.eq(term, "dumb"))))
@@ -193,7 +248,7 @@ def mn.go(+v: U32, +home: String, +wire: String, +prog: String) -> IO(Unit):
   Bool.pick(IO(Unit), U32.is_eq(v, 2), IO.print(mn.usage()),
     Bool.pick(IO(Unit), U32.is_eq(v, 4), IO.print("mugen " ++ mn.version()),
     Bool.pick(IO(Unit), U32.is_eq(v, 3), mn.login(prog),
-    Bool.pick(IO(Unit), U32.is_eq(v, 5), mn.logout(prog), mn.run(home, Bool.or(U32.is_eq(v, 1), String.eq(wire, "api")))))))
+    Bool.pick(IO(Unit), U32.is_eq(v, 5), mn.logout(prog), mn.run(home, mn.wire(v, wire))))))
 
 def main() -> IO(Unit):
   do IO<Unit>:

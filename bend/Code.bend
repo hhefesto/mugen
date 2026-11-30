@@ -6,6 +6,7 @@ import ./Json.bend as J
 import ./Clock.bend as K
 import ./View.bend as V
 import ./Pic.bend as Pc
+import ./Agy.bend as Y
 
 # Code: the calls on Claude Code's CLI (`claude -p`), the default wire: a
 # Claude plan's login runs it, where the Messages API wants a key (Api.bend,
@@ -22,11 +23,17 @@ import ./Pic.bend as Pc
 # renderer, say), with a debug log beside it when MUGEN_DEBUG_DIR says where;
 # a compaction keeps none, unless MUGEN_TRANSCRIPTS=all.
 #
+# agy (Google's Antigravity CLI, for Gemini: `mugen --agy`, `mugen
+# --agy-key`) runs here too, as Claude Code does: its arguments, its
+# workspace, its messages and its events (read as Claude Code's) are
+# Agy.bend's.
+#
 # Every def is prefixed `cc.` (a program's defs share one namespace).
 
 # Settings ------------------------------------------------------------------
 
-# the wire (0 the API by curl, 1 Claude Code), the program, the debug logs'
+# the wire (0 the API by curl, 1 Claude Code, 2 agy signed in with a Google
+# account, 3 agy with GEMINI_API_KEY), the program, the debug logs'
 # dir ("" none), whose transcripts are kept (0 none, 1 the chat's calls, 2
 # all), run/ (the calls' files), the work dir
 type cc.Cfg is Data:
@@ -62,8 +69,20 @@ def cc.cfg.work(c: cc.Cfg) -> String:
     case cc.Cfg{w, p, d, t, r, k}:
       k
 
+# a CLI runs the calls (Claude Code, or agy), not curl
 def cc.on(+c: cc.Cfg) -> Bool:
+  U32.is_ge(cc.cfg.wire(c), 1)
+
+# Claude Code runs them (its sign-in, its plan's limits)
+def cc.claude(+c: cc.Cfg) -> Bool:
   U32.is_eq(cc.cfg.wire(c), 1)
+
+# agy runs them, signed in with Google or with GEMINI_API_KEY (key)
+def cc.agy(+c: cc.Cfg) -> Bool:
+  U32.is_ge(cc.cfg.wire(c), 2)
+
+def cc.agy.key(+c: cc.Cfg) -> Bool:
+  U32.is_eq(cc.cfg.wire(c), 3)
 
 # Claude Code's sign-in, from `claude auth status --json` (no API key in its
 # environment, as mugen runs it): 0 no answer (not there to run), 1 signed
@@ -232,12 +251,27 @@ def cc.parts(bs: List<&2, V.vw.B>, +seen: Bool) -> List<&2, J.Json>:
       cc.text(text, Bool.and(mark, Bool.not(seen))) <> cc.parts(t, Bool.or(seen, mark))
 
 # a user message as stream-json takes it, its id said back as it is taken
-def cc.user(content: List<&2, J.Json>, +uuid: String) -> String:
+def cc.user.cc(content: List<&2, J.Json>, +uuid: String) -> String:
   J.js.write(J.JObj{[J.JKv{"type", J.JStr{"user"}}, J.JKv{"message", J.JObj{[J.JKv{"role", J.JStr{"user"}}, J.JKv{"content", J.JArr{content}}]}},
     J.JKv{"parent_tool_use_id", J.JNull{}}, J.JKv{"uuid", J.JStr{uuid}}]}) ++ "\n"
 
-def cc.say(+text: String, +uuid: String) -> String:
-  cc.user([cc.text(text, False{})], uuid)
+# (agy's has no id: it says a message taken in order, Agy.bend ay.taken)
+def cc.user.on(agy: Bool, content: List<&2, J.Json>, +uuid: String) -> String:
+  match agy:
+    case True{}:
+      Y.ay.user(content)
+    case False{}:
+      cc.user.cc(content, uuid)
+
+def cc.user(+c: cc.Cfg, content: List<&2, J.Json>, +uuid: String) -> String:
+  cc.user.on(cc.agy(c), content, uuid)
+
+def cc.say(+c: cc.Cfg, +text: String, +uuid: String) -> String:
+  cc.user(c, [cc.text(text, False{})], uuid)
+
+# the id of the user event that says agy took a message (the oldest sent)
+def cc.taken() -> String:
+  Y.ay.taken()
 
 # Lines -----------------------------------------------------------------------
 
@@ -445,7 +479,7 @@ def cc.out.text(o: S.mu.Out) -> String:
 # One call of one turn, no tools: its message on stdin, its output whole
 # (Process.run; 64 MiB at most, 16 minutes), run in the work dir. ctl: the
 # caller's control files ("" a compaction's: the system prompt in run/once).
-def cc.once(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
+def cc.once.cc(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
   +sys = Bool.pick(String, String.is_empty(ctl), cc.cfg.run(c) ++ "/once", ctl ++ ".once") ++ ".system"
   +keep = cc.keeps(c, Bool.not(String.is_empty(ctl)))
   do IO<S.mu.Out>:
@@ -455,9 +489,48 @@ def cc.once(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: Stri
     +debug : String <- Bool.pick(IO(String), keep, cc.debug.file(c, Bool.pick(String, String.is_empty(ctl), "compact", "goal"), u), IO.pure(String, ""))
     +m : String <- cc.uuid()
     +o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", cc.cfg.work(c) ++ "/main", "env"],
-      cc.args(c, cc.Run{id, effort, sys, "", "", sid, debug, True{}, fast})), cc.user(cc.parts(blocks, False{}), m), 67108864, 960000)
+      cc.args(c, cc.Run{id, effort, sys, "", "", sid, debug, True{}, fast})), cc.user(c, cc.parts(blocks, False{}), m), 67108864, 960000)
     Unit <- cc.limits.keep(c, cc.limits.find(String.lines(cc.out.text(o)), None{}))
     return o
+
+# agy's workspace for a call (Agy.bend): its agent (the system prompt; web
+# search or not) and its MCP config, written fresh
+def cc.ay.files(+ws: String, +system: String, +mcp: String, search: Bool) -> IO(Unit):
+  do IO<Unit>:
+    a : Result<&1, &1, U32 & String, Unit> <- S.mu.mkdirs(ws ++ "/.agents/agents")
+    b : Result<&1, &1, U32 & String, Unit> <- S.mu.save(ws ++ "/.agents/agents/mugen.md", Y.ay.agent(system, search), 0)
+    d : Result<&1, &1, U32 & String, Unit> <- S.mu.save(ws ++ "/.agents/mcp_config.json", mcp, 0)
+    return Unit{}
+
+# a call's workspace: its control files' name and .agy
+def cc.ws(+ctl: String) -> String:
+  ctl ++ ".agy"
+
+# agy's output read as Claude Code's (Agy.bend ay.read)
+def cc.ay.out(o: S.mu.Out) -> S.mu.Out:
+  match o:
+    case S.mu.Out{st, out, err}:
+      S.mu.Out{st, Y.ay.read(out), err}
+
+# a call of one turn on agy: as on Claude Code, in a workspace of its own
+# (no MCP server, no web search); no transcript nor debug log is asked
+def cc.once.ay(+c: cc.Cfg, +id: String, +effort: String, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
+  +ws = cc.ws(Bool.pick(String, String.is_empty(ctl), cc.cfg.run(c) ++ "/once", ctl ++ ".once"))
+  do IO<S.mu.Out>:
+    Unit <- cc.ay.files(ws, system, Y.ay.no.mcp(), False{})
+    o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", ws, "env"],
+      cc.list(Y.ay.args(cc.cfg.prog(c), cc.agy.key(c), id, effort, ws))), cc.user(c, cc.parts(blocks, False{}), ""), 67108864, 960000)
+    return cc.ay.out(o)
+
+def cc.once.wire(agy: Bool, +c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
+  match agy:
+    case True{}:
+      cc.once.ay(c, id, effort, system, blocks, ctl)
+    case False{}:
+      cc.once.cc(c, id, effort, fast, system, blocks, ctl)
+
+def cc.once(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
+  cc.once.wire(cc.agy(c), c, id, effort, fast, system, blocks, ctl)
 
 # Claude Code at work -----------------------------------------------------------
 #
@@ -479,11 +552,36 @@ def cc.launch() -> String:
 
 # Our MCP server, as Claude Code starts it: a relay of two processes, its
 # requests copied to ctl.cc.mcp.in, our answers in ctl.cc.mcp.out followed to it
-# (while Claude Code, its parent, lives)
+# (while Claude Code, its parent, lives). agy starts the same relay.
+def cc.relay(+ctl: String) -> List<&2, J.Json>:
+  [J.JStr{"-c"}, J.JStr{"tail -n +1 -s 0.05 -f --pid=$PPID \"$1\" & exec cat >> \"$0\""}, J.JStr{ctl ++ ".cc.mcp.in"}, J.JStr{ctl ++ ".cc.mcp.out"}]
+
 def cc.mcp(+ctl: String) -> String:
   J.js.write(J.JObj{[J.JKv{"mcpServers", J.JObj{[J.JKv{"mugen", J.JObj{[J.JKv{"type", J.JStr{"stdio"}}, J.JKv{"command", J.JStr{"sh"}},
-    J.JKv{"args", J.JArr{[J.JStr{"-c"}, J.JStr{"tail -n +1 -s 0.05 -f --pid=$PPID \"$1\" & exec cat >> \"$0\""}, J.JStr{ctl ++ ".cc.mcp.in"}, J.JStr{ctl ++ ".cc.mcp.out"}]}},
+    J.JKv{"args", J.JArr{cc.relay(ctl)}},
     J.JKv{"alwaysLoad", J.JBool{True{}}}]}}]}}]})
+
+# our MCP server as agy's workspace has it (Agy.bend ay.mcp): our tools'
+# names (each eager)
+def cc.mcp.ay(+ctl: String, names: List<&2, String>) -> String:
+  Y.ay.mcp(cc.relay(ctl), names)
+
+# a call's arguments to env, on its CLI: agy's (Agy.bend; ws its workspace),
+# or Claude Code's
+def cc.argv.ay(+c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
+  match r:
+    case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast}:
+      cc.list(Y.ay.args(cc.cfg.prog(c), cc.agy.key(c), id, effort, ws))
+
+def cc.argv.on(agy: Bool, +c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
+  match agy:
+    case True{}:
+      cc.argv.ay(c, r, ws)
+    case False{}:
+      cc.args(c, r)
+
+def cc.argv(+c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
+  cc.argv.on(cc.agy(c), c, r, ws)
 
 # the call started in the background: env's arguments
 def cc.start(+c: cc.Cfg, +ctl: String, +cwd: String, args: List<String>) -> IO(S.mu.Out):

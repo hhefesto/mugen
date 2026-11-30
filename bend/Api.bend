@@ -502,22 +502,35 @@ def ap.read(r: ap.Res) -> ap.Step:
 # Claude Code's run read into a step: no result (it could not run, or died):
 # busy; a result's error: busy for a retry status, else down; an answer: its
 # blocks' step, as a message of them would be
-def ap.cc.why(+status: U32, +why: String) -> String:
+def ap.cc.why.cc(+status: U32, +why: String) -> String:
   Bool.pick(String, Bool.or(U32.is_eq(status, 401), String.contains(why, "/login")), "Claude Code is not signed in (/login signs it in, or `mugen login` in another window; this chat goes on once you have): " ++ why,
     "Claude Code: " ++ why)
 
-def ap.cc.res(+exit: U32, +err: String, o: C.cc.Once) -> ap.Step:
+# agy's (Agy.bend): not signed in, it asks for a sign-in on its terminal
+def ap.cc.why.ay(+status: U32, +why: String) -> String:
+  Bool.pick(String, Bool.or(U32.is_eq(status, 401), String.contains(String.to_lower(why), "authenticat")), "agy is not signed in (run `agy` in a terminal and sign in with your Google account, or run `mugen --agy-key` with GEMINI_API_KEY; this chat goes on once you have): " ++ why,
+    "agy: " ++ why)
+
+# why a call on a CLI failed (agy: on agy)
+def ap.cc.why(agy: Bool, +status: U32, +why: String) -> String:
+  match agy:
+    case True{}:
+      ap.cc.why.ay(status, why)
+    case False{}:
+      ap.cc.why.cc(status, why)
+
+def ap.cc.res(+agy: Bool, +exit: U32, +err: String, o: C.cc.Once) -> ap.Step:
   match o:
     case C.cc.Once{+out, C.cc.Res{got, ok, +status, +stop, +why}}:
       +said = String.take(T.tx.trim(err), 2000n)
-      Bool.pick(ap.Step, Bool.not(got), ap.fail(Bool.pick(String, String.is_empty(said), "claude exited " ++ U32.show(exit), said), 3, 0),
+      Bool.pick(ap.Step, Bool.not(got), ap.fail(Bool.pick(String, String.is_empty(said), Bool.pick(String, agy, "agy", "claude") ++ " exited " ++ U32.show(exit), said), 3, 0),
         Bool.pick(ap.Step, ok, ap.step.of(J.JObj{[J.JKv{"content", J.JArr{out}}, J.JKv{"stop_reason", J.JStr{Bool.pick(String, String.is_empty(stop), "end_turn", stop)}}]}),
-          ap.fail(ap.cc.why(status, why), Bool.pick(U32, ap.passing(status, ""), 3, 4), 0)))
+          ap.fail(ap.cc.why(agy, status, why), Bool.pick(U32, ap.passing(status, ""), 3, 4), 0)))
 
-def ap.cc.read(+id: String, o: S.mu.Out) -> ap.Step:
+def ap.cc.read(+agy: Bool, +id: String, o: S.mu.Out) -> ap.Step:
   match o:
     case S.mu.Out{+status, out, +err}:
-      ap.cc.res(status, err, C.cc.once.read(id, out))
+      ap.cc.res(agy, status, err, C.cc.once.read(id, out))
 
 def ap.step.stop(s: ap.Step) -> U32:
   match s:
@@ -585,7 +598,7 @@ def ap.ask.blocks(a: ap.Ask) -> List<&2, V.vw.B>:
 def ap.try.on(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Bool, +ctl: String, +body: String) -> IO(ap.Step):
   match on:
     case True{}:
-      IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(id, o)))
+      IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(C.cc.agy(ap.cfg.cc(cfg)), id, o)))
     case False{}:
       IO.bind(ap.Res, ap.Step, ap.send(cfg, id, fast, ctl, body), r => IO.pure(ap.Step, ap.read(r)))
 

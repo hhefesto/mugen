@@ -93,6 +93,35 @@
               --suffix PATH : ${lib.makeBinPath [ pkgs.bash pkgs.util-linux ]}
           '';
           default = self.packages.${system}.mugen;
+          # Google's Antigravity CLI, for `mugen --agy` (Agy.bend): nixpkgs'
+          # package at the version it was tried with (custom agents, eager MCP
+          # tools); unfree, allowed for it alone, and in no other package.
+          # `nix run .#agy` signs it in; MUGEN_AGY names it, else `agy` on PATH.
+          agy =
+            let
+              unfree = import nixpkgs {
+                inherit system;
+                config.allowUnfreePredicate = p: lib.getName p == "antigravity-cli";
+              };
+              build = "1.5.21-5042421164277760";
+              src = {
+                x86_64-linux = {
+                  path = "linux-x64/cli_linux_x64";
+                  hash = "sha512-pR6DiOoreRy+My+H9P7m1y0jr0Vo+Rg/0blBC+i0KLed4uQWSMb09Q485dCQFhYJURreR8lGfDc6uEUp3jvc7w==";
+                };
+                aarch64-linux = {
+                  path = "linux-arm/cli_linux_arm64";
+                  hash = "sha512-bmishpmzrMSXbRa1W69XryMuPtgIMlbZOX0J/baGY3zLZ9rhObbc2Ma/nKU7732zzhXqw7rKaoskfDHNZgD6Ow==";
+                };
+              }.${system};
+            in
+            unfree.antigravity-cli.overrideAttrs (o: {
+              version = "1.5.21";
+              src = pkgs.fetchurl {
+                url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/${build}/${src.path}.tar.gz";
+                inherit (src) hash;
+              };
+            });
           # M-x mugen: Emacs writes to the running mugen (emacs/mugen.el,
           # byte-compiled, in share/emacs/site-lisp; docs/emacs.md)
           emacs-mugen = pkgs.emacsPackages.trivialBuild {
@@ -120,6 +149,7 @@
           editcheck = bendBinary pkgs "editcheck" "tests/EditCheck.bend";
           emacscheck = bendBinary pkgs "emacscheck" "tests/EmacsCheck.bend";
           remindcheck = bendBinary pkgs "remindcheck" "tests/RemindCheck.bend";
+          agycheck = bendBinary pkgs "agycheck" "tests/AgyCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
           # the tools around the sources, in Bend (bend/tools): Prompts.bend
           # from the pinned UniiChat, defs put before their callers, `+`
@@ -291,6 +321,13 @@
           # a /remind's words, the file, the due and the later, the texts
           remind = pkgs.runCommand "remind" { } ''
             ${self.packages.${system}.remindcheck}/bin/remindcheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # agy's wire (bend/tests/AgyCheck.bend): its events read as Claude
+          # Code's, a message as agy takes it, its arguments, its workspace
+          agy = pkgs.runCommand "agy" { } ''
+            ${self.packages.${system}.agycheck}/bin/agycheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

@@ -21,7 +21,7 @@ setting on one page, a live site served by GitHub Pages.
 
 ## Run
 
-mugen runs on one of two backends:
+mugen runs on one of three backends:
 
 ```sh
 # On Claude Code's CLI (the default), signed in with a Claude plan
@@ -32,6 +32,12 @@ mugen                                # or `nix run github:hhefesto/mugen`
 # On the Messages API, with an API key
 export ANTHROPIC_API_KEY=...         # curl reads it; it never appears in argv
 mugen --api                          # or `nix run github:hhefesto/mugen -- --api`
+
+# On Gemini, through Google's Antigravity CLI (agy)
+agy                                  # once: sign in with your Google account
+mugen --agy                          # agy signed in with your Google account
+export GEMINI_API_KEY=...            # or: a Gemini API key (agy reads it)
+mugen --agy-key                      # agy with GEMINI_API_KEY, no sign-in
 
 mugen --version                      # e.g. `mugen 0.1.0`
 ```
@@ -59,6 +65,24 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   turn waits at a limit, mugen watches Claude Code's credentials file.
 - **API (`--api`, or `MUGEN_WIRE=api`).** mugen calls the Messages API with
   curl and runs the tool loop itself, as UniiChat does.
+- **Gemini on agy (`--agy` or `--agy-key`; `MUGEN_WIRE=agy`,
+  `agy-key`).** mugen drives Google's Antigravity CLI (`agy`) in headless
+  mode, stream-json both ways, as it drives Claude Code: agy runs each
+  call's tool loop, and mugen serves its own tools to it over MCP (agy's own
+  commands, files and pages are denied; its web search stays). With `--agy`
+  agy runs signed in with your Google account (its plan's quota; Google's
+  FAQ says `agy -p` inside another app isn't supported on consumer plans,
+  so this risks the account); with `--agy-key` it runs on a Gemini API key
+  (billed per token). Each call runs in a workspace of its own
+  (`~/.mugen/run/NAME.agy`): the system prompt is a custom agent's
+  (`.agents/agents/mugen.md`), mugen's MCP server is in
+  `.agents/mcp_config.json`. The models are Gemini's: `gemini-4-carbon:high`
+  by default (`MUGEN_PICK`), `gemini-4-hydrogen:high` for the summaries
+  (`MUGEN_COMPACTOR`); `/model gemini-4-neon` and the like switch, and a pick
+  kept for one vendor's models is not taken on the other's wire. agy takes
+  text only: an image is named by its message's line, not sent. `/login`
+  is Claude Code's; agy signs in (or switches account) with `agy` in a
+  terminal.
 
 **Caching.** Both backends send the same request layout: the system prompt,
 then the view with one cache mark on its last whole 4-line block, then the
@@ -401,8 +425,10 @@ tmux's history, not the chat.
 | `MUGEN_LATE` | `300` | seconds a message of yours waits before the shell command keeping mugen from reading it is cut |
 | `MUGEN_UNTAKEN` | `10` | seconds mugen waits, after a turn's end, for Claude Code to take a message it was handed; then the call ends (Claude Code's input closed) and the message is the next turn |
 | `MUGEN_WEB_SEARCH` | `web_search_20260209` | the web search tool's type (`--api`) |
-| `MUGEN_WIRE` | | `api`: the same as `--api` |
+| `MUGEN_WIRE` | | `api`: the same as `--api`; `agy`: `--agy`; `agy-key`: `--agy-key` |
 | `MUGEN_CLAUDE` | `claude` | the Claude Code CLI to run |
+| `MUGEN_AGY` | `agy` | Google's Antigravity CLI to run (`--agy`, `--agy-key`) |
+| `GEMINI_API_KEY` | | with `--agy-key`, the Gemini API key agy uses (with `--agy`, agy never sees it) |
 | `MUGEN_TRANSCRIPTS` | `chat` | which calls Claude Code saves as sessions: `chat` (turns, agents, goal checks), `all` (summaries too), `none` |
 | `MUGEN_DEBUG_DIR` | | where each chat call's Claude Code debug log goes (none if unset) |
 | `MUGEN_PLAIN` | | `1`: not the full screen (lines as they come, a prompt) |

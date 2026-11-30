@@ -96,7 +96,7 @@ def hl.modes() -> String:
   hl.lines([
     "## Modes and models",
     "- `/plan`: plan mode, mugen reads and proposes, changing nothing. `/auto`: auto mode, it runs its tools as it needs them. `M-m` switches between them; the status line shows which.",
-    "- `/model LABEL`: `opus-5.5`, `sonnet-5.5`, `haiku-5.5`, or a model id.",
+    "- `/model LABEL`: `opus-5.5`, `sonnet-5.5`, `haiku-5.5`, or a model id; on agy (`mugen --agy`) a Gemini model: `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`.",
     "- `/effort low|medium|high|xhigh|max`: how hard it thinks; `/effort next` the one after.",
     "- `/speed slow|fast`: how fast its answer comes (`fast` is the API's fast mode, each token costing more); `/speed next` the other one, `/speed` alone says which.",
     "- `Shift-Tab` goes round the speed, the effort staying: at `xhigh`, `xhigh slow`, `xhigh fast`, then `xhigh slow` again. A line under the chat says what it is now and what comes next. The effort changes by `/effort` (till 0.25.0 `Shift-Tab` went round the effort).",

@@ -408,7 +408,7 @@ mugen --api</pre>
             <tr><td><code>/stop [name]</code></td><td>Stops mugen's turn and the agents, or the one agent named; <code>/stop !</code>, your own command.</td></tr>
             <tr><td><code>/now</code></td><td>As <kbd>C-s</kbd>: the waiting messages, sent at once.</td></tr>
             <tr><td><code>/goal TEXT</code></td><td>A goal mugen keeps working toward. After each turn a check asks whether it is met; until it is, mugen is told to keep working, unless its next step needs your answer or approval: then a note says so, and the goal waits for your next message. <code>/halt</code> drops it, as do <code>/goal clear</code> and <code>/goal off</code>.</td></tr>
-            <tr><td><code>/model LABEL</code></td><td><code>opus-5.5</code> (default), <code>sonnet-5.5</code>, <code>haiku-5.5</code>, or a model id.</td></tr>
+            <tr><td><code>/model LABEL</code></td><td><code>opus-5.5</code> (default), <code>sonnet-5.5</code>, <code>haiku-5.5</code>, or a model id; on agy a Gemini model (<code>gemini-4-carbon</code>, the default there, <code>gemini-4-neon</code>, <code>gemini-4-hydrogen</code>, <code>gemini-4-argon</code>).</td></tr>
             <tr><td><code>/effort LEVEL</code></td><td><code>low</code>, <code>medium</code> (default), <code>high</code>, <code>xhigh</code>, <code>max</code>; <code>/effort next</code> the one after (<kbd>Shift-Tab</kbd>).</td></tr>
             <tr><td><code>/plan</code>, <code>/auto</code></td><td>Plan mode: mugen reads and proposes a plan, and runs no shell, writes and edits nothing, starts no agents. Auto mode (the default) lets it act. The mode shows on the status line; <kbd>M-m</kbd> switches it.</td></tr>
             <tr><td><code>/login</code></td><td>Signs Claude Code in again, to switch accounts from inside the chat: a link to sign in with the account you want (copied too); if its page shows a code, <code>/login CODE</code> gives it. The chat's next call goes with that account; a turn stopped at a usage limit goes on at once with it.</td></tr>
@@ -509,8 +509,20 @@ mugen --api</pre>
             <li>Not yet tried against the live API.</li>
           </ul>
         </div>
+        <div class="card">
+          <span class="pill">Flag</span>
+          <h3>Gemini, on agy</h3>
+          <div class="how">mugen --agy</div>
+          <ul>
+            <li>Drives Google's Antigravity CLI (<code>agy</code>) headless, as it drives Claude Code: agy runs the tool loop, mugen serves its tools over MCP; agy's own commands, files and pages are denied.</li>
+            <li><code>--agy</code>: agy signed in with your Google account (run <code>agy</code> once to sign in). Google says <code>agy -p</code> inside another app isn't supported on consumer plans: a risk to the account.</li>
+            <li><code>--agy-key</code>: agy with <code>GEMINI_API_KEY</code>, billed per token.</li>
+            <li>Models <code>gemini-4-carbon:high</code>, summaries <code>gemini-4-hydrogen:high</code>; <code>/model gemini-4-neon</code> and the like switch.</li>
+            <li>Text only: an image is named, not sent.</li>
+          </ul>
+        </div>
       </div>
-      <p><code>MUGEN_WIRE=api</code> does the same as <code>--api</code>.</p>
+      <p><code>MUGEN_WIRE=api</code> does the same as <code>--api</code>; <code>agy</code> and <code>agy-key</code>, as <code>--agy</code> and <code>--agy-key</code>.</p>
     </section>
 
     <section id="cache">
@@ -605,7 +617,8 @@ mugen --api</pre>
             <tr><td><code>MUGEN_CLAUDE</code></td><td><code>claude</code></td><td>The Claude Code CLI to run: a name looked up on <code>PATH</code>, or a path.</td></tr>
             <tr><td><code>MUGEN_DEBUG_DIR</code></td><td></td><td>Where chat calls write Claude Code's debug logs; unset, they write none.</td></tr>
             <tr><td><code>MUGEN_TRANSCRIPTS</code></td><td><code>chat</code></td><td>Which calls are saved as sessions: <code>chat</code>, <code>all</code>, <code>none</code>.</td></tr>
-            <tr><td><code>MUGEN_WIRE</code></td><td></td><td><code>api</code> does the same as <code>--api</code>.</td></tr>
+            <tr><td><code>MUGEN_WIRE</code></td><td></td><td><code>api</code> does the same as <code>--api</code>; <code>agy</code>, <code>agy-key</code> as <code>--agy</code>, <code>--agy-key</code>.</td></tr>
+            <tr><td><code>MUGEN_AGY</code></td><td><code>agy</code></td><td>Google's Antigravity CLI to run.</td></tr>
             <tr><td><code>MUGEN_PLAIN</code></td><td></td><td><code>1</code>: no full screen; lines as they come and a <code>λ</code> prompt (also when <code>TERM=dumb</code>, as in Emacs' shell).</td></tr>
             <tr><td><code>MUGEN_DIR</code></td><td><code>~/.mugen</code></td><td>The chat's data dir. Another dir is another chat, which another mugen can hold at the same time.</td></tr>
             <tr><td><code>MUGEN_WORK</code></td><td><code>~/.mugen/work</code></td><td>Where the tools run, a dir per agent.</td></tr>
