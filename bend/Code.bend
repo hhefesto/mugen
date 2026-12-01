@@ -23,51 +23,69 @@ import ./Agy.bend as Y
 # renderer, say), with a debug log beside it when MUGEN_DEBUG_DIR says where;
 # a compaction keeps none, unless MUGEN_TRANSCRIPTS=all.
 #
-# agy (Google's Antigravity CLI, for Gemini: `mugen --agy`, `mugen
-# --agy-key`) runs here too, as Claude Code does: its arguments, its
-# workspace, its messages and its events (read as Claude Code's) are
-# Agy.bend's.
+# agy (Google's Antigravity CLI) runs a call on a Gemini model (`/model
+# gemini-4-carbon`), with the Gemini API key only (Agy.bend), here too, as
+# Claude Code does: its arguments, its workspace, its messages and its
+# events (read as Claude Code's) are Agy.bend's.
 #
 # Every def is prefixed `cc.` (a program's defs share one namespace).
 
 # Settings ------------------------------------------------------------------
 
-# the wire (0 the API by curl, 1 Claude Code, 2 agy signed in with a Google
-# account, 3 agy with GEMINI_API_KEY), the program, the debug logs'
-# dir ("" none), whose transcripts are kept (0 none, 1 the chat's calls, 2
-# all), run/ (the calls' files), the work dir
+# the wire (0 the API by curl, 1 Claude Code, 2 agy with the Gemini API
+# key: a call's own, on a Gemini model, Api.bend ap.cfg.for), Claude
+# Code's program, the debug logs' dir ("" none), whose transcripts are
+# kept (0 none, 1 the chat's calls, 2 all), run/ (the calls' files), the
+# work dir, agy's program, the Gemini API key's file (agy's environment
+# has the key from it, Agy.bend ay.sh: never an argument, never a sign-in)
 type cc.Cfg is Data:
-  cc.Cfg{wire: U32, prog: String, debug: String, trans: U32, run: String, work: String}
+  cc.Cfg{wire: U32, prog: String, debug: String, trans: U32, run: String, work: String, agy: String, key: String}
 
 def cc.cfg.wire(c: cc.Cfg) -> U32:
   match c:
-    case cc.Cfg{w, p, d, t, r, k}:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
       w
 
 def cc.cfg.prog(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k}:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
       p
 
 def cc.cfg.debug(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k}:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
       d
 
 def cc.cfg.trans(c: cc.Cfg) -> U32:
   match c:
-    case cc.Cfg{w, p, d, t, r, k}:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
       t
 
 def cc.cfg.run(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k}:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
       r
 
 def cc.cfg.work(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k}:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
       k
+
+def cc.cfg.agy(c: cc.Cfg) -> String:
+  match c:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
+      a
+
+def cc.cfg.key(c: cc.Cfg) -> String:
+  match c:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
+      y
+
+# the settings of a call on a Gemini model: agy's wire, with the key
+def cc.gem(c: cc.Cfg) -> cc.Cfg:
+  match c:
+    case cc.Cfg{w, p, d, t, r, k, a, y}:
+      cc.Cfg{2, p, d, t, r, k, a, y}
 
 # a CLI runs the calls (Claude Code, or agy), not curl
 def cc.on(+c: cc.Cfg) -> Bool:
@@ -77,12 +95,15 @@ def cc.on(+c: cc.Cfg) -> Bool:
 def cc.claude(+c: cc.Cfg) -> Bool:
   U32.is_eq(cc.cfg.wire(c), 1)
 
-# agy runs them, signed in with Google or with GEMINI_API_KEY (key)
+# agy runs them, with the Gemini API key (no Google sign-in: Google's terms
+# let another app use Gemini by an API key only)
 def cc.agy(+c: cc.Cfg) -> Bool:
-  U32.is_ge(cc.cfg.wire(c), 2)
+  U32.is_eq(cc.cfg.wire(c), 2)
 
-def cc.agy.key(+c: cc.Cfg) -> Bool:
-  U32.is_eq(cc.cfg.wire(c), 3)
+# agy's arguments to env for a call (Agy.bend ay.args): its home is run/agy
+# (none of the user's: no sign-in there), the key from its file
+def cc.ay.args(+c: cc.Cfg, +id: String, +effort: String, +ws: String) -> List<&2, String>:
+  Y.ay.args(cc.cfg.agy(c), cc.cfg.key(c), cc.cfg.run(c) ++ "/agy", id, effort, ws)
 
 # Claude Code's sign-in, from `claude auth status --json` (no API key in its
 # environment, as mugen runs it): 0 no answer (not there to run), 1 signed
@@ -519,7 +540,7 @@ def cc.once.ay(+c: cc.Cfg, +id: String, +effort: String, +system: String, +block
   do IO<S.mu.Out>:
     Unit <- cc.ay.files(ws, system, Y.ay.no.mcp(), False{})
     o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", ws, "env"],
-      cc.list(Y.ay.args(cc.cfg.prog(c), cc.agy.key(c), id, effort, ws))), cc.user(c, cc.parts(blocks, False{}), ""), 67108864, 960000)
+      cc.list(cc.ay.args(c, id, effort, ws))), cc.user(c, cc.parts(blocks, False{}), ""), 67108864, 960000)
     return cc.ay.out(o)
 
 def cc.once.wire(agy: Bool, +c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
@@ -571,7 +592,7 @@ def cc.mcp.ay(+ctl: String, names: List<&2, String>) -> String:
 def cc.argv.ay(+c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
   match r:
     case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast}:
-      cc.list(Y.ay.args(cc.cfg.prog(c), cc.agy.key(c), id, effort, ws))
+      cc.list(cc.ay.args(c, id, effort, ws))
 
 def cc.argv.on(agy: Bool, +c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
   match agy:

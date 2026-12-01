@@ -1902,10 +1902,31 @@ def hb.cmd.code(+w: String) -> Nat:
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
             Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))
 
-# whose models a pick names: Claude's (on the API or Claude Code), or
-# Gemini's on agy; a pick kept for the one is not taken by the other
-def hb.vendor(+c: hb.Cfg) -> String:
-  Bool.pick(String, Cc.cc.agy(A.ap.cfg.cc(hb.cfg.api(c))), "agy", "claude-api")
+# whose model a pick names: Gemini's (on agy, with the Gemini API key) or
+# Claude's (on the API or Claude Code); said in the pick kept (till 0.29.0
+# the vendor was the chat's wire's, "agy" with `mugen --agy`, and a pick
+# kept on one wire was not taken on another: now every pick runs on its
+# model's own, so any pick kept is taken)
+def hb.vendor(+p: A.ap.Pick) -> String:
+  Bool.pick(String, A.ap.gemini(A.ap.pick.id(p)), "gemini-api", "claude-api")
+
+# the Gemini API key's file (Code.bend cc.Cfg)
+def hb.key.file(+s: hb.S) -> String:
+  Cc.cc.cfg.key(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
+
+# a Gemini model picked: what it runs on, or that its key is missing
+def hb.key.said(o: S.mu.Out, +path: String) -> String:
+  match o:
+    case S.mu.Out{st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), " (Gemini, on the Gemini API key in " ++ path ++ "; never a Google sign-in)",
+        "; but there is no Gemini API key in " ++ path ++ ": put the key there, alone (chmod 600), or name its file in MUGEN_GEMINI_KEY; a Gemini model runs on that key only")
+
+def hb.key.note(gem: Bool, +path: String) -> IO(String):
+  match gem:
+    case True{}:
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "test -s \"$0\"", path], "", 4096, 5000), o => IO.pure(String, hb.key.said(o, path)))
+    case False{}:
+      IO.pure(String, "")
 
 def hb.pick.json(+vendor: String, p: A.ap.Pick) -> J.Json:
   match p:
@@ -1918,10 +1939,11 @@ def hb.pick.label(p: A.ap.Pick) -> String:
       m ++ ":" ++ e ++ ":" ++ sp
 
 def hb.set.pick(+s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
-  +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(hb.cfg(s)), p)))
+  +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(p), p)))
   do IO<hb.S>:
     Unit <- M.me.save(m)
-    hb.tell.user(hb.with.pick(hb.with.mem(s, m), p), "the chat now runs on " ++ hb.pick.label(p))
+    note : String <- hb.key.note(A.ap.gemini(A.ap.pick.id(p)), hb.key.file(s))
+    hb.tell.user(hb.with.pick(hb.with.mem(s, m), p), "the chat now runs on " ++ hb.pick.label(p) ++ note)
 
 def hb.set.goal(+s: hb.S, g: Maybe<&2, String>) -> IO(hb.S):
   +m = M.me.with.kept(hb.mem(s), hb.kept.goal(M.me.kept(hb.mem(s)), g))
@@ -1994,22 +2016,20 @@ def hb.limits.got(r: Result<&1, &1, U32 & String, String>, +tz: U32) -> String:
 def hb.on.cc(+s: hb.S) -> Bool:
   Cc.cc.claude(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
 
-# the chat runs on agy (Agy.bend), signed in with Google or with a key
-def hb.on.agy(+s: hb.S) -> Bool:
-  Cc.cc.agy(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
-
-# what pays for the calls, where no plan's limits are known
+# what pays for the calls, where no plan's limits are known (--api)
 def hb.billed(+s: hb.S) -> String:
-  +c = A.ap.cfg.cc(hb.cfg.api(hb.cfg(s)))
-  Bool.pick(String, Cc.cc.agy.key(c), "billed per token to the Gemini API key (on agy)",
-    Bool.pick(String, Cc.cc.agy(c), "your Google account's plan, on agy (its limits unknown here)", "billed per token to the API key"))
+  "billed per token to the API key"
+
+# the chat on a Gemini model: what pays for its calls ("" on Claude's)
+def hb.billed.gem(+s: hb.S) -> String:
+  Bool.pick(String, A.ap.gemini(A.ap.pick.id(hb.pick(s))), " · the chat's Gemini calls: billed per token to the Gemini API key", "")
 
 def hb.limits(+s: hb.S) -> IO(String):
   do IO<String>:
     +now : Nat <- S.mu.wall()
     tz : U32 <- S.mu.tzoff(now)
     r : Result<&1, &1, U32 & String, String> <- S.mu.read_file(hb.dir(s) ++ "/run/limits.json")
-    return Bool.pick(String, hb.on.cc(s), hb.limits.got(r, tz), hb.billed(s))
+    return Bool.pick(String, hb.on.cc(s), hb.limits.got(r, tz), hb.billed(s)) ++ hb.billed.gem(s)
 
 def hb.paint(tty: Bool, +code: String, +text: String) -> String:
   match tty:
@@ -2552,11 +2572,11 @@ def hb.login.code.got(+s: hb.S, o: S.mu.Out) -> IO(hb.S):
 def hb.login.code(+s: hb.S, +code: String) -> IO(hb.S):
   IO.bind(S.mu.Out, hb.S, S.mu.run("bash", ["-c", hb.login.put(), hb.dir(s) ++ "/run/login", code], "", 4096, 10000), o => hb.login.code.got(s, o))
 
-# /login alone starts a sign-in; /login CODE gives it the page's code. On
-# agy there is none to start: agy signs in on its own terminal.
+# /login alone starts a sign-in; /login CODE gives it the page's code.
+# (Claude Code's only: a Gemini model runs on the Gemini API key, never a
+# Google sign-in)
 def hb.login(+s: hb.S, +rest: String) -> IO(hb.S):
-  Bool.pick(IO(hb.S), hb.on.agy(s), hb.tell.user(s, "this chat runs on agy (Gemini), and /login is Claude Code's sign-in. To sign agy in, or to switch its Google account, run `agy` in a terminal (/logout there signs it out); with `mugen --agy-key` it uses GEMINI_API_KEY and no sign-in"),
-    Bool.pick(IO(hb.S), String.is_empty(rest), hb.login.begin(s), hb.login.code(s, rest)))
+  Bool.pick(IO(hb.S), String.is_empty(rest), hb.login.begin(s), hb.login.code(s, rest))
 
 # the link copied, on the full screen (what sc.clip says: "" nowhere, or
 # only into tmux's buffer under a terminal that drops OSC 52: sc.clip.took)
@@ -3221,10 +3241,10 @@ def hb.pick.of.go(+j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
     case A.ap.Pick{+m, +e, +sp}:
       A.ap.Pick{Maybe.default(&2, String, J.js.str(j, "model"), m), Maybe.default(&2, String, J.js.str(j, "effort"), e), Maybe.default(&2, String, J.js.str(j, "speed"), sp)}
 
-# the pick kept (/model, /effort, /speed), if it names this wire's vendor's
-# models; else d
-def hb.pick.of(+vendor: String, +j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
-  Bool.pick(A.ap.Pick, String.eq(Maybe.default(&2, String, J.js.str(j, "vendor"), ""), vendor), hb.pick.of.go(j, d), d)
+# the pick kept (/model, /effort, /speed), if one is (it names a model);
+# else d. Any vendor's: each runs on its model's wire (hb.vendor)
+def hb.pick.of(+j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
+  Bool.pick(A.ap.Pick, Maybe.is_none(&2, String, J.js.str(j, "model")), d, hb.pick.of.go(j, d))
 
 def hb.cfg.jobs(c: hb.Cfg) -> U32:
   match c:
@@ -3388,7 +3408,7 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick) -> IO(Unit):
     wd : S.mu.Out <- S.mu.run("bash", ["-c", hb.watch(), groups], "", 4096, 10000)
     +inbox : Chan(E.ev.Ev) <- Chan.new(E.ev.Ev, 4096)
     +junk : Chan(String) <- Chan.new(String, 1)
-    +pick : A.ap.Pick = hb.pick.of(hb.vendor(c), M.me.kept.pick(M.me.kept(mem)), chat)
+    +pick : A.ap.Pick = hb.pick.of(M.me.kept.pick(M.me.kept(mem)), chat)
     pane : String <- S.mu.env("TMUX_PANE", "")
     Unit <- hb.tmux.keys(Bool.and(hb.cfg.screen(c), Bool.not(String.is_empty(pane))))
     +scr : Maybe<&2, Chan(Sc.sc.In)> <- hb.screen.open(hb.cfg.screen(c), c, inbox)

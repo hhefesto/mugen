@@ -1223,6 +1223,14 @@ def ag.wire(on: Bool, +env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO
     case False{}:
       ag.api.run(env, ask, says)
 
-# a call run to its end, told to the hub, on its wire
-def ag.run(+env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
+# the env of a call on its model: on a Gemini model, agy's wire with the
+# Gemini API key (Api.bend ap.cfg.for)
+def ag.env.for(e: ag.Env, +p: A.ap.Pick) -> ag.Env:
+  match e:
+    case ag.Env{c, h, w, b, t}:
+      ag.Env{A.ap.cfg.for(c, p), h, w, b, t}
+
+# a call run to its end, told to the hub, on its wire (its model's)
+def ag.run(env0: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
+  +env = ag.env.for(env0, A.ap.ask.pick(ask))
   ag.wire(C.cc.on(A.ap.cfg.cc(ag.cfg(env))), env, ask, says)

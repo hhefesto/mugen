@@ -77,12 +77,16 @@ def cases() -> List<&2, C>:
     "{\"event\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"view\"},{\"type\":\"text\",\"text\":\"hi \\\"you\\\"\"}]}}\n"},
    C{"a message of an image alone", Y.ay.user([J.JObj{[J.JKv{"type", J.JStr{"image"}}]}]),
     "{\"event\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"(an image, which agy can't take)\"}]}}\n"},
-   C{"args: Google", T.tx.join(Y.ay.args("agy", False{}, "gemini-4-carbon", "high", "/r/main.agy"), " "),
-    "-u GEMINI_API_KEY -u GOOGLE_API_KEY agy --input-format stream-json --output-format stream-json --agent mugen --model gemini-4-carbon --effort high --disable-slash-commands --settings "
-      ++ "{\"trustedWorkspaces\":[\"/r/main.agy\"],\"permissions\":{\"allow\":[\"mcp(mugen/*)\"],\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\"]}}"},
-   C{"args: a key, no effort", T.tx.join(Y.ay.args("agy", True{}, "gemini-4-hydrogen", "", "/w"), " "),
-    "agy --input-format stream-json --output-format stream-json --agent mugen --model gemini-4-hydrogen --disable-slash-commands --settings "
-      ++ "{\"trustedWorkspaces\":[\"/w\"],\"permissions\":{\"allow\":[\"mcp(mugen/*)\"],\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\"]},\"modelProvider\":\"gemini\"}"},
+   C{"args: the key's file, its own home, the Gemini API", T.tx.join(List.drop(&2, String, Y.ay.args("agy", "/k/gemini-api-key", "/r/agy", "gemini-4-carbon", "high", "/r/main.agy"), 20n), " "),
+    "/k/gemini-api-key agy --input-format stream-json --output-format stream-json --agent mugen --model gemini-4-carbon --effort high --disable-slash-commands --settings "
+      ++ "{\"trustedWorkspaces\":[\"/r/main.agy\"],\"permissions\":{\"allow\":[\"mcp(mugen/*)\"],\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\"]},\"modelProvider\":\"gemini\"}"},
+   C{"args: no key nor sign-in of the user's reached", T.tx.join(List.take(&2, String, Y.ay.args("agy", "/k", "/r/agy", "gemini-4-hydrogen", "", "/w"), 19n), " "),
+    "-u GEMINI_API_KEY -u GOOGLE_API_KEY -u GOOGLE_APPLICATION_CREDENTIALS -u GOOGLE_CLOUD_PROJECT -u GOOGLE_GENAI_USE_VERTEXAI -u DBUS_SESSION_BUS_ADDRESS HOME=/r/agy XDG_CONFIG_HOME=/r/agy/.config XDG_DATA_HOME=/r/agy/.local/share XDG_CACHE_HOME=/r/agy/.cache XDG_STATE_HOME=/r/agy/.local/state sh -c"},
+   C{"args: no effort, none asked", T.tx.join(List.drop(&2, String, Y.ay.args("agy", "/k", "/h", "gemini-4-hydrogen", "", "/w"), 30n), " "),
+    "--disable-slash-commands --settings {\"trustedWorkspaces\":[\"/w\"],\"permissions\":{\"allow\":[\"mcp(mugen/*)\"],\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\"]},\"modelProvider\":\"gemini\"}"},
+   C{"effort: one the model has", T.tx.join([Y.ay.effort("gemini-4-carbon", "xhigh"), Y.ay.effort("gemini-4-carbon", "max"), Y.ay.effort("gemini-4-neon", "max"), Y.ay.effort("gemini-4-hydrogen", "xhigh"),
+      Y.ay.effort("gemini-3.1-pro", "medium"), Y.ay.effort("gemini-4-argon", "low"), Y.ay.effort("gemini-4-carbon", ""), Y.ay.effort("gemini-4-carbon", "odd")], ","),
+    "high,high,xhigh,xhigh,low,low,,odd"},
    C{"agent", Y.ay.agent("Be terse.", False{}),
     "---\nname: mugen\ndescription: mugen's chat, one that never ends, with mugen's own tools through MCP\nmainAgent: true\nsubagent: false\ntools: [send_message]\ninheritCustomizations: false\ninheritMcp: true\n---\nBe terse.\n"},
    C{"agent: web search", String.take(String.drop(Y.ay.agent("x", True{}), 131n), 34n), "tools: [send_message, search_web]\n"},

@@ -5,18 +5,26 @@ import ./Json.bend as J
 
 # Agy: the calls on Google's Antigravity CLI (agy), for Gemini (the user,
 # 11-29: "add antigravity compatibility ('agy -p' or whatever fits best): i
-# want to be able to use gemini 4 with mugen", "both modes"). `mugen --agy`
-# runs agy signed in with a Google account (agy's own sign-in: run `agy`
-# once), `mugen --agy-key` with a Gemini API key (GEMINI_API_KEY in the
-# environment; agy's modelProvider "gemini"). Code.bend runs agy as it runs
-# Claude Code: one process a call, its stdin a FIFO of stream-json messages,
-# its events on stdout, a JSON a line, our tools through the same MCP relay.
-# What differs is here:
+# want to be able to use gemini 4 with mugen"), with a Gemini API key only
+# (the user, 11-30: "Google has strict ToS and it only allows custom ai
+# harness to use gemini over an api key ... remove being able to login with
+# my subscription and just keep the api key access"). A call on a Gemini
+# model (`/model gemini-4-carbon`: Api.bend ap.cfg.for) runs on agy with
+# the key in its environment, read from its file by the shell (ay.sh;
+# ~/.config/mugen/gemini-api-key, MUGEN_GEMINI_KEY: never an argument, so
+# never in a process list nor in the chat), agy's modelProvider "gemini"
+# (the Gemini API), in a home of its own (run/agy), where no Google sign-in
+# is, and none of agy's is reached (no other key, credentials, D-Bus). With
+# no key in the file, the call fails, saying so; it never falls back to a
+# sign-in. Code.bend runs agy as it runs Claude Code: one process a call,
+# its stdin a FIFO of stream-json messages, its events on stdout, a JSON a
+# line, our tools through the same MCP relay. What differs is here:
 #
-# - agy's arguments (ay.args): stream-json both ways, the model and its
-#   effort, the custom agent `mugen`, no slash commands, and settings for
-#   this run only: the workspace trusted; our MCP server's tools allowed and
-#   agy's own commands, files and URLs denied; with a key, the Gemini API.
+# - agy's arguments (ay.args): the key's wrapper, stream-json both ways, the
+#   model and its effort (one the model has, ay.effort), the custom agent
+#   `mugen`, no slash commands, and settings for this run only: the
+#   workspace trusted; our MCP server's tools allowed and agy's own
+#   commands, files and URLs denied; the Gemini API.
 # - the workspace a call runs in (a dir of its own, ctl.agy): agy takes a
 #   system prompt only as a custom agent's (.agents/agents/mugen.md: its
 #   body), and MCP servers from the workspace (.agents/mcp_config.json:
@@ -63,37 +71,65 @@ def ay.strs(xs: List<&2, String>) -> List<&2, J.Json>:
 def ay.denied() -> List<&2, String>:
   ["command(*)", "write_file(*)", "read_file(*)", "read_url(*)", "execute_url(*)"]
 
-def ay.provider(key: Bool) -> List<&2, J.JKv>:
-  match key:
-    case True{}:
-      [J.JKv{"modelProvider", J.JStr{"gemini"}}]
-    case False{}:
-      []
-
 # the settings of one run (--settings: never saved): the workspace trusted
 # (its agent and MCP config read), our MCP server's tools allowed, agy's own
-# denied; with a key, the Gemini API
-def ay.settings(key: Bool, +ws: String) -> String:
-  J.js.write(J.JObj{List.append(&2, J.JKv, [J.JKv{"trustedWorkspaces", J.JArr{[J.JStr{ws}]}},
-    J.JKv{"permissions", J.JObj{[J.JKv{"allow", J.JArr{[J.JStr{"mcp(mugen/*)"}]}}, J.JKv{"deny", J.JArr{ay.strs(ay.denied())}}]}}], ay.provider(key))})
+# denied; the Gemini API (with the key, never a sign-in)
+def ay.settings(+ws: String) -> String:
+  J.js.write(J.JObj{[J.JKv{"trustedWorkspaces", J.JArr{[J.JStr{ws}]}},
+    J.JKv{"permissions", J.JObj{[J.JKv{"allow", J.JArr{[J.JStr{"mcp(mugen/*)"}]}}, J.JKv{"deny", J.JArr{ay.strs(ay.denied())}}]}},
+    J.JKv{"modelProvider", J.JStr{"gemini"}}]})
 
-# signed in with Google, no API key in agy's environment (with one, the
-# key stays: agy reads it there)
-def ay.env(key: Bool) -> List<&2, String>:
-  match key:
-    case True{}:
-      []
-    case False{}:
-      ["-u", "GEMINI_API_KEY", "-u", "GOOGLE_API_KEY"]
+# agy's environment, as env makes it: no key nor credentials of the user's
+# (the key comes from its file alone, ay.sh), no D-Bus (no keyring's
+# sign-in), a home of its own (home: no Google sign-in in it)
+def ay.env(+home: String) -> List<&2, String>:
+  ["-u", "GEMINI_API_KEY", "-u", "GOOGLE_API_KEY", "-u", "GOOGLE_APPLICATION_CREDENTIALS", "-u", "GOOGLE_CLOUD_PROJECT",
+   "-u", "GOOGLE_GENAI_USE_VERTEXAI", "-u", "DBUS_SESSION_BUS_ADDRESS",
+   "HOME=" ++ home, "XDG_CONFIG_HOME=" ++ home ++ "/.config", "XDG_DATA_HOME=" ++ home ++ "/.local/share",
+   "XDG_CACHE_HOME=" ++ home ++ "/.cache", "XDG_STATE_HOME=" ++ home ++ "/.local/state"]
 
-# A call's arguments to env: agy (prog), stream-json both ways, the model,
-# its effort ("" the model's own), the agent, no slash commands, the
-# settings; key: with GEMINI_API_KEY; ws: the call's workspace
-def ay.args(+prog: String, +key: Bool, +model: String, +effort: String, +ws: String) -> List<&2, String>:
-  List.concat(&2, String, [ay.env(key),
+# the key's wrapper ($0 the key's file, then agy's argv): agy's home made,
+# the key read from its file into GEMINI_API_KEY (by the shell: it is in no
+# argv), agy exec'd; no key there, the call ends, saying where it goes
+def ay.sh() -> String:
+  "k=$0\nif [ ! -s \"$k\" ]; then echo \"no Gemini API key: mugen reads it from $k (the key alone, on one line; chmod 600), or from the file MUGEN_GEMINI_KEY names\" >&2; exit 2; fi\nmkdir -p \"$HOME/.gemini/antigravity-cli\" || exit 2\nGEMINI_API_KEY=$(tr -d ' \\t\\r\\n' < \"$k\") || exit 2\nexport GEMINI_API_KEY\nexec \"$@\"\n"
+
+# efforts by rank: low 1, medium 2, high 3, xhigh 4, max 5 (else 0)
+def ay.rank(+e: String) -> Nat:
+  Bool.pick(Nat, String.eq(e, "low"), 1n, Bool.pick(Nat, String.eq(e, "medium"), 2n, Bool.pick(Nat, String.eq(e, "high"), 3n,
+    Bool.pick(Nat, String.eq(e, "xhigh"), 4n, Bool.pick(Nat, String.eq(e, "max"), 5n, 0n)))))
+
+# the efforts a Gemini model has (`agy models`, 1.5.21): xhigh on neon and
+# hydrogen; low and high on 3.1 pro; low, medium, high on the rest
+def ay.efforts(+model: String) -> List<&2, String>:
+  Bool.pick(List<&2, String>, Bool.or(String.starts_with(model, "gemini-4-neon"), String.starts_with(model, "gemini-4-hydrogen")), ["low", "medium", "high", "xhigh"],
+    Bool.pick(List<&2, String>, String.starts_with(model, "gemini-3.1-pro"), ["low", "high"], ["low", "medium", "high"]))
+
+# the highest of es at or under rank r (best: the one so far, "" none),
+# else the lowest (es's first)
+def ay.under(es: List<&2, String>, +r: Nat, +best: String, +first: String) -> String:
+  match es:
+    case []:
+      Bool.pick(String, String.is_empty(best), first, best)
+    case +e <> t:
+      ay.under(t, r, Bool.pick(String, Bool.not(Nat.is_lt(r, ay.rank(e))), e, best), Bool.pick(String, String.is_empty(first), e, first))
+
+# the effort a call asks of its model: the one picked, if the model has it;
+# else the highest it has under it (xhigh on carbon: high), else its lowest;
+# "" (the model's own) and an effort mugen doesn't know stay as they are
+def ay.effort(+model: String, +e: String) -> String:
+  Bool.pick(String, Nat.is_eq(ay.rank(e), 0n), e, ay.under(ay.efforts(model), ay.rank(e), "", ""))
+
+# A call's arguments to env: agy's environment (home its home), the key's
+# wrapper (key its file), agy (prog), stream-json both ways, the model, its
+# effort ("" the model's own), the agent, no slash commands, the settings;
+# ws: the call's workspace
+def ay.args(+prog: String, +key: String, +home: String, +model: String, +effort: String, +ws: String) -> List<&2, String>:
+  +e = ay.effort(model, effort)
+  List.concat(&2, String, [ay.env(home), ["sh", "-c", ay.sh(), key],
     [prog, "--input-format", "stream-json", "--output-format", "stream-json", "--agent", "mugen", "--model", model],
-    ay.opt(Bool.not(String.is_empty(effort)), ["--effort", effort]),
-    ["--disable-slash-commands", "--settings", ay.settings(key, ws)]])
+    ay.opt(Bool.not(String.is_empty(e)), ["--effort", e]),
+    ["--disable-slash-commands", "--settings", ay.settings(ws)]])
 
 # The workspace ----------------------------------------------------------------
 

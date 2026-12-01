@@ -2,6 +2,27 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.30.0 (2026-11-30)
+
+- Gemini on a Gemini API key only, by `/model` (the user, 11-30: "Google
+  has strict ToS and it only allows custom ai harness to use gemini over an
+  api key ... remove being able to login with my subscription and just keep
+  the api key access", "With `/model` I should be able to select google
+  models which should ONLY connect with the api key"). `/model
+  gemini-4-carbon` (`gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`,
+  any `gemini-` id; Tab completes the four) runs the chat's calls on agy,
+  whichever wire mugen started on; a Claude model's go on as before. The
+  key is read from `~/.config/mugen/gemini-api-key` (`MUGEN_GEMINI_KEY`
+  another file) by the shell that starts agy, into its environment, never
+  its argv; agy runs in a home of its own (`run/agy`: no Google sign-in in
+  it; no `GEMINI_API_KEY`, `GOOGLE_*` credentials or D-Bus of the user's),
+  its provider the Gemini API; no key there, the call fails, saying where it
+  goes, and `/model` says so too. An effort a model lacks runs as the
+  highest it has under it (`xhigh` on carbon: `high`). `--agy` (the Google
+  sign-in) and `--agy-key` are gone, with `MUGEN_WIRE=agy`, `agy-key`;
+  `/login` is Claude Code's only. A pick kept is taken whatever wire kept
+  it. The status says the chat's Gemini calls are billed to the key.
+
 ## 0.29.0 (2026-11-29)
 
 - Gemini, on Google's Antigravity CLI (the user, 11-29: "add antigravity

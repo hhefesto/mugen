@@ -93,10 +93,11 @@
               --suffix PATH : ${lib.makeBinPath [ pkgs.bash pkgs.util-linux ]}
           '';
           default = self.packages.${system}.mugen;
-          # Google's Antigravity CLI, for `mugen --agy` (Agy.bend): nixpkgs'
-          # package at the version it was tried with (custom agents, eager MCP
-          # tools); unfree, allowed for it alone, and in no other package.
-          # `nix run .#agy` signs it in; MUGEN_AGY names it, else `agy` on PATH.
+          # Google's Antigravity CLI, for a Gemini model (Agy.bend: on the
+          # Gemini API key only): nixpkgs' package at the version it was
+          # tried with (custom agents, eager MCP tools); unfree, allowed for
+          # it alone, and in no other package. MUGEN_AGY names it, else `agy`
+          # on PATH.
           agy =
             let
               unfree = import nixpkgs {
