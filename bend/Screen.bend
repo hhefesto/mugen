@@ -1252,9 +1252,11 @@ def sc.find.row(m: Maybe<&2, String>) -> List<&2, String>:
       []
 
 # the line of a search of the chat, under it
-def sc.fd.row(+f: sc.Fd, +w: U32) -> String:
+# (older: the log has messages older than the chat's, which C-r reads)
+def sc.fd.row(+f: sc.Fd, +w: U32, +older: Bool) -> String:
   +more = sc.fd.more(f)
-  +tag = Bool.pick(String, more, "reading older messages for: ", Bool.pick(String, sc.fd.fail(f), "failing search: ", Bool.pick(String, sc.fd.up(f), "search back: ", "search: ")))
+  +fail = Bool.pick(String, Bool.and(older, sc.fd.up(f)), "not in the chat (C-r reads 50 older answers of the log): ", "failing search: ")
+  +tag = Bool.pick(String, more, "reading older messages for: ", Bool.pick(String, sc.fd.fail(f), fail, Bool.pick(String, sc.fd.up(f), "search back: ", "search: ")))
   P.pp.sgr.cut(P.pp.paint("33", tag) ++ sc.fd.q(f) ++ P.pp.paint("2", "  (C-r older \u{b7} C-s newer \u{b7} Enter stays \u{b7} C-g back)"), w)
 
 def sc.placeholder() -> String:
@@ -1490,7 +1492,7 @@ def sc.info.rows(md: Bool, +s: sc.S, +w: U32, +hint: String, +fd: sc.Fd, +e: D.e
     case True{}:
       sc.md.menu(s, w)
     case False{}:
-      Bool.pick(List<&2, String>, sc.fd.on(fd), [sc.fd.row(fd, w)],
+      Bool.pick(List<&2, String>, sc.fd.on(fd), [sc.fd.row(fd, w, U32.is_gt(sc.tr.old(sc.tr(s)), 0))],
         Bool.pick(List<&2, String>, Bool.not(String.is_empty(hint)), [P.pp.sgr.cut(P.pp.paint("2", hint), w)], sc.find.row(D.ed.find(e))))
 
 def sc.low(+s: sc.S) -> sc.Low:
@@ -2146,7 +2148,7 @@ def sc.to.ans(+s: sc.S, +up: Bool) -> sc.S:
 def sc.to.ans.ask(ask: Bool, +s: sc.S, +old: U32, +top: U32, +at: U32) -> IO(sc.S):
   match ask:
     case True{}:
-      IO.bind(Unit, sc.S, E.ev.send(sc.hub(s), E.ev.Older{old}), u => IO.pure(sc.S, sc.dirty(sc.with.hint(s, "reading older answers from the log\u{2026}"), 1)))
+      IO.bind(Unit, sc.S, E.ev.send(sc.hub(s), E.ev.Older{old, 1}), u => IO.pure(sc.S, sc.dirty(sc.with.hint(s, "reading older answers from the log\u{2026}"), 1)))
     case False{}:
       IO.pure(sc.S, sc.ans.go(s, True{}, top, at))
 
@@ -2333,23 +2335,33 @@ def sc.fd.show(+s: sc.S, +f: sc.Fd) -> sc.S:
 
 # look for q from ref: found, or none; going up in the chat, with older
 # messages in the log and none here, they are asked for (sc.Old brings them,
-# and this again), and what was searched is not read again
+# and this again, with no fetch) only when fetch is on: C-r pressed. A
+# character typed, a Backspace and the older messages' coming look in the
+# chat alone, and a miss with older messages left says that C-r reads them
+# (sc.fd.row): 50 answers back a press, 4000 messages at most (Hub.bend
+# hb.older).
+# It once read on by itself, 4000 messages at a time, back to the log's
+# first, each round laying out and searching again all it had read: with
+# 125,000 messages, a search for what isn't there (a message typed after a
+# C-s that found nothing waiting began a search) held one core for minutes
+# and every key typed went to the search (the user, 12-01: "I couldn't
+# type anything or copy anything").
 def sc.fd.look.ask(ask: Bool, +s: sc.S, +f: sc.Fd, +old: U32, +at: U32) -> IO(sc.S):
   match ask:
     case True{}:
-      IO.bind(Unit, sc.S, E.ev.send(sc.hub(s), E.ev.Older{old}), u => IO.pure(sc.S, sc.dirty(sc.with.fd(s, sc.Fd{True{}, sc.fd.q(f), sc.fd.at(f), sc.fd.up(f), sc.fd.ref(f), sc.fd.off0(f), False{}, sc.fd.last(f), True{}}), 1)))
+      IO.bind(Unit, sc.S, E.ev.send(sc.hub(s), E.ev.Older{old, 50}), u => IO.pure(sc.S, sc.dirty(sc.with.fd(s, sc.Fd{True{}, sc.fd.q(f), sc.fd.at(f), sc.fd.up(f), sc.fd.ref(f), sc.fd.off0(f), False{}, sc.fd.last(f), True{}}), 1)))
     case False{}:
       +q = sc.fd.q(f)
       IO.pure(sc.S, sc.fd.show(s, sc.Fd{True{}, q, at, sc.fd.up(f), sc.fd.ref(f), sc.fd.off0(f), Bool.and(U32.is_eq(at, 0), Bool.not(String.is_empty(q))), sc.fd.last(f), False{}}))
 
-def sc.fd.look(+s: sc.S, +f: sc.Fd) -> IO(sc.S):
+def sc.fd.look(+s: sc.S, +f: sc.Fd, +fetch: Bool) -> IO(sc.S):
   +q = sc.fd.q(f)
   +none = String.is_empty(q)
   +at = Bool.pick(U32, none, 0, sc.fd.find(s, sc.fd.up(f), q, sc.fd.ref(f)))
   +focus = sc.focus(s)
   +old = sc.tr.old(sc.tr(s))
-  +ask = Bool.and(Bool.and(U32.is_eq(at, 0), Bool.not(none)), Bool.and(sc.fd.up(f), Bool.and(Bool.or(String.is_empty(focus), String.eq(focus, "mugen")), U32.is_gt(old, 0))))
-  sc.fd.look.ask(ask, s, f, old, at)
+  +miss = Bool.and(Bool.and(U32.is_eq(at, 0), Bool.not(none)), Bool.and(sc.fd.up(f), Bool.and(Bool.or(String.is_empty(focus), String.eq(focus, "mugen")), U32.is_gt(old, 0))))
+  sc.fd.look.ask(Bool.and(miss, fetch), s, f, old, at)
 
 # where a new search looks from: going up, the last row showing; going down,
 # the top one
@@ -2360,7 +2372,7 @@ def sc.fd.ref.of(+s: sc.S, +up: Bool) -> U32:
 # C-r (up) or C-s pressed: a new search, on the last one's text if there is one
 def sc.fd.begin(+s: sc.S, +up: Bool) -> IO(sc.S):
   +f = sc.fd(s)
-  sc.fd.look(s, sc.Fd{True{}, "", 0, up, sc.fd.ref.of(s, up), sc.off(s), False{}, sc.fd.last(f), False{}})
+  sc.fd.look(s, sc.Fd{True{}, "", 0, up, sc.fd.ref.of(s, up), sc.off(s), False{}, sc.fd.last(f), False{}}, False{})
 
 # the search over: stays where it is, or goes back; its text kept for the next
 def sc.fd.end(+s: sc.S, +back: Bool) -> sc.S:
@@ -2377,8 +2389,9 @@ def sc.fd.next(+s: sc.S, +up: Bool) -> IO(sc.S):
   +q0 = sc.fd.q(f)
   +none = String.is_empty(q0)
   +at = sc.fd.at(f)
-  +ref = Bool.pick(U32, sc.fd.fail(f), Bool.pick(U32, up, 0, 4294967295), Bool.pick(U32, U32.is_eq(at, 0), sc.fd.ref.of(s, up), at))
-  sc.fd.look(s, sc.Fd{True{}, Bool.pick(String, none, sc.fd.last(f), q0), at, up, ref, sc.fd.off0(f), False{}, sc.fd.last(f), False{}})
+  +older = Bool.and(up, U32.is_gt(sc.tr.old(sc.tr(s)), 0))
+  +ref = Bool.pick(U32, Bool.and(sc.fd.fail(f), Bool.not(older)), Bool.pick(U32, up, 0, 4294967295), Bool.pick(U32, U32.is_eq(at, 0), sc.fd.ref.of(s, up), at))
+  sc.fd.look(s, sc.Fd{True{}, Bool.pick(String, none, sc.fd.last(f), q0), at, up, ref, sc.fd.off0(f), False{}, sc.fd.last(f), False{}}, up)
 
 # the text grown: looked for from the match it is on, that one included
 def sc.fd.grow(+s: sc.S, +more: String) -> IO(sc.S):
@@ -2386,7 +2399,7 @@ def sc.fd.grow(+s: sc.S, +more: String) -> IO(sc.S):
   +at = sc.fd.at(f)
   +up = sc.fd.up(f)
   +ref = Bool.pick(U32, U32.is_eq(at, 0), sc.fd.ref(f), Bool.pick(U32, up, (at - 1 : U32), (at + 1 : U32)))
-  sc.fd.look(s, sc.Fd{True{}, sc.fd.q(f) ++ more, at, up, ref, sc.fd.off0(f), False{}, sc.fd.last(f), False{}})
+  sc.fd.look(s, sc.Fd{True{}, sc.fd.q(f) ++ more, at, up, ref, sc.fd.off0(f), False{}, sc.fd.last(f), False{}}, False{})
 
 # Backspace: the text less a character, looked for again from the start, there
 def sc.fd.shrink(+s: sc.S) -> IO(sc.S):
@@ -2395,11 +2408,11 @@ def sc.fd.shrink(+s: sc.S) -> IO(sc.S):
   +up = sc.fd.up(f)
   +off0 = sc.fd.off0(f)
   +s1 = sc.with.off(s, off0)
-  sc.fd.look(s1, sc.Fd{True{}, String.take(q, Nat.sub(String.length(q), 1n)), 0, up, sc.fd.ref.of(s1, up), off0, False{}, sc.fd.last(f), False{}})
+  sc.fd.look(s1, sc.Fd{True{}, String.take(q, Nat.sub(String.length(q), 1n)), 0, up, sc.fd.ref.of(s1, up), off0, False{}, sc.fd.last(f), False{}}, False{})
 
 # older messages came for a search: looked in
 def sc.fd.more.got(+s: sc.S) -> IO(sc.S):
-  sc.fd.look(s, sc.fd(s))
+  sc.fd.look(s, sc.fd(s), False{})
 
 # Painting the matches, in the rows as drawn. A row with one loses its colors,
 # as a selected row does. The current match is yellow, the others reversed.
@@ -4373,12 +4386,54 @@ def sc.spelt(+s: sc.S, +ws: List<&2, String>, o: S.mu.Out) -> sc.S:
     case S.mu.Out{+status, +out, +err}:
       sc.spelt.go(Sp.sp.ran(status, out), s, ws, out, err)
 
+# A new size: every block of the chat (and of an agent's tab) laid out again
+# at the new width at once, so that what walks the chat (M-Up and M-Down,
+# the search, the held view, a click on the pinned prompt) finds each block
+# laid out already (sc.blk.fresh a no-op). Those walks lay out what isn't and
+# keep nothing, so after a width change (a phone's client and a desktop's
+# taking turns on tmux) each M-Up laid out every block it passed again: 5.4 s
+# of the one loop a press for 300 tool blocks, the keys and the hub waiting
+# (the user, 12-01: "I had to kill mugen because it became unresponsive").
+# The blocks are split in halves over the cores (a parallel call each),
+# depth 5: 32 tasks.
+def sc.fresh.seq(bs: List<&2, sc.Blk>, +w: U32, +home: String) -> List<&2, sc.Blk>:
+  match bs:
+    case []:
+      []
+    case +b <> rest:
+      sc.blk.fresh(b, w, home) <> sc.fresh.seq(rest, w, home)
+
+def sc.fresh.par(d: Nat, +bs: List<&2, sc.Blk>, +w: U32, +home: String) -> List<&2, sc.Blk>:
+  match d:
+    case 0n:
+      sc.fresh.seq(bs, w, home)
+    case 1n+(+p):
+      +k = Nat.div(List.length(&2, sc.Blk, bs), 2n)
+      +l = List.take(&2, sc.Blk, bs, k)
+      +r = List.drop(&2, sc.Blk, bs, k)
+      a b = sc.fresh.par(p, l, w, home) sc.fresh.par(p, r, w, home)
+      List.append(&2, sc.Blk, a, b)
+
+def sc.tr.fresh(t: sc.Tr, +w: U32, +home: String) -> sc.Tr:
+  match t:
+    case sc.Tr{b, n, o, i, a, g, x, d}:
+      sc.Tr{sc.fresh.par(5n, b, w, home), n, o, i, a, g, sc.fresh.par(5n, x, w, home), d}
+
+# (a match, not Bool.pick: the layout only when the size changed)
+def sc.size.go(same: Bool, +s: sc.S, +w: U32, +h: U32) -> sc.S:
+  match same:
+    case True{}:
+      s
+    case False{}:
+      +m = sc.tm(s)
+      +s1 = sc.with.tm(s, sc.Tm{w, h, 2, sc.tm.mouse(m), sc.tm.low(m)})
+      sc.with.tr(s1, sc.tr.fresh(sc.tr(s1), w, sc.home(s1)))
+
 def sc.size(+s: sc.S, +ws: U32) -> sc.S:
   +m = sc.tm(s)
   +w = U32.max(20, U32.and(ws, 65535))
   +h = U32.max(6, U32.shrn(ws, 16n))
-  Bool.pick(sc.S, Bool.or(U32.is_eq(ws, 0), Bool.and(U32.is_eq(w, sc.tm.w(m)), U32.is_eq(h, sc.tm.h(m)))), s,
-    sc.with.tm(s, sc.Tm{w, h, 2, sc.tm.mouse(m), sc.tm.low(m)}))
+  sc.size.go(Bool.or(U32.is_eq(ws, 0), Bool.and(U32.is_eq(w, sc.tm.w(m)), U32.is_eq(h, sc.tm.h(m)))), s, w, h)
 
 # A phone noticed. Conduit (on xterm.dart) answers no XTVERSION, so tmux
 # knows no type for its client (#{client_termtype} empty), where VTE, xterm,

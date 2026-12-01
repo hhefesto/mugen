@@ -2,6 +2,29 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.32.0 (2026-12-01)
+
+- No more freeze in a search (the user, 12-01: "I had to kill mugen because
+  it became unresponsive. I couldn't type anything or copy anything ... one
+  of my cpu cores working heavily"). A search of the chat (`C-r`, or `C-s`
+  on an empty input with nothing waiting) for text the chat lacks read the
+  log back by itself, 4000 messages at a time, to its first, laying out and
+  searching again all it had read each round, on mugen's one loop: on a
+  copy of the real log (125,000 messages) one core at 100% for minutes, and
+  `C-g` taking 4 s after 150 s, while every key typed went into the search.
+  (Each round read back only to the answer before, so a search ran through
+  every answer of the log, one round each.) Now typing, `Backspace` and
+  older messages' coming look in the chat only; past its top a miss says
+  `not in the chat (C-r reads 50 older answers of the log)`, and each `C-r`
+  reads that one batch, 4000 messages at most (Screen.bend `sc.fd.look`,
+  its `fetch`; Ev.bend `Older` takes how many answers back).
+- A width change (a phone's tmux client and a desktop's taking turns) lays
+  every block out again at once, split over all the cores (a parallel call,
+  32 tasks), where `M-p`/`M-n`, the search, the held view and a click on the
+  pinned prompt each laid out again every block they passed and kept none:
+  `M-p` after a resize, with 300 large tool outputs, 5.4 s of the loop a
+  press, now 11 ms (Screen.bend `sc.size`, `sc.fresh.par`).
+
 ## 0.31.0 (2026-12-01)
 
 - `/model` alone prompts from a list of Claude and Gemini models (`↑`/`↓`,

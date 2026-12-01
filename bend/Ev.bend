@@ -38,7 +38,8 @@ type ev.Say is Data:
 #                   exit status (or late, gone) then its last lines, and
 #                   status, `claude auth status --json` then
 #   Older           M-Up past the full screen's oldest answer: the log's
-#                   answer before message `before`, and what it answers
+#                   answer before message `before`, and what it answers;
+#                   n of them back (1 for M-Up, 50 for a search's C-r)
 #                   (Hub.bend hb.older, Screen.bend sc.Old)
 #   Resume          the usage limit mugen's turn stopped at has reset: go
 #                   on, if the chat still has `at` messages (nothing came
@@ -66,7 +67,7 @@ type ev.Ev is Data:
   ev.Goal{goal: String, ok: Bool, text: String}
   ev.Ran{command: String, out: String, turn: Bool}
   ev.Login{step: U32, out: String, status: String}
-  ev.Older{before: U32}
+  ev.Older{before: U32, n: U32}
   ev.Resume{at: U32}
   ev.Signed{at: U32, status: String}
   ev.Late{}

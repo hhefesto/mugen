@@ -2930,7 +2930,8 @@ def hb.older.date(m: Maybe<&2, St.st.Root>) -> String:
     case None{}:
       ""
 
-def hb.older.go(n: Nat, stop: Bool, +dir: String, +before: U32, +i: U32, +got: Bool, +acc: List<&2, Sc.sc.OldM>) -> IO(Sc.sc.In):
+# (want: the answers still to pass; at 0, the message a turn began with stops)
+def hb.older.go(n: Nat, stop: Bool, +dir: String, +before: U32, +i: U32, +want: U32, +acc: List<&2, Sc.sc.OldM>) -> IO(Sc.sc.In):
   match n stop:
     case 1n+f False{}:
       do IO<Sc.sc.In>:
@@ -2940,15 +2941,16 @@ def hb.older.go(n: Nat, stop: Bool, +dir: String, +before: U32, +i: U32, +got: B
         at : Nat <- hb.at.of(hb.older.date(m))
         +acc2 : List<&2, Sc.sc.OldM> = hb.older.put(hb.older.keep(k), k, hb.older.text(m), at, acc)
         +turn : Bool = Bool.or(String.eq(k, "user"), String.eq(k, "work"))
-        hb.older.go(f, Bool.or(U32.is_eq(j, 0), Bool.and(got, turn)), dir, before, j, Bool.or(got, String.eq(k, "unii")), acc2)
+        +want2 : U32 = Bool.pick(U32, String.eq(k, "unii"), (want - U32.min(want, 1) : U32), want)
+        hb.older.go(f, Bool.or(U32.is_eq(j, 0), Bool.and(U32.is_eq(want, 0), turn)), dir, before, j, want2, acc2)
     case _ _:
       IO.pure(Sc.sc.In, Sc.sc.Old{before, i, acc})
 
-def hb.older.on(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S, +before: U32) -> IO(hb.S):
+def hb.older.on(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S, +before: U32, +n: U32) -> IO(hb.S):
   match m:
     case Some{+c}:
       do IO<hb.S>:
-        +x : Sc.sc.In <- hb.older.go(4000n, U32.is_eq(before, 0), hb.dir(s), before, before, False{}, [])
+        +x : Sc.sc.In <- hb.older.go(4000n, U32.is_eq(before, 0), hb.dir(s), before, before, U32.max(n, 1), [])
         Unit <- Sc.sc.tell(c, x)
         return s
     case None{}:
@@ -2982,8 +2984,8 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
       hb.ran(s, cmd, out, t)
     case Some{E.ev.Login{k, +out, +status}}:
       hb.login.got(k, s, out, status)
-    case Some{E.ev.Older{+before}}:
-      hb.older.on(hb.scr(s), s, before)
+    case Some{E.ev.Older{+before, +n}}:
+      hb.older.on(hb.scr(s), s, before, n)
     case Some{E.ev.Resume{+at}}:
       hb.limit.over(s, at)
     case Some{E.ev.Signed{+at, +status}}:
