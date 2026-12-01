@@ -1,0 +1,38 @@
+#!/bin/sh
+# /model alone prompts the list; replying 4 selects gemini-4-carbon (fitting
+# xhigh -> high) and switches summaries to gemini-4-hydrogen on the same key,
+# unaffected by a rejected Claude 5-hour limit in run/limits.json.
+mkdir -p "$MUGEN_DIR/run"
+printf 'fake-gem-key\n' > "$MUGEN_DIR/gem-key"
+chmod 600 "$MUGEN_DIR/gem-key"
+printf '%s\n' '{"at":1,"info":{"status":"rejected","resetsAt":4102444800,"rateLimitType":"five_hour"}}' > "$MUGEN_DIR/run/limits.json"
+
+cat > "$PWD/fakeagy" <<'EOF'
+#!/bin/sh
+model=""
+effort=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --model) model="$2"; shift 2 ;;
+    --effort) effort="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf '%s %s %s\n' "$model" "$effort" "$GEMINI_API_KEY" >> "$FAKE_AGY_LOG"
+IFS= read -r _line || exit 0
+if [ "$model" = "gemini-4-hydrogen" ]; then
+  ans="user: long message"
+else
+  ans="Hello from Gemini Carbon."
+fi
+printf '{"event":"step_update","step_update":{"conversation_id":"c1","step_index":0,"state":"DONE","step_type":"user_input"}}\n'
+printf '{"event":"step_update","step_update":{"conversation_id":"c1","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"%s"}}\n' "$ans"
+printf '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"%s","usage":{"input_tokens":10,"output_tokens":5,"cache_read_tokens":0}}}\n' "$ans"
+EOF
+chmod +x "$PWD/fakeagy"
+
+export FAKE_AGY_LOG="$PWD/agy.log"
+export MUGEN_GEMINI_KEY="$MUGEN_DIR/gem-key"
+export MUGEN_AGY="$PWD/fakeagy"
+long=$(printf 'B%.0s' $(seq 1 600))
+( printf '/effort xhigh\n/model\n4\n%s\n' "$long"; sleep 1; printf 'second\n' ) | timeout 60 "$MUGEN"

@@ -59,16 +59,17 @@ def cp.end.text(e: cp.End) -> String:
 def cp.again(+e: cp.End) -> Bool:
   Bool.and(Bool.not(cp.end.ok(e)), Bool.and(Bool.not(U32.is_eq(cp.end.stop(e), 1)), Bool.not(U32.is_eq(cp.end.stop(e), 2))))
 
-def cp.nap(b: Bool, +cfg: A.ap.Cfg) -> IO(Unit):
+def cp.nap(b: Bool, +cfg: A.ap.Cfg, +ctl: String) -> IO(Unit):
   match b:
     case True{}:
-      IO.sleep((A.ap.again() * A.ap.cfg.unit(cfg) : U32))
+      +ms = (A.ap.again() * A.ap.cfg.unit(cfg) : U32)
+      A.ap.nap(U32.to_nat((U32.div(ms, 250) + 2 : U32)), True{}, ms, ctl)
     case False{}:
       IO.pure(Unit, Unit{})
 
 # a patient call of these blocks, no tools (one with none takes no step but
 # its own: a pause_turn, no server tool running, ends it as done)
-def cp.call.go(n: Nat, again: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +e: cp.End) -> IO(cp.End):
+def cp.call.go(n: Nat, again: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String, +e: cp.End) -> IO(cp.End):
   match n again:
     case 0n _:
       IO.pure(cp.End, e)
@@ -76,13 +77,17 @@ def cp.call.go(n: Nat, again: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(S
       IO.pure(cp.End, e)
     case 1n+f True{}:
       do IO<cp.End>:
-        s : A.ap.Step <- A.ap.step(cfg, a, [A.ap.User{A.ap.ask.blocks(a)}], notes, "")
+        s : A.ap.Step <- A.ap.step(cfg, a, [A.ap.User{A.ap.ask.blocks(a)}], notes, ctl)
         +e2 : cp.End = cp.end.of(s)
-        Unit <- cp.nap(cp.again(e2), cfg)
-        cp.call.go(f, cp.again(e2), cfg, a, notes, e2)
+        Unit <- cp.nap(cp.again(e2), cfg, ctl)
+        +st : Bool <- A.ap.stopped(ctl)
+        cp.call.go(f, Bool.and(Bool.not(st), cp.again(e2)), cfg, a, notes, ctl, Bool.pick(cp.End, st, cp.End{False{}, "stopped", 2}, e2))
+
+def cp.call.ctl(+cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String) -> IO(cp.End):
+  cp.call.go(U32.to_nat(4294967295), True{}, cfg, a, notes, ctl, cp.End{False{}, "", 0})
 
 def cp.call(+cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String)) -> IO(cp.End):
-  cp.call.go(U32.to_nat(4294967295), True{}, cfg, a, notes, cp.End{False{}, "", 0})
+  cp.call.ctl(cfg, a, notes, "")
 
 # The tries ---------------------------------------------------------------------
 
@@ -114,7 +119,7 @@ def cp.with(a: A.ap.Ask, bs: List<&2, V.vw.B>) -> A.ap.Ask:
       A.ap.Ask{p, sy, bs, t, se, pa}
 
 # try t ended e, judged v; best: the shortest line so far
-def cp.tries.go(n: Nat, v: Nat, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +blocks: List<&2, V.vw.B>, +text: String, +t: U32, +e: cp.End, +best: Maybe<&2, String>) -> IO(Maybe<&2, String>):
+def cp.tries.go(n: Nat, v: Nat, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String, +blocks: List<&2, V.vw.B>, +text: String, +t: U32, +e: cp.End, +best: Maybe<&2, String>) -> IO(Maybe<&2, String>):
   match n v:
     case 0n _:
       IO.pure(Maybe<&2, String>, cp.best(best, e, text))
@@ -127,15 +132,18 @@ def cp.tries.go(n: Nat, v: Nat, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(Strin
       +b2 = {Some{cp.shorter(line, best)} : Maybe<&2, String>}
       +t2 = (t + 1 : U32)
       do IO<Maybe<&2, String>>:
-        +e2 : cp.End <- cp.call(cfg, cp.with(a, List.append(&2, V.vw.B, blocks, [V.vw.B{R.tr.over(line), False{}}])), notes)
-        cp.tries.go(k, cp.verdict(e2, t2), cfg, a, notes, blocks, text, t2, e2, b2)
+        +e2 : cp.End <- cp.call.ctl(cfg, cp.with(a, List.append(&2, V.vw.B, blocks, [V.vw.B{R.tr.over(line), False{}}])), notes, ctl)
+        cp.tries.go(k, cp.verdict(e2, t2), cfg, a, notes, ctl, blocks, text, t2, e2, b2)
 
 # a job's line: its blocks asked of the compactor on `pick` with the chat's
-# system prompt, no tools
-def cp.build(+cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), job: M.me.Job) -> IO(Maybe<&2, String>):
+# system prompt, no tools; ctl stops it when the chat switches vendor
+def cp.build.ctl(+cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), +ctl: String, job: M.me.Job) -> IO(Maybe<&2, String>):
   match job:
     case M.me.Job{l, i, +blocks, +text}:
       +a = {A.ap.Ask{pick, system, blocks, [], 0, True{}} : A.ap.Ask}
       do IO<Maybe<&2, String>>:
-        +e : cp.End <- cp.call(cfg, a, notes)
-        cp.tries.go(6n, cp.verdict(e, 1), cfg, a, notes, blocks, text, 1, e, None{})
+        +e : cp.End <- cp.call.ctl(cfg, a, notes, ctl)
+        cp.tries.go(6n, cp.verdict(e, 1), cfg, a, notes, ctl, blocks, text, 1, e, None{})
+
+def cp.build(+cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), job: M.me.Job) -> IO(Maybe<&2, String>):
+  cp.build.ctl(cfg, pick, system, notes, "", job)

@@ -533,14 +533,23 @@ def cc.ay.out(o: S.mu.Out) -> S.mu.Out:
     case S.mu.Out{st, out, err}:
       S.mu.Out{st, Y.ay.read(out), err}
 
+def cc.ay.rm(clean: Bool, +ws: String) -> IO(Unit):
+  match clean:
+    case True{}:
+      IO.bind(S.mu.Out, Unit, S.mu.run("rm", ["-rf", ws], "", 4096, 5000), o => IO.pure(Unit, Unit{}))
+    case False{}:
+      IO.pure(Unit, Unit{})
+
 # a call of one turn on agy: as on Claude Code, in a workspace of its own
 # (no MCP server, no web search); no transcript nor debug log is asked
 def cc.once.ay(+c: cc.Cfg, +id: String, +effort: String, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
-  +ws = cc.ws(Bool.pick(String, String.is_empty(ctl), cc.cfg.run(c) ++ "/once", ctl ++ ".once"))
+  +own = Bool.not(String.is_empty(ctl))
+  +ws = cc.ws(Bool.pick(String, own, ctl ++ ".once", cc.cfg.run(c) ++ "/once"))
   do IO<S.mu.Out>:
     Unit <- cc.ay.files(ws, system, Y.ay.no.mcp(), False{})
     o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", ws, "env"],
       cc.list(cc.ay.args(c, id, effort, ws))), cc.user(c, cc.parts(blocks, False{}), ""), 67108864, 960000)
+    Unit <- cc.ay.rm(own, ws)
     return cc.ay.out(o)
 
 def cc.once.wire(agy: Bool, +c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):

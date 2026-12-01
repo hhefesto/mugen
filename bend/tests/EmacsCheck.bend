@@ -116,7 +116,21 @@ def cases() -> List<&2, T>:
    T{"emacs mode: M-e gives the input back", gate(True{}, 36n, False{}), "36"},
    T{"not in emacs mode: an edit is an edit", gate(False{}, 0n, False{}), "0"},
    T{"the status line: effort then speed", A.ap.pick.pace(A.ap.Pick{"opus-5.5", "xhigh", "fast"}), "xhigh fast"},
-   T{"the status line: the default", A.ap.pick.pace(A.ap.Pick{"opus-5.5", "medium", "slow"}), "medium slow"}]
+   T{"the status line: the default", A.ap.pick.pace(A.ap.Pick{"opus-5.5", "medium", "slow"}), "medium slow"},
+   T{"the status line: Gemini omits fake slow", A.ap.pick.pace(A.ap.Pick{"gemini-4-carbon", "high", "slow"}), "high"},
+   T{"models: 9 in the list", Nat.show(List.length(&2, Em.em.Md, Em.em.models())), "9"},
+   T{"models: 1 is opus-5.5", Maybe.default(&2, String, Em.em.model.at("1"), "none"), "opus-5.5"},
+   T{"models: 4 is gemini-4-carbon", Maybe.default(&2, String, Em.em.model.at("4"), "none"), "gemini-4-carbon"},
+   T{"models: 9 is gemini-3.1-pro", Maybe.default(&2, String, Em.em.model.at("9"), "none"), "gemini-3.1-pro"},
+   T{"models: 0 and 10 are none", Maybe.default(&2, String, Em.em.model.at("0"), "none") ++ "," ++ Maybe.default(&2, String, Em.em.model.at("10"), "none"), "none,none"},
+   T{"models: index of gemini-4-carbon", Nat.show(Em.em.model.index("gemini-4-carbon")), "3"},
+   T{"efforts: carbon has low..high", String.join(Em.em.efforts.for("gemini-4-carbon"), " "), "low medium high"},
+   T{"efforts: neon has low..xhigh", String.join(Em.em.efforts.for("gemini-4-neon"), " "), "low medium high xhigh"},
+   T{"efforts: 3.1 pro has low, high", String.join(Em.em.efforts.for("gemini-3.1-pro"), " "), "low high"},
+   T{"effort fit: xhigh on carbon -> high", Em.em.effort.fit("gemini-4-carbon", "xhigh"), "high"},
+   T{"effort fit: medium on 3.1 pro -> low", Em.em.effort.fit("gemini-3.1-pro", "medium"), "low"},
+   T{"effort next: wraps at high on carbon", Em.em.next.for("gemini-4-carbon", "high"), "low"},
+   T{"picker keys: Up, Down, Enter, 4, Esc", String.join([Nat.show(Sc.sc.md.key.k(K.ky.Nav{1, 0})), Nat.show(Sc.sc.md.key.k(K.ky.Nav{2, 0})), Nat.show(Sc.sc.md.key.k(K.ky.Enter{})), Nat.show(Sc.sc.md.key.k(K.ky.Char{52})), Nat.show(Sc.sc.md.key.k(K.ky.Esc{}))], ","), "1,2,3,4,5"}]
 
 def run(ts: List<&2, T>, +pass: Nat, +n: Nat) -> IO(Unit):
   match ts:

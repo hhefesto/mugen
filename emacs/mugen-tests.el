@@ -376,5 +376,17 @@
       (should (equal ispell-personal-dictionary (expand-file-name "~/.hunspell_en_US")))
       (flyspell-mode -1))))
 
+(ert-deftest mugen-test-model ()
+  ;; C-c C-m / mugen-model (and /model via mugen-command) picks from mugen-models; Gemini headers omit slow
+  (mugen-test--with-dir
+    (mugen-test--running "{\"plan\":false,\"model\":\"gemini-4-carbon\",\"effort\":\"high\",\"speed\":\"slow\",\"busy\":false,\"held\":[],\"version\":\"0.31.0\",\"emacs\":1}\n")
+    (mugen)
+    (with-current-buffer "*mugen*"
+      (should (string-match-p "gemini-4-carbon · high · auto" (mugen--header)))
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "gemini-4-neon")))
+        (mugen-command "/model"))
+      (should (equal (car (last (mugen-test--asks)))
+                     '((do . "send") (text . "/model gemini-4-neon")))))))
+
 (provide 'mugen-tests)
 ;;; mugen-tests.el ends here

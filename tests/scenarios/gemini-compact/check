@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+grep -q '^gemini-4-hydrogen low fake-gem-key$' agy.log
+grep -q '^gemini-4-carbon high fake-gem-key$' agy.log
+test ! -d log || test -z "$(ls -A log 2>/dev/null)"
+jq -e '.pick == {vendor: "gemini-api", model: "gemini-4-carbon", effort: "high", speed: "slow"}' "$1/view.json" > /dev/null

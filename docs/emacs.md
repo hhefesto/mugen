@@ -29,6 +29,7 @@ Emacs (`"emacs": 1`). For another chat, set `mugen-dir`.
 | `C-c C-s` | send the waiting messages now | `C-s` |
 | `S-TAB`, `C-c C-v` | the speed, round (`C-u C-c C-v`: pick it) | `Shift-Tab` |
 | `C-c C-p` | plan or auto mode | `M-m` |
+| `C-c C-m` | choose the model from mugen's list (`/model`) | `/model` |
 | `C-c C-e` | emacs mode on or off (below) | `M-e` |
 | `C-c /` | any command: `/status`, `/goal …`, `/model …` | |
 | `C-c C-l` | mugen's chat, read only, beside the buffer (`n` `p` `g` `q`) | |

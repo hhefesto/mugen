@@ -36,7 +36,7 @@ mugen --api                          # or `nix run github:hhefesto/mugen -- --ap
 # Gemini models, through Google's Antigravity CLI (agy), on an API key only
 install -Dm600 /dev/null ~/.config/mugen/gemini-api-key
 $EDITOR ~/.config/mugen/gemini-api-key   # the key alone; then, in the chat:
-# /model gemini-4-carbon
+# /model                  (choose from the list, or `/model gemini-4-carbon`)
 
 mugen --version                      # e.g. `mugen 0.1.0`
 ```
@@ -64,10 +64,13 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   turn waits at a limit, mugen watches Claude Code's credentials file.
 - **API (`--api`, or `MUGEN_WIRE=api`).** mugen calls the Messages API with
   curl and runs the tool loop itself, as UniiChat does.
-- **Gemini models, on agy with an API key.** `/model gemini-4-carbon`
-  (`gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, or any
-  `gemini-` id; `MUGEN_PICK` and `MUGEN_COMPACTOR` take them too) runs the
-  chat's calls on Google's Antigravity CLI (`agy`), on either wire above,
+- **Gemini models, on agy with an API key.** `/model` opens a list of Claude
+  and Gemini models (`opus-5.5`, `sonnet-5.5`, `haiku-5.5`,
+  `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`,
+  `gemini-3.8-flash`, `gemini-3.1-pro`; `/model LABEL` takes any `gemini-` id
+  too, as do `MUGEN_PICK` and `MUGEN_COMPACTOR`). Selecting a Gemini model
+  runs both the chat's calls and its summaries (`gemini-4-hydrogen:low`, unless
+  `MUGEN_COMPACTOR` is set) on Google's Antigravity CLI (`agy`), on either wire above,
   with a Gemini API key only: Google's terms let another app use Gemini by
   an API key, never a subscription's sign-in, so mugen has none. The key is
   read from `~/.config/mugen/gemini-api-key` (the key alone, `chmod 600`;

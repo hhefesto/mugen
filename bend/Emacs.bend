@@ -198,3 +198,99 @@ def em.speed.next(+sp: String) -> String:
 def em.speed.feel(+sp: String) -> String:
   Bool.pick(String, String.eq(sp, "slow"), "the usual pace and price",
     Bool.pick(String, String.eq(sp, "fast"), "fast mode: the answer comes faster, each token costs more", ""))
+
+# Models ------------------------------------------------------------------------------
+#
+# The models /model offers in its list: Claude's (on Claude Code or --api)
+# and Gemini's (on Google's Antigravity CLI, agy, with the Gemini API key in
+# ~/.config/mugen/gemini-api-key only, never a Google sign-in); /model NAME
+# still takes any other model id as it is.
+
+type em.Md is Data:
+  em.Md{id: String, desc: String}
+
+def em.md.id(m: em.Md) -> String:
+  match m:
+    case em.Md{i, d}:
+      i
+
+def em.md.desc(m: em.Md) -> String:
+  match m:
+    case em.Md{i, d}:
+      d
+
+def em.gemini(+model: String) -> Bool:
+  String.starts_with(model, "gemini-")
+
+def em.models() -> List<&2, em.Md>:
+  [em.Md{"opus-5.5", "Claude Opus 5.5 \u{b7} deepest reasoning (low..max)"},
+   em.Md{"sonnet-5.5", "Claude Sonnet 5.5 \u{b7} fast & capable (low..max)"},
+   em.Md{"haiku-5.5", "Claude Haiku 5.5 \u{b7} lightest Claude (low..max)"},
+   em.Md{"gemini-4-carbon", "Gemini 4 Carbon \u{b7} flagship agentic \u{b7} API key (low..high)"},
+   em.Md{"gemini-4-neon", "Gemini 4 Neon \u{b7} deep reasoning \u{b7} API key (low..xhigh)"},
+   em.Md{"gemini-4-hydrogen", "Gemini 4 Hydrogen \u{b7} fast & sharp \u{b7} API key (low..xhigh)"},
+   em.Md{"gemini-4-argon", "Gemini 4 Argon \u{b7} orchestrator \u{b7} API key (low..high)"},
+   em.Md{"gemini-3.8-flash", "Gemini 3.8 Flash \u{b7} fast 3.8 \u{b7} API key (low..high)"},
+   em.Md{"gemini-3.1-pro", "Gemini 3.1 Pro \u{b7} 3.1 pro \u{b7} API key (low, high)"}]
+
+# the efforts a model has: Claude's low..max; Gemini's as agy models lists
+# them (Agy.bend ay.efforts)
+def em.efforts.gem(+model: String) -> List<&2, String>:
+  Bool.pick(List<&2, String>, Bool.or(String.starts_with(model, "gemini-4-neon"), String.starts_with(model, "gemini-4-hydrogen")), ["low", "medium", "high", "xhigh"],
+    Bool.pick(List<&2, String>, String.starts_with(model, "gemini-3.1-pro"), ["low", "high"], ["low", "medium", "high"]))
+
+def em.efforts.for(+model: String) -> List<&2, String>:
+  Bool.pick(List<&2, String>, em.gemini(model), em.efforts.gem(model), em.efforts())
+
+def em.next.for(+model: String, +e: String) -> String:
+  +es = em.efforts.for(model)
+  em.next.go(es, e, Maybe.default(&2, String, List.get(&2, String, es, 0n), "low"))
+
+def em.rank(+e: String) -> Nat:
+  Bool.pick(Nat, String.eq(e, "low"), 1n, Bool.pick(Nat, String.eq(e, "medium"), 2n, Bool.pick(Nat, String.eq(e, "high"), 3n,
+    Bool.pick(Nat, String.eq(e, "xhigh"), 4n, Bool.pick(Nat, String.eq(e, "max"), 5n, 0n)))))
+
+def em.under(es: List<&2, String>, +r: Nat, +best: String, +first: String) -> String:
+  match es:
+    case []:
+      Bool.pick(String, String.is_empty(best), first, best)
+    case +e <> t:
+      em.under(t, r, Bool.pick(String, Bool.not(Nat.is_lt(r, em.rank(e))), e, best), Bool.pick(String, String.is_empty(first), e, first))
+
+# the effort kept when switching to `model`: one `model` actually has
+def em.effort.fit(+model: String, +e: String) -> String:
+  +r = em.rank(e)
+  Bool.pick(String, Nat.is_eq(r, 0n), e, em.under(em.efforts.for(model), r, "", ""))
+
+def em.md.id.of(m: Maybe<&2, em.Md>) -> Maybe<&2, String>:
+  match m:
+    case Some{x}:
+      Some{em.md.id(x)}
+    case None{}:
+      None{}
+
+def em.model.num(n: Maybe<&2, Nat>) -> Maybe<&2, String>:
+  match n:
+    case Some{0n}:
+      None{}
+    case Some{1n+k}:
+      em.md.id.of(List.get(&2, em.Md, em.models(), k))
+    case None{}:
+      None{}
+
+# "1".."9" -> the model at that 1-based place in em.models()
+def em.model.at(+s: String) -> Maybe<&2, String>:
+  em.model.num(Nat.read(s))
+
+def em.model.index.go(ms: List<&2, em.Md>, hit: Bool, +id: String, +i: Nat) -> Nat:
+  match ms hit:
+    case _ True{}:
+      i
+    case Nil{} False{}:
+      0n
+    case +m <> rest False{}:
+      +same = String.eq(em.md.id(m), id)
+      em.model.index.go(rest, same, id, Bool.pick(Nat, same, i, Nat.add(i, 1n)))
+
+def em.model.index(+id: String) -> Nat:
+  em.model.index.go(em.models(), False{}, id, 0n)

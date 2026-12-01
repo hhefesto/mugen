@@ -582,10 +582,20 @@ def ap.pick.speed(p: ap.Pick) -> String:
     case ap.Pick{m, e, s}:
       s
 
+def ap.pick.id(p: ap.Pick) -> String:
+  match p:
+    case ap.Pick{m, e, s}:
+      ap.id(m)
+
+# a Gemini model's label (gemini-4-carbon and the like): its calls run on
+# agy with the Gemini API key (Agy.bend), whatever the chat's wire
+def ap.gemini(+label: String) -> Bool:
+  String.starts_with(label, "gemini-")
+
 # how it goes, as the status line says it after the model: the effort,
-# then the speed ("xhigh slow")
+# then on Claude the speed ("xhigh slow"); Gemini has no slow/fast mode
 def ap.pick.pace(+p: ap.Pick) -> String:
-  ap.pick.effort(p) ++ " " ++ ap.pick.speed(p)
+  Bool.pick(String, ap.gemini(ap.pick.id(p)), ap.pick.effort(p), ap.pick.effort(p) ++ " " ++ ap.pick.speed(p))
 
 def ap.ask.pick(a: ap.Ask) -> ap.Pick:
   match a:
@@ -635,11 +645,6 @@ def ap.step.go(n: Nat, v: Nat, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Boo
         Unit <- ap.nap(U32.to_nat((U32.div(ms, 250) + 2 : U32)), True{}, ms, ctl)
         ap.step.go(f, 0n, cfg, a, id, fast, body, notes, ctl, (k + 1 : U32), s)
 
-def ap.pick.id(p: ap.Pick) -> String:
-  match p:
-    case ap.Pick{m, e, s}:
-      ap.id(m)
-
 # the body, for curl only
 def ap.body.if(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, its: List<&2, ap.Item>) -> String:
   match on:
@@ -647,11 +652,6 @@ def ap.body.if(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, its: List<&2, ap.Item>) -> St
       ""
     case False{}:
       ap.body(cfg, a, its)
-
-# a Gemini model's label (gemini-4-carbon and the like): its calls run on
-# agy with the Gemini API key (Agy.bend), whatever the chat's wire
-def ap.gemini(+label: String) -> Bool:
-  String.starts_with(label, "gemini-")
 
 # the settings of a call on its model: on a Gemini model, agy's wire with
 # the key (Code.bend cc.gem: never a Google sign-in); else c's

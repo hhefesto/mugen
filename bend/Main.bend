@@ -35,8 +35,8 @@ import ./Code.bend as C
 #                         gemini-4-carbon:high:slow and the like run on
 #                         agy with the key), till /model or /effort picks
 #                         another
-#   MUGEN_COMPACTOR    the summaries' (haiku-5.5:high:slow; a Gemini model
-#                         too, as the chat's)
+#   MUGEN_COMPACTOR    the summaries' (haiku-5.5:high:slow on Claude,
+#                         gemini-4-hydrogen:low:slow on Gemini)
 #   MUGEN_RULES        a file of the user's instructions (DIR/rules.md)
 #   MUGEN_JOBS         summaries at once (8 on Claude Code, 48 with --api)
 #   MUGEN_SYNC         1 (default): each log write is fsynced; 0: not
@@ -68,6 +68,14 @@ def mn.text.of(r: Result<&1, &1, U32 & String, String>) -> String:
     case Fail{e}:
       ""
 
+def mn.comp.of(r: Result<&1, &1, U32 & String, String>) -> Maybe<&2, A.ap.Pick>:
+  match r:
+    case Done{+s}:
+      +t = T.tx.trim(s)
+      Bool.pick(Maybe<&2, A.ap.Pick>, String.is_empty(t), None{}, Some{mn.pick(t)})
+    case Fail{e}:
+      None{}
+
 # no key, no call: said at once (with a curl of its own, a test's, none is
 # needed; on Claude Code, none is)
 def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -> IO(Unit):
@@ -82,7 +90,7 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.30.0"
+  "0.31.0"
 
 def mn.usage() -> String:
   "usage: mugen [--api | login | logout | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only)\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen --version  says mugen's version"
@@ -156,7 +164,7 @@ def mn.run(+home: String, +wr: U32) -> IO(Unit):
     +dir : String <- S.mu.env("MUGEN_DIR", home ++ "/.mugen")
     +work : String <- S.mu.env("MUGEN_WORK", dir ++ "/work")
     pick : String <- S.mu.env("MUGEN_PICK", "opus-5.5:medium:slow")
-    comp : String <- S.mu.env("MUGEN_COMPACTOR", "haiku-5.5:high:slow")
+    comp : Result<&1, &1, U32 & String, String> <- IO.get_env("MUGEN_COMPACTOR")
     rpath : String <- S.mu.env("MUGEN_RULES", dir ++ "/rules.md")
     rules : Result<&1, &1, U32 & String, String> <- S.mu.read_file(rpath)
     jobs : String <- S.mu.env("MUGEN_JOBS", Bool.pick(String, api, "48", "8"))
@@ -184,7 +192,7 @@ def mn.run(+home: String, +wr: U32) -> IO(Unit):
     +wire : A.ap.Cfg = A.ap.Cfg{curl, url, mn.nat(max, 16000), web, mn.nat(unit, 1000), cc}
     +tty : Bool = Bool.and(U32.is_eq(i, 1), U32.is_eq(o, 1))
     +screen : Bool = Bool.and(tty, Bool.not(Bool.or(String.eq(plain, "1"), String.eq(term, "dumb"))))
-    +cfg : H.hb.Cfg = H.hb.Cfg{wire, dir, work, host, shell, mn.text.of(rules), mn.pick(comp), tty, mn.nat(jobs, 48), mn.nat(sync, 1), home, acct, screen, mn.version()}
+    +cfg : H.hb.Cfg = H.hb.Cfg{wire, dir, work, host, shell, mn.text.of(rules), mn.comp.of(comp), tty, mn.nat(jobs, 48), mn.nat(sync, 1), home, acct, screen, mn.version()}
     H.hb.start(cfg, mn.pick(pick))
 
 # the account Claude Code is signed in with: its email (else "an

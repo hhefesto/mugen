@@ -65,10 +65,10 @@ type sc.Blk is Data:
 
 # How the hub is: whether mugen works and at what since when; the messages
 # waiting for it, and those handed to its running call (each a line);
-# the status line (SGR in it); the agents at work; plan mode; the effort
-# and the speed
+# the status line (SGR in it); the agents at work; plan mode; the model,
+# the effort and the speed
 type sc.St is Data:
-  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool, effort: String, speed: String}
+  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool, model: String, effort: String, speed: String}
 
 # what the screen hears: a key (and when, IO.now), an entry to show, the
 # hub's state, a tick (5 a second), stdin's end, and the hub leaving (the
@@ -135,9 +135,10 @@ type sc.Fd is Data:
 
 # the moment: now (IO.now), the last Esc (0 none), a word for the user
 # under the chat, leaving asked, the terminal given back, whose blocks the
-# chat shows ("" all, "mugen" its own, else an agent's name), its search
+# chat shows ("" all, "mugen" its own, else an agent's name), its search,
+# and /model's picker (0 off, 1+i open at row i)
 type sc.U is Data:
-  sc.U{now: Nat, esc: Nat, hint: String, quit: Bool, done: Bool, focus: String, fd: sc.Fd}
+  sc.U{now: Nat, esc: Nat, hint: String, quit: Bool, done: Bool, focus: String, fd: sc.Fd, md: Nat}
 
 # a selection by the mouse: on (the left button is down), moved (dragged),
 # where it began and where it is (column, row; from 1), and the chat's rows
@@ -171,7 +172,7 @@ type sc.S is Data:
   sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp, em: sc.Em, cp: sc.Cp}
 
 def sc.idle() -> sc.St:
-  sc.St{False{}, "", 0n, [], [], "", [], False{}, "", ""}
+  sc.St{False{}, "", 0n, [], [], "", [], False{}, "", "", ""}
 
 def sc.em.none() -> sc.Em:
   sc.Em{0, False{}, D.ed.new([]), "", 0n}
@@ -489,7 +490,7 @@ def sc.with.off(+s: sc.S, +o: U32) -> sc.S:
 
 def sc.u.focus(u: sc.U) -> String:
   match u:
-    case sc.U{n, e, h, q, d, f, g}:
+    case sc.U{n, e, h, q, d, f, g, m}:
       f
 
 def sc.focus(+s: sc.S) -> String:
@@ -497,11 +498,19 @@ def sc.focus(+s: sc.S) -> String:
 
 def sc.u.fd(u: sc.U) -> sc.Fd:
   match u:
-    case sc.U{n, e, h, q, d, f, g}:
+    case sc.U{n, e, h, q, d, f, g, m}:
       g
 
 def sc.fd(+s: sc.S) -> sc.Fd:
   sc.u.fd(sc.u(s))
+
+def sc.u.md(u: sc.U) -> Nat:
+  match u:
+    case sc.U{n, e, h, q, d, f, g, m}:
+      m
+
+def sc.md(+s: sc.S) -> Nat:
+  sc.u.md(sc.u(s))
 
 def sc.fd.none() -> sc.Fd:
   sc.Fd{False{}, "", 0, True{}, 0, 0, False{}, "", False{}}
@@ -614,27 +623,27 @@ def sc.dirty(+s: sc.S, +k: U32) -> sc.S:
 
 def sc.u.now(u: sc.U) -> Nat:
   match u:
-    case sc.U{n, e, h, q, d, f, g}:
+    case sc.U{n, e, h, q, d, f, g, m}:
       n
 
 def sc.u.esc(u: sc.U) -> Nat:
   match u:
-    case sc.U{n, e, h, q, d, f, g}:
+    case sc.U{n, e, h, q, d, f, g, m}:
       e
 
 def sc.u.hint(u: sc.U) -> String:
   match u:
-    case sc.U{n, e, h, q, d, f, g}:
+    case sc.U{n, e, h, q, d, f, g, m}:
       h
 
 def sc.u.quit(u: sc.U) -> Bool:
   match u:
-    case sc.U{n, e, h, q, d, f, g}:
+    case sc.U{n, e, h, q, d, f, g, m}:
       q
 
 def sc.u.done(u: sc.U) -> Bool:
   match u:
-    case sc.U{n, e, h, q, d, f, g}:
+    case sc.U{n, e, h, q, d, f, g, m}:
       d
 
 def sc.now(+s: sc.S) -> Nat:
@@ -645,27 +654,31 @@ def sc.hint(+s: sc.S) -> String:
 
 def sc.with.fd(+s: sc.S, +f2: sc.Fd) -> sc.S:
   +u = sc.u(s)
-  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), sc.u.hint(u), sc.u.quit(u), sc.u.done(u), sc.u.focus(u), f2})
+  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), sc.u.hint(u), sc.u.quit(u), sc.u.done(u), sc.u.focus(u), f2, sc.u.md(u)})
+
+def sc.with.md(+s: sc.S, +m2: Nat) -> sc.S:
+  +u = sc.u(s)
+  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), sc.u.hint(u), sc.u.quit(u), sc.u.done(u), sc.u.focus(u), sc.u.fd(u), m2})
 
 def sc.with.now(+s: sc.S, +n2: Nat) -> sc.S:
   +u = sc.u(s)
-  sc.with.u(s, sc.U{n2, sc.u.esc(u), sc.u.hint(u), sc.u.quit(u), sc.u.done(u), sc.u.focus(u), sc.u.fd(u)})
+  sc.with.u(s, sc.U{n2, sc.u.esc(u), sc.u.hint(u), sc.u.quit(u), sc.u.done(u), sc.u.focus(u), sc.u.fd(u), sc.u.md(u)})
 
 def sc.with.esc(+s: sc.S, +e2: Nat) -> sc.S:
   +u = sc.u(s)
-  sc.with.u(s, sc.U{sc.u.now(u), e2, sc.u.hint(u), sc.u.quit(u), sc.u.done(u), sc.u.focus(u), sc.u.fd(u)})
+  sc.with.u(s, sc.U{sc.u.now(u), e2, sc.u.hint(u), sc.u.quit(u), sc.u.done(u), sc.u.focus(u), sc.u.fd(u), sc.u.md(u)})
 
 def sc.with.hint(+s: sc.S, +h2: String) -> sc.S:
   +u = sc.u(s)
-  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), h2, sc.u.quit(u), sc.u.done(u), sc.u.focus(u), sc.u.fd(u)})
+  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), h2, sc.u.quit(u), sc.u.done(u), sc.u.focus(u), sc.u.fd(u), sc.u.md(u)})
 
 def sc.with.quit(+s: sc.S) -> sc.S:
   +u = sc.u(s)
-  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), sc.u.hint(u), True{}, sc.u.done(u), sc.u.focus(u), sc.u.fd(u)})
+  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), sc.u.hint(u), True{}, sc.u.done(u), sc.u.focus(u), sc.u.fd(u), sc.u.md(u)})
 
 def sc.with.done(+s: sc.S) -> sc.S:
   +u = sc.u(s)
-  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), sc.u.hint(u), sc.u.quit(u), True{}, sc.u.focus(u), sc.u.fd(u)})
+  sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), sc.u.hint(u), sc.u.quit(u), True{}, sc.u.focus(u), sc.u.fd(u), sc.u.md(u)})
 
 # Views ----------------------------------------------------------------------------
 #
@@ -742,75 +755,80 @@ def sc.tab.index(ts: List<&2, String>, +t: String, +i: Nat) -> Nat:
 def sc.with.focus(+s: sc.S, +t: String) -> sc.S:
   +u = sc.u(s)
   +f = Bool.pick(String, String.eq(t, "all"), "", t)
-  sc.dirty(sc.with.off(sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), "", sc.u.quit(u), sc.u.done(u), f, sc.u.fd(u)}), 0), 2)
+  sc.dirty(sc.with.off(sc.with.u(s, sc.U{sc.u.now(u), sc.u.esc(u), "", sc.u.quit(u), sc.u.done(u), f, sc.u.fd(u), sc.u.md(u)}), 0), 2)
 
 def sc.st.busy(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       b
 
 def sc.st.what(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       w
 
 def sc.st.since(t: sc.St) -> Nat:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       si
 
 def sc.st.wait(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       wa
 
 def sc.st.sent(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       se
 
 def sc.st.line(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       l
 
 def sc.st.agents(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       a
 
 # whether mugen is in plan mode (Hub's /plan), else auto
 def sc.st.plan(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       pl
 
 def sc.st.with.plan(t: sc.St, +p2: Bool) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
-      sc.St{b, w, si, wa, se, l, a, p2, ef, sd}
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+      sc.St{b, w, si, wa, se, l, a, p2, mo, ef, sd}
+
+def sc.st.model(t: sc.St) -> String:
+  match t:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+      mo
 
 # the chat's effort (Hub's /effort)
 def sc.st.effort(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       ef
 
 def sc.st.with.effort(t: sc.St, +e2: String) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
-      sc.St{b, w, si, wa, se, l, a, pl, e2, sd}
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+      sc.St{b, w, si, wa, se, l, a, pl, mo, e2, sd}
 
 # the chat's speed (Hub's /speed): what Shift-Tab goes round
 def sc.st.speed(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
       sd
 
 def sc.st.with.speed(t: sc.St, +s2: String) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, ef, sd}:
-      sc.St{b, w, si, wa, se, l, a, pl, ef, s2}
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+      sc.St{b, w, si, wa, se, l, a, pl, mo, ef, s2}
 
 # Blocks -------------------------------------------------------------------------
 
@@ -1446,6 +1464,35 @@ def sc.rg.mask(r: Maybe<&2, D.ed.Rg>, +m: String) -> String:
     case None{}:
       m
 
+def sc.md.row(+m: Em.em.Md, +cur: String, +here: Bool, +i: Nat, +w: U32) -> String:
+  +id = Em.em.md.id(m)
+  +pad = P.pp.spaces((19 - U32.min(18, U32.from_nat(String.length(id))) : U32))
+  +chk = Bool.pick(String, String.eq(id, cur), P.pp.paint("1;32", " \u{2713}"), "")
+  +lead = Bool.pick(String, here, P.pp.paint("1;36", " \u{25b8} "), "   ")
+  +num = P.pp.paint("2", Nat.show(Nat.add(i, 1n)) ++ ". ")
+  +nm = Bool.pick(String, here, P.pp.paint("1;36", id), P.pp.paint("36", id))
+  +ds = Bool.pick(String, here, Em.em.md.desc(m), P.pp.paint("2", Em.em.md.desc(m)))
+  P.pp.sgr.cut(lead ++ num ++ nm ++ pad ++ ds ++ chk, w)
+
+def sc.md.rows(ms: List<&2, Em.em.Md>, +cur: String, +sel: Nat, +i: Nat, +w: U32) -> List<&2, String>:
+  match ms:
+    case []:
+      []
+    case +m <> rest:
+      sc.md.row(m, cur, Nat.is_eq(i, sel), i, w) <> sc.md.rows(rest, cur, sel, Nat.add(i, 1n), w)
+
+def sc.md.menu(+s: sc.S, +w: U32) -> List<&2, String>:
+  +head = P.pp.sgr.cut(P.pp.paint("1;35", " Choose a model") ++ P.pp.paint("2", "  (\u{2191}/\u{2193} or 1-9 \u{b7} Enter picks \u{b7} Esc cancels \u{b7} summaries follow vendor)"), w)
+  head <> sc.md.rows(Em.em.models(), sc.st.model(sc.st(s)), Nat.sub(sc.md(s), 1n), 0n, w)
+
+def sc.info.rows(md: Bool, +s: sc.S, +w: U32, +hint: String, +fd: sc.Fd, +e: D.ed.Ed) -> List<&2, String>:
+  match md:
+    case True{}:
+      sc.md.menu(s, w)
+    case False{}:
+      Bool.pick(List<&2, String>, sc.fd.on(fd), [sc.fd.row(fd, w)],
+        Bool.pick(List<&2, String>, Bool.not(String.is_empty(hint)), [P.pp.sgr.cut(P.pp.paint("2", hint), w)], sc.find.row(D.ed.find(e))))
+
 def sc.low(+s: sc.S) -> sc.Low:
   +w = sc.w(s)
   +e = sc.ed(s)
@@ -1460,7 +1507,7 @@ def sc.low(+s: sc.S) -> sc.Low:
   +shown = List.take(&2, String, List.drop(&2, String, painted, U32.to_nat(top)), U32.to_nat(max))
   +hint = sc.hint(s)
   +fd = sc.fd(s)
-  +info = Bool.pick(List<&2, String>, sc.fd.on(fd), [sc.fd.row(fd, w)], Bool.pick(List<&2, String>, Bool.not(String.is_empty(hint)), [P.pp.sgr.cut(P.pp.paint("2", hint), w)], sc.find.row(D.ed.find(e))))
+  +info = sc.info.rows(Nat.is_gt(sc.md(s), 0n), s, w, hint, fd, e)
   +empty = D.ed.is.empty(e)
   +input = Bool.pick(List<&2, String>, empty, [P.pp.paint("2", P.pp.fit(Bool.pick(String, sc.emacs(s), sc.em.placeholder(), sc.placeholder()), (w - 2 : U32)))], shown)
   +head = List.concat(&2, String, [[sc.rule(w, sc.off(s))], sc.act(s), sc.queue(s), info, [P.pp.sgr.cut(sc.status(s), w)]])
@@ -3073,13 +3120,16 @@ def sc.words.cmd(+s: sc.S, +arg: String) -> IO(sc.S):
   IO.bind(Result<&1, &1, U32 & String, String>, sc.S, S.mu.read_file(sc.dict.path(s)), r => sc.words.cmd.go(k, s, ws, sc.dict.got(r)))
 
 # Enter: a "\" before the cursor at the text's end is a new line; an empty
-# text, nothing; /mouse, /image, /spell and /words are the screen's; else sent
+# text, nothing; /mouse, /image, /spell, /words and /model alone are the
+# screen's; else sent
 def sc.enter.k(+s: sc.S) -> Nat:
   +e = sc.ed(s)
   +t = D.ed.text(e)
+  +tr = String.trim(t)
   Bool.pick(Nat, Bool.and(String.is_empty(D.ed.post(e)), String.starts_with(D.ed.pre(e), "\\")), 0n,
-    Bool.pick(Nat, String.is_empty(String.trim(t)), 1n, Bool.pick(Nat, String.eq(String.trim(t), "/mouse"), 2n, Bool.pick(Nat, sc.img.is(t), 4n,
-      Bool.pick(Nat, String.eq(sc.cmd.word(t), "/spell"), 5n, Bool.pick(Nat, String.eq(sc.cmd.word(t), "/words"), 6n, 3n))))))
+    Bool.pick(Nat, String.is_empty(tr), 1n, Bool.pick(Nat, String.eq(tr, "/mouse"), 2n, Bool.pick(Nat, sc.img.is(t), 4n,
+      Bool.pick(Nat, String.eq(sc.cmd.word(t), "/spell"), 5n, Bool.pick(Nat, String.eq(sc.cmd.word(t), "/words"), 6n,
+        Bool.pick(Nat, String.eq(tr, "/model"), 7n, 3n)))))))
 
 # /spell [on|off]: the spellcheck on or off (alone: switched)
 def sc.spell.cmd(+s: sc.S, +arg: String) -> sc.S:
@@ -3106,6 +3156,8 @@ def sc.enter(k: Nat, +s: sc.S) -> IO(sc.S):
     case 6n:
       +t = String.trim(D.ed.text(sc.ed(s)))
       sc.words.cmd(sc.with.ed(s, D.ed.sent(sc.ed(s))), String.trim(String.drop(t, 6n)))
+    case 7n:
+      IO.pure(sc.S, sc.dirty(sc.with.hint(sc.with.md(sc.with.ed(s, D.ed.sent(sc.ed(s))), Nat.add(1n, Em.em.model.index(sc.st.model(sc.st(s))))), ""), 2))
     case _:
       sc.sent(s, D.ed.text(sc.ed(s)))
 
@@ -3525,7 +3577,9 @@ def sc.speed.to(ok: Bool, +s: sc.S, +sp: String) -> IO(sc.S):
 
 def sc.speed(+s: sc.S, +to: String) -> IO(sc.S):
   +sp = Bool.pick(String, String.is_empty(to), Em.em.speed.next(sc.st.speed(sc.st(s))), to)
-  sc.speed.to(Em.em.known(Em.em.speeds(), sp), s, sp)
+  Bool.pick(IO(sc.S), Em.em.gemini(sc.st.model(sc.st(s))),
+    IO.pure(sc.S, sc.dirty(sc.with.hint(s, "Gemini has no fast mode (slow/fast is Claude's) \u{b7} /effort sets how long it thinks"), 1)),
+    sc.speed.to(Em.em.known(Em.em.speeds(), sp), s, sp))
 
 # Emacs --------------------------------------------------------------------------
 #
@@ -4144,12 +4198,115 @@ def sc.key.on(on: Bool, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
       +now = Bool.not(Bool.and(List.is_empty(&2, String, sc.st.wait(st)), List.is_empty(&2, String, sc.st.sent(st))))
       sc.key.idle(sc.fd.start(key, Maybe.is_some(&2, String, D.ed.find(sc.ed(s))), now), s, key)
 
+# /model's picker: Up/Down (C-p/C-n, j/k, Tab, wheel) moves, Enter or 1-9
+# (or a click on a row) picks, Esc or C-g or q closes
+def sc.md.move(+s: sc.S, +up: Bool) -> sc.S:
+  +n = List.length(&2, Em.em.Md, Em.em.models())
+  +i = Nat.sub(sc.md(s), 1n)
+  +j = Bool.pick(Nat, up, Bool.pick(Nat, Nat.is_eq(i, 0n), Nat.sub(n, 1n), Nat.sub(i, 1n)),
+    Bool.pick(Nat, Nat.is_ge(Nat.add(i, 1n), n), 0n, Nat.add(i, 1n)))
+  sc.dirty(sc.with.md(s, Nat.add(1n, j)), 1)
+
+def sc.md.pick.at(m: Maybe<&2, Em.em.Md>, +s: sc.S) -> IO(sc.S):
+  match m:
+    case Some{+x}:
+      sc.sent(sc.dirty(sc.with.md(s, 0n), 2), "/model " ++ Em.em.md.id(x))
+    case None{}:
+      IO.pure(sc.S, sc.dirty(sc.with.md(s, 0n), 2))
+
+def sc.md.pick(+s: sc.S, +i: Nat) -> IO(sc.S):
+  sc.md.pick.at(List.get(&2, Em.em.Md, Em.em.models(), i), s)
+
+def sc.md.close(+s: sc.S) -> sc.S:
+  +cur = sc.st.model(sc.st(s))
+  sc.dirty(sc.with.hint(sc.with.md(s, 0n), Bool.pick(String, String.is_empty(cur), "", "model kept: " ++ cur)), 2)
+
+def sc.md.char(key: K.ky.Key) -> U32:
+  match key:
+    case K.ky.Char{c}:
+      c
+    case _:
+      0
+
+def sc.md.click(+s: sc.S, +y: U32) -> IO(sc.S):
+  +sy = sc.status.y(s)
+  +n = U32.from_nat(List.length(&2, Em.em.Md, Em.em.models()))
+  +y0 = (sy - U32.min(sy, n) : U32)
+  Bool.pick(IO(sc.S), Bool.and(U32.is_ge(y, y0), U32.is_lt(y, sy)), sc.md.pick(s, U32.to_nat((y - y0 : U32))), IO.pure(sc.S, sc.md.close(s)))
+
+def sc.md.key.k(key: K.ky.Key) -> Nat:
+  match key:
+    case K.ky.Nav{1, m}:
+      1n
+    case K.ky.Ctrl{112}:
+      1n
+    case K.ky.Char{107}:
+      1n
+    case K.ky.BackTab{}:
+      1n
+    case K.ky.Mouse{64, x, y, up}:
+      1n
+    case K.ky.Nav{2, m}:
+      2n
+    case K.ky.Ctrl{110}:
+      2n
+    case K.ky.Char{106}:
+      2n
+    case K.ky.Tab{}:
+      2n
+    case K.ky.Mouse{65, x, y, up}:
+      2n
+    case K.ky.Enter{}:
+      3n
+    case K.ky.Esc{}:
+      5n
+    case K.ky.Ctrl{103}:
+      5n
+    case K.ky.Ctrl{99}:
+      5n
+    case K.ky.Char{113}:
+      5n
+    case K.ky.Ctrl{108}:
+      6n
+    case K.ky.Mouse{0, x, y, False{}}:
+      7n
+    case K.ky.Char{+c}:
+      Bool.pick(Nat, P.pp.in(c, 49, 57), 4n, 0n)
+    case _:
+      0n
+
+def sc.md.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
+  match k:
+    case 1n:
+      IO.pure(sc.S, sc.md.move(s, True{}))
+    case 2n:
+      IO.pure(sc.S, sc.md.move(s, False{}))
+    case 3n:
+      sc.md.pick(s, Nat.sub(sc.md(s), 1n))
+    case 4n:
+      sc.md.pick(s, Nat.sub(U32.to_nat(sc.md.char(key)), 49n))
+    case 5n:
+      IO.pure(sc.S, sc.md.close(s))
+    case 6n:
+      IO.pure(sc.S, sc.dirty(s, 2))
+    case 7n:
+      sc.md.click(s, sc.mouse.y(key))
+    case _:
+      IO.pure(sc.S, s)
+
+def sc.key.md(on: Bool, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
+  match on:
+    case True{}:
+      sc.md.key.go(sc.md.key.k(key), s, key)
+    case False{}:
+      sc.key.on(sc.fd.on(sc.fd(s)), s, key)
+
 def sc.key.cp(on: Bool, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
   match on:
     case True{}:
       sc.cp.key.go(sc.cp.key.k(key), s, key)
     case False{}:
-      sc.key.on(sc.fd.on(sc.fd(s)), s, key)
+      sc.key.md(Nat.is_gt(sc.md(s), 0n), s, key)
 
 # a key: copy mode's, if it is on (see Copy mode); else the search's, if
 # one is on; else as ever
@@ -4423,7 +4580,7 @@ def sc.run(+hub: Chan(E.ev.Ev), +me: Chan(sc.In), +home: String, +hfile: String,
     ws : U32 <- S.mu.winsize()
     hist : List<&2, String> <- sc.hist.load(hfile)
     now : Nat <- IO.now()
-    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile, dir}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, "", [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none()}, sc.sel.none([]), Sp.sp.new(), sc.em.none(), sc.cp.none()}, ws)
+    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile, dir}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, "", [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none(), 0n}, sc.sel.none([]), Sp.sp.new(), sc.em.none(), sc.cp.none()}, ws)
     Unit <- IO.spawn(Unit, sc.reader(me))
     Unit <- IO.spawn(Unit, sc.ticker(sc.fuel(), me, Done{Unit{}}))
     +s0p : sc.S <- sc.phone(True{}, s0)

@@ -53,7 +53,7 @@ def hb.searches() -> U32:
 # whether this is a terminal (stdin and stdout), the jobs at once, fsync,
 # home, the account, whether the terminal is a full screen (Screen.bend).
 type hb.Cfg is Data:
-  hb.Cfg{api: A.ap.Cfg, dir: String, work: String, host: String, shell: String, rules: String, compactor: A.ap.Pick, tty: Bool, jobs: U32, sync: U32, home: String, acct: String, screen: Bool, version: String}
+  hb.Cfg{api: A.ap.Cfg, dir: String, work: String, host: String, shell: String, rules: String, compactor: Maybe<&2, A.ap.Pick>, tty: Bool, jobs: U32, sync: U32, home: String, acct: String, screen: Bool, version: String}
 
 # a message logged: its pages [id, end), and a line of it for the screen
 type hb.Msg is Data:
@@ -94,7 +94,7 @@ type hb.W is Data:
 # What /now last said of messages waiting on summaries, keyed by the first
 # of them (said once, not on every press: hb.now.wait).
 type hb.Ui is Data:
-  hb.Ui{mode: U32, due: Bool, busy: Bool, scr: Maybe<&2, Chan(Sc.sc.In)>, force: Bool, what: String, t0: Nat, lead: U32, held: List<&2, String>, bang: Bool, term: String, late: Nat, said: String}
+  hb.Ui{mode: U32, due: Bool, busy: Bool, scr: Maybe<&2, Chan(Sc.sc.In)>, force: Bool, what: String, t0: Nat, lead: U32, held: List<&2, String>, bang: Bool, term: String, late: Nat, said: String, pick: Bool}
 
 type hb.S is Data:
   hb.S{cfg: hb.Cfg, mem: M.me.Mem, inbox: Chan(E.ev.Ev), junk: Chan(String), pick: A.ap.Pick, turn: hb.T, wait: List<&2, hb.Msg>, sent: List<&2, hb.Msg>, halt: String, agents: List<&2, hb.Ag>, reqs: List<&2, hb.W>, eof: Bool, quit: Bool, shown: String, ui: hb.Ui}
@@ -243,49 +243,49 @@ def hb.with.ui(s: hb.S, ui2: hb.Ui) -> hb.S:
 
 def hb.ui.mode(u: hb.Ui) -> U32:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       m
 
 def hb.ui.due(u: hb.Ui) -> Bool:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       d
 
 def hb.ui.busy(u: hb.Ui) -> Bool:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       b
 
 def hb.ui.scr(u: hb.Ui) -> Maybe<&2, Chan(Sc.sc.In)>:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       sc
 
 def hb.ui.force(u: hb.Ui) -> Bool:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       fo
 
 def hb.ui.what(u: hb.Ui) -> String:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       wh
 
 def hb.ui.t0(u: hb.Ui) -> Nat:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       t0
 
 def hb.ui.set(u: hb.Ui, +k: Nat, +m2: U32, +b2: Bool, +wh2: String, +t2: Nat) -> hb.Ui:
   match u:
-    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, +hd, +bg, +tw, +lt, +sd}:
+    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, +hd, +bg, +tw, +lt, +sd, +pk}:
       hb.Ui{Bool.pick(U32, Nat.is_eq(k, 0n), m2, m), Bool.pick(Bool, Nat.is_eq(k, 1n), b2, d), Bool.pick(Bool, Nat.is_eq(k, 2n), b2, b), sc,
         Bool.pick(Bool, Nat.is_eq(k, 3n), b2, fo), Bool.pick(String, Nat.is_eq(k, 4n), wh2, wh), Bool.pick(Nat, Nat.is_eq(k, 4n), t2, t0), Bool.pick(U32, Nat.is_eq(k, 5n), m2, ld), hd,
-        Bool.pick(Bool, Nat.is_eq(k, 6n), b2, bg), Bool.pick(String, Nat.is_eq(k, 7n), wh2, tw), lt, sd}
+        Bool.pick(Bool, Nat.is_eq(k, 6n), b2, bg), Bool.pick(String, Nat.is_eq(k, 7n), wh2, tw), lt, sd, Bool.pick(Bool, Nat.is_eq(k, 8n), b2, pk)}
 
 def hb.ui.lead(u: hb.Ui) -> U32:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       ld
 
 def hb.with.lead(+s: hb.S, +n: U32) -> hb.S:
@@ -293,13 +293,13 @@ def hb.with.lead(+s: hb.S, +n: U32) -> hb.S:
 
 def hb.ui.held(u: hb.Ui) -> List<&2, String>:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       hd
 
 def hb.ui.with.held(u: hb.Ui, +h2: List<&2, String>) -> hb.Ui:
   match u:
-    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, hd, +bg, +tw, +lt, +sd}:
-      hb.Ui{m, d, b, sc, fo, wh, t0, ld, h2, bg, tw, lt, sd}
+    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, hd, +bg, +tw, +lt, +sd, +pk}:
+      hb.Ui{m, d, b, sc, fo, wh, t0, ld, h2, bg, tw, lt, sd, pk}
 
 def hb.held(+s: hb.S) -> List<&2, String>:
   hb.ui.held(hb.ui(s))
@@ -307,7 +307,7 @@ def hb.held(+s: hb.S) -> List<&2, String>:
 # whether the user's own shell command (`!command`) runs
 def hb.ui.bang(u: hb.Ui) -> Bool:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       bg
 
 def hb.bang.on(+s: hb.S) -> Bool:
@@ -319,7 +319,7 @@ def hb.with.bang(+s: hb.S, +b: Bool) -> hb.S:
 # the status line's word of a `!command` waiting in a window of its own
 def hb.ui.term(u: hb.Ui) -> String:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       tw
 
 def hb.with.term(+s: hb.S, +t: String) -> hb.S:
@@ -332,13 +332,13 @@ def hb.with.held(+s: hb.S, +h: List<&2, String>) -> hb.S:
 # it, 0 if none does (the section Late messages)
 def hb.ui.late(u: hb.Ui) -> Nat:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       lt
 
 def hb.ui.with.late(u: hb.Ui, +l2: Nat) -> hb.Ui:
   match u:
-    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, +hd, +bg, +tw, lt, sd}:
-      hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, l2, sd}
+    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, +hd, +bg, +tw, lt, +sd, +pk}:
+      hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, l2, sd, pk}
 
 def hb.late(+s: hb.S) -> Nat:
   hb.ui.late(hb.ui(s))
@@ -348,19 +348,27 @@ def hb.with.late(+s: hb.S, +l: Nat) -> hb.S:
 
 def hb.ui.said(u: hb.Ui) -> String:
   match u:
-    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd}:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       sd
 
 def hb.ui.with.said(u: hb.Ui, +s2: String) -> hb.Ui:
   match u:
-    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, +hd, +bg, +tw, +lt, sd}:
-      hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, s2}
+    case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, +hd, +bg, +tw, +lt, sd, +pk}:
+      hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, s2, pk}
 
 def hb.now.said(+s: hb.S) -> String:
   hb.ui.said(hb.ui(s))
 
 def hb.with.now.said(+s: hb.S, +k: String) -> hb.S:
   hb.with.ui(s, hb.ui.with.said(hb.ui(s), k))
+
+def hb.ui.pick(u: hb.Ui) -> Bool:
+  match u:
+    case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
+      pk
+
+def hb.with.pick.ask(+s: hb.S, +b: Bool) -> hb.S:
+  hb.with.ui(s, hb.ui.set(hb.ui(s), 8n, 0, b, "", 0n))
 
 def hb.with.mode(+s: hb.S, +m2: U32) -> hb.S:
   hb.with.ui(s, hb.ui.set(hb.ui(s), 0n, m2, False{}, "", 0n))
@@ -417,10 +425,28 @@ def hb.cfg.rules(c: hb.Cfg) -> String:
     case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
       r
 
-def hb.cfg.compactor(c: hb.Cfg) -> A.ap.Pick:
+def hb.cfg.compactor(c: hb.Cfg) -> Maybe<&2, A.ap.Pick>:
   match c:
     case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
       cp
+
+def hb.on.gem(+s: hb.S) -> Bool:
+  A.ap.gemini(A.ap.pick.id(hb.pick(s)))
+
+def hb.compactor.auto(gem: Bool) -> A.ap.Pick:
+  Bool.pick(A.ap.Pick, gem, A.ap.Pick{"gemini-4-hydrogen", "low", "slow"}, A.ap.Pick{"haiku-5.5", "high", "slow"})
+
+def hb.compactor.of(m: Maybe<&2, A.ap.Pick>, +gem: Bool) -> A.ap.Pick:
+  match m:
+    case Some{cp}:
+      cp
+    case None{}:
+      hb.compactor.auto(gem)
+
+# the compactor in force now: MUGEN_COMPACTOR's when set, else the vendor's
+# (haiku-5.5 on Claude, gemini-4-hydrogen on Gemini)
+def hb.compactor(+s: hb.S) -> A.ap.Pick:
+  hb.compactor.of(hb.cfg.compactor(hb.cfg(s)), hb.on.gem(s))
 
 def hb.cfg.tty(c: hb.Cfg) -> Bool:
   match c:
@@ -603,13 +629,41 @@ def hb.info.w(+s: hb.S, +text: String) -> IO(Unit):
 
 # Compactions -----------------------------------------------------------------------
 
+def hb.compact.ctl(+dir: String, +l: U32, +i: U32) -> String:
+  dir ++ "/run/compact." ++ U32.show(l) ++ "." ++ U32.show(i)
+
+def hb.compact.clean(+ctl: String) -> IO(Unit):
+  do IO<Unit>:
+    a : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".active")
+    b : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".stop")
+    c : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".once.system")
+    return Unit{}
+
 # a job run: its line told to the hub
-def hb.compact(+c: hb.Cfg, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +system: String, j: M.me.Job) -> IO(Unit):
+def hb.compact(+api: A.ap.Cfg, +cp: A.ap.Pick, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +system: String, +ctl: String, j: M.me.Job) -> IO(Unit):
   match j:
     case M.me.Job{+l, +i, b, t}:
       do IO<Unit>:
-        line : Maybe<&2, String> <- P.cp.build(hb.cfg.api(c), hb.cfg.compactor(c), system, junk, M.me.Job{l, i, b, t})
+        line : Maybe<&2, String> <- P.cp.build.ctl(api, cp, system, junk, ctl, M.me.Job{l, i, b, t})
         E.ev.send(inbox, E.ev.Built{l, i, line})
+
+# a call's control files made fresh: no stop asked, no pid
+def hb.fresh(+ctl: String) -> IO(Unit):
+  do IO<Unit>:
+    r : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".stop")
+    r2 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".pid")
+    r3 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".cc.pid")
+    r4 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".cut")
+    return Unit{}
+
+def hb.job.start(+s: hb.S, j: M.me.Job) -> IO(Unit):
+  match j:
+    case M.me.Job{+l, +i, b, t}:
+      +ctl = hb.compact.ctl(hb.dir(s), l, i)
+      do IO<Unit>:
+        Unit <- hb.fresh(ctl)
+        a : Result<&1, &1, U32 & String, Unit> <- S.mu.save(ctl ++ ".active", "", 0)
+        IO.spawn(Unit, hb.compact(hb.cfg.api(hb.cfg(s)), hb.compactor(s), hb.inbox(s), hb.junk(s), hb.system(s, hb.master()), ctl, M.me.Job{l, i, b, t}))
 
 def hb.jobs(js: List<&2, M.me.Job>, +s: hb.S) -> IO(Unit):
   match js:
@@ -617,7 +671,7 @@ def hb.jobs(js: List<&2, M.me.Job>, +s: hb.S) -> IO(Unit):
       IO.pure(Unit, Unit{})
     case j <> t:
       do IO<Unit>:
-        Unit <- IO.spawn(Unit, hb.compact(hb.cfg(s), hb.inbox(s), hb.junk(s), hb.system(s, hb.master()), j))
+        Unit <- hb.job.start(s, j)
         hb.jobs(t, s)
 
 def hb.mem.jobs(+s: hb.S, r: M.me.Mem & List<&2, M.me.Job>) -> IO(hb.S):
@@ -635,11 +689,13 @@ def hb.built(+s: hb.S, +l: U32, +i: U32, line: Maybe<&2, String>) -> IO(hb.S):
   match line:
     case Some{x}:
       do IO<hb.S>:
+        Unit <- hb.compact.clean(hb.compact.ctl(hb.dir(s), l, i))
         w : hb.When <- hb.when()
         r : M.me.Mem & List<&2, M.me.Job> <- M.me.done.job(hb.mem(s), hb.when.day(w), l, i, x)
         hb.mem.jobs(s, r)
     case None{}:
       do IO<hb.S>:
+        Unit <- hb.compact.clean(hb.compact.ctl(hb.dir(s), l, i))
         w : hb.When <- hb.when()
         r : M.me.Mem & List<&2, M.me.Job> <- M.me.pump(M.me.unbusy(hb.mem(s), R.tr.slot(l, i)), hb.when.day(w))
         r2 : M.me.Mem & List<&2, M.me.Job> <- M.me.built.fin(r)
@@ -786,15 +842,6 @@ def hb.tools.env(+s: hb.S, +who: String) -> L.tl.Env:
 def hb.env(+s: hb.S, +who: String) -> G.ag.Env:
   G.ag.Env{hb.cfg.api(hb.cfg(s)), hb.inbox(s), who, String.is_empty(who), hb.tools.env(s, who)}
 
-# a call's control files made fresh: no stop asked, no pid
-def hb.fresh(+ctl: String) -> IO(Unit):
-  do IO<Unit>:
-    r : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".stop")
-    r2 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".pid")
-    r3 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".cc.pid")
-    r4 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(ctl ++ ".cut")
-    return Unit{}
-
 # the view to message `end`, in blocks (Memory.view)
 def hb.view(+s: hb.S, +end: U32) -> List<&2, V.vw.B>:
   V.vw.blocks(M.me.nodes(hb.mem(s)), V.vw.parts(M.me.view(hb.mem(s))), end)
@@ -861,8 +908,13 @@ def hb.wait.first(ws: List<&2, hb.Msg>, +d: U32) -> U32:
 def hb.first(+s: hb.S) -> U32:
   M.me.first(M.me.ready.of(hb.mem(s)), M.me.count(hb.mem(s)), 0n)
 
+def hb.pick.model(p: A.ap.Pick) -> String:
+  match p:
+    case A.ap.Pick{m, e, sp}:
+      m
+
 def hb.summing(+s: hb.S, +from: U32) -> IO(hb.S):
-  +text = "summarizing " ++ U32.show((from - hb.first(s) : U32)) ++ " messages before the turn"
+  +text = "summarizing " ++ U32.show((from - hb.first(s) : U32)) ++ " messages before the turn (on " ++ hb.pick.model(hb.compactor(s)) ++ ")"
   Bool.pick(IO(hb.S), Bool.or(Bool.not(hb.tty(s)), String.eq(hb.shown(s), text)), IO.pure(hb.S, s),
     Bool.pick(IO(hb.S), hb.on.screen(s), IO.pure(hb.S, hb.with.shown(s, text)), IO.bind(Unit, hb.S, IO.print(Tm.tm.status(True{}, text)), u => IO.pure(hb.S, hb.with.shown(s, text)))))
 
@@ -1133,17 +1185,17 @@ def hb.limited(+s: hb.S, +now: Nat, +tz: U32, +at: Nat) -> IO(hb.S):
     Unit <- hb.limit.watch(Cc.cc.claude(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s2)))), s2, Nat.div(wake, 1000n))
     return s2
 
-# the turn's call failed: at a usage limit, mugen goes on by itself later;
-# else it waits for a message
+# the turn's call failed: at a usage limit (on Claude, never on Gemini),
+# mugen goes on by itself later; else it waits for a message
 def hb.failed(+s: hb.S, +text: String) -> IO(hb.S):
   do IO<hb.S>:
     +now : Nat <- S.mu.wall()
     tz : U32 <- S.mu.tzoff(now)
     r : Result<&1, &1, U32 & String, String> <- S.mu.read_file(hb.dir(s) ++ "/run/limits.json")
-    +at : Nat = hb.limit.got(r)
+    +at : Nat = Bool.pick(Nat, hb.on.gem(s), 0n, hb.limit.got(r))
     +n : U32 = M.me.count(hb.mem(s))
     m : Maybe<&2, St.st.Root> <- St.st.message(hb.dir(s), Bool.pick(U32, U32.is_eq(n, 0), 0, (n - 1 : U32)))
-    +hit : Bool = Bool.or(Nat.is_gt(at, now), Bool.and(Bool.not(U32.is_eq(n, 0)), hb.limit.said(m)))
+    +hit : Bool = Bool.and(Bool.not(hb.on.gem(s)), Bool.or(Nat.is_gt(at, now), Bool.and(Bool.not(U32.is_eq(n, 0)), hb.limit.said(m))))
     Bool.pick(IO(hb.S), hit, hb.limited(s, now, tz, at), hb.note(s, "No reply: " ++ hb.chop(text) ++ ". Send a message to try again."))
 
 # what mugen says for itself when the limit has reset (not UniiChat's: its
@@ -1848,12 +1900,14 @@ def hb.now.why(+at: Nat, +now: Nat, +tz: U32, +kind: String) -> String:
     "they go as soon as the summaries before them are built")
 
 def hb.now.wait(+s: hb.S) -> IO(hb.S):
+  +gem = A.ap.gemini(A.ap.pick.id(hb.compactor(s)))
   do IO<hb.S>:
     +now : Nat <- S.mu.wall()
     tz : U32 <- S.mu.tzoff(now)
     r : Result<&1, &1, U32 & String, String> <- S.mu.read_file(hb.dir(s) ++ "/run/limits.json")
     +j : J.Json = hb.now.json(r)
-    +text : String = hb.now.why(hb.limit.of(j), now, tz, hb.limit.type(j))
+    +at : Nat = Bool.pick(Nat, gem, 0n, hb.limit.of(j))
+    +text : String = hb.now.why(at, now, tz, hb.limit.type(j))
     +key : String = U32.show(hb.wait.first(hb.wait(s), 0)) ++ " " ++ text
     Bool.pick(IO(hb.S), String.eq(key, hb.now.said(s)), IO.pure(hb.S, s), hb.tell.user(hb.with.now.said(s, key), text))
 
@@ -1915,16 +1969,16 @@ def hb.key.file(+s: hb.S) -> String:
   Cc.cc.cfg.key(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
 
 # a Gemini model picked: what it runs on, or that its key is missing
-def hb.key.said(o: S.mu.Out, +path: String) -> String:
+def hb.key.said(o: S.mu.Out, +path: String, +sum: String) -> String:
   match o:
     case S.mu.Out{st, out, err}:
-      Bool.pick(String, U32.is_eq(st, 0), " (Gemini, on the Gemini API key in " ++ path ++ "; never a Google sign-in)",
+      Bool.pick(String, U32.is_eq(st, 0), " (Gemini, summaries on " ++ sum ++ ", on the Gemini API key in " ++ path ++ "; never a Google sign-in)",
         "; but there is no Gemini API key in " ++ path ++ ": put the key there, alone (chmod 600), or name its file in MUGEN_GEMINI_KEY; a Gemini model runs on that key only")
 
-def hb.key.note(gem: Bool, +path: String) -> IO(String):
+def hb.key.note(gem: Bool, +path: String, +sum: String) -> IO(String):
   match gem:
     case True{}:
-      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "test -s \"$0\"", path], "", 4096, 5000), o => IO.pure(String, hb.key.said(o, path)))
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "test -s \"$0\"", path], "", 4096, 5000), o => IO.pure(String, hb.key.said(o, path, sum)))
     case False{}:
       IO.pure(String, "")
 
@@ -1935,15 +1989,25 @@ def hb.pick.json(+vendor: String, p: A.ap.Pick) -> J.Json:
 
 def hb.pick.label(p: A.ap.Pick) -> String:
   match p:
-    case A.ap.Pick{m, e, sp}:
-      m ++ ":" ++ e ++ ":" ++ sp
+    case A.ap.Pick{+m, +e, +sp}:
+      Bool.pick(String, A.ap.gemini(A.ap.id(m)), m ++ ":" ++ e, m ++ ":" ++ e ++ ":" ++ sp)
+
+def hb.stop.compactions(stop: Bool, +dir: String) -> IO(Unit):
+  match stop:
+    case True{}:
+      IO.bind(S.mu.Out, Unit, S.mu.run("sh", ["-c", "for f in \"$0\"/run/compact.*.active; do [ -e \"$f\" ] && : > \"${f%.active}.stop\"; done", dir], "", 4096, 5000), o => IO.pure(Unit, Unit{}))
+    case False{}:
+      IO.pure(Unit, Unit{})
 
 def hb.set.pick(+s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
   +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(p), p)))
+  +s1 = hb.with.pick(hb.with.mem(s, m), p)
+  +changed = Bool.not(String.eq(hb.vendor(hb.compactor(s)), hb.vendor(hb.compactor(s1))))
   do IO<hb.S>:
     Unit <- M.me.save(m)
-    note : String <- hb.key.note(A.ap.gemini(A.ap.pick.id(p)), hb.key.file(s))
-    hb.tell.user(hb.with.pick(hb.with.mem(s, m), p), "the chat now runs on " ++ hb.pick.label(p) ++ note)
+    Unit <- hb.stop.compactions(changed, hb.dir(s1))
+    note : String <- hb.key.note(A.ap.gemini(A.ap.pick.id(p)), hb.key.file(s1), hb.pick.model(hb.compactor(s1)))
+    hb.tell.user(s1, "the chat now runs on " ++ hb.pick.label(p) ++ note)
 
 def hb.set.goal(+s: hb.S, g: Maybe<&2, String>) -> IO(hb.S):
   +m = M.me.with.kept(hb.mem(s), hb.kept.goal(M.me.kept(hb.mem(s)), g))
@@ -2025,11 +2089,12 @@ def hb.billed.gem(+s: hb.S) -> String:
   Bool.pick(String, A.ap.gemini(A.ap.pick.id(hb.pick(s))), " · the chat's Gemini calls: billed per token to the Gemini API key", "")
 
 def hb.limits(+s: hb.S) -> IO(String):
-  do IO<String>:
-    +now : Nat <- S.mu.wall()
-    tz : U32 <- S.mu.tzoff(now)
-    r : Result<&1, &1, U32 & String, String> <- S.mu.read_file(hb.dir(s) ++ "/run/limits.json")
-    return Bool.pick(String, hb.on.cc(s), hb.limits.got(r, tz), hb.billed(s)) ++ hb.billed.gem(s)
+  Bool.pick(IO(String), hb.on.gem(s), IO.pure(String, "billed per token to the Gemini API key"),
+    do IO<String>:
+      +now : Nat <- S.mu.wall()
+      tz : U32 <- S.mu.tzoff(now)
+      r : Result<&1, &1, U32 & String, String> <- S.mu.read_file(hb.dir(s) ++ "/run/limits.json")
+      return Bool.pick(String, hb.on.cc(s), hb.limits.got(r, tz), hb.billed(s)))
 
 def hb.paint(tty: Bool, +code: String, +text: String) -> String:
   match tty:
@@ -2053,26 +2118,25 @@ def hb.left(+s: hb.S) -> U32:
   +size = U32.min(M.me.v.size(M.me.view(hb.mem(s))), M.me.high())
   U32.div(((M.me.high() - size : U32) * 100 : U32), M.me.high())
 
-def hb.pick.model(p: A.ap.Pick) -> String:
-  match p:
-    case A.ap.Pick{m, e, sp}:
-      m
-
 def hb.tilde(+home: String, +path: String) -> String:
   Bool.pick(String, Bool.and(Bool.not(String.is_empty(home)), String.starts_with(path, home)), "~" ++ String.drop(path, String.length(home)), path)
 
 def hb.workdir(+s: hb.S) -> String:
   hb.tilde(hb.cfg.home(hb.cfg(s)), hb.cfg.work(hb.cfg(s)) ++ "/main")
 
+def hb.acct(+s: hb.S) -> String:
+  Bool.pick(String, hb.on.gem(s), "Gemini API key (" ++ hb.tilde(hb.cfg.home(hb.cfg(s)), hb.key.file(s)) ++ "), on agy", hb.cfg.acct(hb.cfg(s)))
+
 def hb.status.lines(+s: hb.S, +lim: String) -> String:
   +m = hb.mem(s)
   +agents = hb.working(hb.agents(s))
   +p = hb.pick(s)
-  +cp = hb.cfg.compactor(hb.cfg(s))
-  hb.row(s, "account", hb.cfg.acct(hb.cfg(s)))
+  +cp = hb.compactor(s)
+  +spd = Bool.pick(String, hb.on.gem(s), "", " · speed " ++ A.ap.pick.speed(p))
+  hb.row(s, "account", hb.acct(s))
     ++ hb.row(s, "limits", lim)
     ++ hb.row(s, "chat", U32.show(M.me.count(m)) ++ " messages · view " ++ U32.show(U32.div(M.me.v.size(M.me.view(m)), 1000)) ++ " KB, " ++ U32.show(hb.left(s)) ++ "% left before it folds · " ++ U32.show(M.me.nbusy(m)) ++ " summarizing")
-    ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ " · speed " ++ A.ap.pick.speed(p) ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ ")")
+    ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ spd ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ ")")
     ++ hb.row(s, "mode", Bool.pick(String, hb.plan(s), hb.paint(hb.tty(s), "33", "plan") ++ ": mugen reads and proposes; /auto lets it act", hb.paint(hb.tty(s), "32", "auto") ++ ": mugen runs its tools as it needs them; /plan to plan first"))
     ++ hb.row(s, "work dir", hb.workdir(s))
     ++ hb.row(s, "goal", hb.goal.text(hb.goal(s)))
@@ -2107,8 +2171,30 @@ def hb.status.show(+s: hb.S) -> IO(hb.S):
 
 def hb.with.model(p: A.ap.Pick, +m2: String) -> A.ap.Pick:
   match p:
-    case A.ap.Pick{m, e, sp}:
-      A.ap.Pick{m2, e, sp}
+    case A.ap.Pick{m, +e, sp}:
+      +m3 = Maybe.default(&2, String, Em.em.model.at(m2), m2)
+      A.ap.Pick{m3, Em.em.effort.fit(m3, e), sp}
+
+def hb.model.rows(ms: List<&2, Em.em.Md>, +cur: String, +i: Nat) -> List<&2, String>:
+  match ms:
+    case []:
+      []
+    case +m <> rest:
+      +id = Em.em.md.id(m)
+      +pad = T.tx.repeat(" ", Nat.sub(19n, U32.to_nat(U32.min(18, U32.from_nat(String.length(id))))))
+      +mark = Bool.pick(String, String.eq(id, cur), " \u{2713}", "")
+      ("  " ++ Nat.show(i) ++ ". " ++ id ++ pad ++ Em.em.md.desc(m) ++ mark) <> hb.model.rows(rest, cur, Nat.add(i, 1n))
+
+def hb.model.menu(+s: hb.S) -> String:
+  +p = hb.pick(s)
+  +cp = hb.compactor(s)
+  "Choose a model (now " ++ hb.pick.label(p) ++ " \u{b7} summaries on " ++ hb.pick.model(cp) ++ "):\n"
+    ++ T.tx.join(hb.model.rows(Em.em.models(), hb.pick.model(p), 1n), "\n")
+    ++ "\nType 1-9 (or /model NAME) to switch; anything else cancels."
+
+def hb.model.prompt(+s: hb.S) -> IO(hb.S):
+  +s1 = hb.with.pick.ask(s, True{})
+  IO.bind(Unit, hb.S, hb.info(s1, hb.model.menu(s1)), u => IO.pure(hb.S, s1))
 
 def hb.with.effort(p: A.ap.Pick, +e2: String) -> A.ap.Pick:
   match p:
@@ -2674,7 +2760,7 @@ def hb.login.end(+s: hb.S, +out: String, +status: String) -> IO(hb.S):
 # a watch of its own)
 def hb.login.seen(+s: hb.S, +at: U32, +status: String) -> IO(hb.S):
   +acct = hb.limit.acct(status)
-  +still = Bool.and(Bool.and(U32.is_eq(M.me.count(hb.mem(s)), at), hb.on.cc(s)), Bool.not(String.is_empty(acct)))
+  +still = Bool.and(Bool.and(U32.is_eq(M.me.count(hb.mem(s)), at), Bool.and(hb.on.cc(s), Bool.not(hb.on.gem(s)))), Bool.not(String.is_empty(acct)))
   Bool.pick(IO(hb.S), still, hb.login.to(s, acct, "signed in outside the chat (mugen login): " ++ acct ++ ". The chat's next call goes with it"), IO.pure(hb.S, s))
 
 # what a sign-in's thread said (Ev.bend ev.Login)
@@ -2717,11 +2803,15 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
         Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/goal needs one: /goal <message>."),
           IO.bind(hb.S, hb.S, hb.set.goal(s, Some{rest}), s2 => hb.said(s2, t))))
     case 6n:
-      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "the chat runs on " ++ hb.pick.label(hb.pick(s))), hb.set.pick(s, hb.with.model(hb.pick(s), rest)))
+      Bool.pick(IO(hb.S), String.is_empty(rest), hb.model.prompt(s), hb.set.pick(s, hb.with.model(hb.pick(s), rest)))
     case 7n:
-      +e = Bool.pick(String, String.eq(rest, "next"), Em.em.next(A.ap.pick.effort(hb.pick(s))), rest)
-      Bool.pick(IO(hb.S), hb.has(hb.efforts(), e), hb.set.pick(s, hb.with.effort(hb.pick(s), e)),
-        hb.tell.user(s, "/effort takes one of " ++ T.tx.join(hb.efforts(), ", ") ++ " (or next)"))
+      +mod = hb.pick.model(hb.pick(s))
+      +es = Em.em.efforts.for(mod)
+      +e = Bool.pick(String, String.eq(rest, "next"), Em.em.next.for(mod, A.ap.pick.effort(hb.pick(s))), rest)
+      +who = Bool.pick(String, hb.on.gem(s), " on " ++ mod, "")
+      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "the chat's effort is " ++ A.ap.pick.effort(hb.pick(s)) ++ " (/effort " ++ T.tx.join(es, "|") ++ " or /effort next)"),
+        Bool.pick(IO(hb.S), hb.has(es, e), hb.set.pick(s, hb.with.effort(hb.pick(s), e)),
+          hb.tell.user(s, "/effort" ++ who ++ " takes one of " ++ T.tx.join(es, ", ") ++ " (or next)")))
     case 8n:
       hb.status.show(s)
     case 10n:
@@ -2758,19 +2848,32 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
       hb.tell.user(s, "mugen " ++ hb.cfg.version(hb.cfg(s)))
     case 21n:
       +sp = Bool.pick(String, String.eq(rest, "next"), Em.em.speed.next(A.ap.pick.speed(hb.pick(s))), rest)
-      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "the chat's speed is " ++ A.ap.pick.speed(hb.pick(s)) ++ " (/speed slow, /speed fast, /speed next or Shift-Tab)"),
-        Bool.pick(IO(hb.S), hb.has(Em.em.speeds(), sp), hb.set.pick(s, hb.with.speed(hb.pick(s), sp)),
-          hb.tell.user(s, "/speed takes one of " ++ T.tx.join(Em.em.speeds(), ", ") ++ " (or next)")))
+      Bool.pick(IO(hb.S), hb.on.gem(s), hb.tell.user(s, "Gemini has no fast mode (slow/fast is Claude's); /effort sets how long it thinks"),
+        Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "the chat's speed is " ++ A.ap.pick.speed(hb.pick(s)) ++ " (/speed slow, /speed fast, /speed next or Shift-Tab)"),
+          Bool.pick(IO(hb.S), hb.has(Em.em.speeds(), sp), hb.set.pick(s, hb.with.speed(hb.pick(s), sp)),
+            hb.tell.user(s, "/speed takes one of " ++ T.tx.join(Em.em.speeds(), ", ") ++ " (or next)"))))
     case 22n:
       hb.rd.cmd(s, rest)
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
+def hb.line.plain(+s: hb.S, +t: String) -> IO(hb.S):
+  +w = hb.word.go(t, "")
+  hb.cmd(Bool.pick(Nat, String.starts_with(t, "!"), 16n, hb.cmd.code(w)), hb.with.due(s, True{}), t, w, T.tx.trim(String.drop(t, String.length(w))))
+
+def hb.line.picked(m: Maybe<&2, String>, +s: hb.S, +t: String) -> IO(hb.S):
+  match m:
+    case Some{+id}:
+      hb.set.pick(hb.with.due(s, True{}), hb.with.model(hb.pick(s), id))
+    case None{}:
+      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "model kept: " ++ hb.pick.label(hb.pick(s))), hb.line.plain(s, t))
+
 # a line the user typed (a prompt is due once the hub is idle again)
 def hb.line(+s: hb.S, +text: String) -> IO(hb.S):
   +t = T.tx.trim(text)
-  +w = hb.word.go(t, "")
-  hb.cmd(Bool.pick(Nat, String.starts_with(t, "!"), 16n, hb.cmd.code(w)), hb.with.due(s, True{}), t, w, T.tx.trim(String.drop(t, String.length(w))))
+  +asking = hb.ui.pick(hb.ui(s))
+  +s1 = hb.with.pick.ask(s, False{})
+  Bool.pick(IO(hb.S), asking, hb.line.picked(Em.em.model.at(t), s1, t), hb.line.plain(s1, t))
 
 # Events ------------------------------------------------------------------------------
 
@@ -3033,7 +3136,7 @@ def hb.state.send(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S) -> IO(Unit):
   match m:
     case Some{+c}:
       +what = hb.ui.what(hb.ui(s))
-      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s), A.ap.pick.effort(hb.pick(s)), A.ap.pick.speed(hb.pick(s))}})
+      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s), hb.pick.model(hb.pick(s)), A.ap.pick.effort(hb.pick(s)), A.ap.pick.speed(hb.pick(s))}})
     case None{}:
       IO.pure(Unit, Unit{})
 
@@ -3062,10 +3165,11 @@ def hb.pub.strs(xs: List<&2, String>) -> List<&2, J.Json>:
 def hb.pub.state(+s: hb.S, +lim: String) -> String:
   +p = hb.pick(s)
   J.js.write(J.JObj{[J.JKv{"plan", J.JBool{hb.plan(s)}}, J.JKv{"model", J.JStr{hb.pick.model(p)}}, J.JKv{"effort", J.JStr{A.ap.pick.effort(p)}}, J.JKv{"speed", J.JStr{A.ap.pick.speed(p)}},
+    J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
     J.JKv{"left", J.js.u32(hb.left(s))}, J.JKv{"goal", J.JStr{Maybe.default(&2, String, hb.goal(s), "")}},
     J.JKv{"agents", J.JArr{hb.pub.strs(hb.working(hb.agents(s)))}}, J.JKv{"busy", J.JBool{hb.working.now(s)}},
     J.JKv{"held", J.JArr{hb.pub.strs(List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))))}},
-    J.JKv{"account", J.JStr{hb.cfg.acct(hb.cfg(s))}}, J.JKv{"limits", J.JStr{lim}}, J.JKv{"count", J.js.u32(M.me.count(hb.mem(s)))},
+    J.JKv{"account", J.JStr{hb.acct(s)}}, J.JKv{"limits", J.JStr{lim}}, J.JKv{"count", J.js.u32(M.me.count(hb.mem(s)))},
     J.JKv{"work", J.JStr{hb.workdir(s)}}, J.JKv{"version", J.JStr{hb.cfg.version(hb.cfg(s))}}, J.JKv{"emacs", J.js.u32(Em.em.version())}]}) ++ "\n"
 
 def hb.pub.same(r: Result<&1, &1, U32 & String, String>, +t: String) -> Bool:
@@ -3239,7 +3343,9 @@ def hb.resume(+s: hb.S) -> IO(hb.S):
 def hb.pick.of.go(+j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
   match d:
     case A.ap.Pick{+m, +e, +sp}:
-      A.ap.Pick{Maybe.default(&2, String, J.js.str(j, "model"), m), Maybe.default(&2, String, J.js.str(j, "effort"), e), Maybe.default(&2, String, J.js.str(j, "speed"), sp)}
+      +m2 = Maybe.default(&2, String, J.js.str(j, "model"), m)
+      +e2 = Maybe.default(&2, String, J.js.str(j, "effort"), e)
+      A.ap.Pick{m2, Em.em.effort.fit(m2, e2), Maybe.default(&2, String, J.js.str(j, "speed"), sp)}
 
 # the pick kept (/model, /effort, /speed), if one is (it names a model);
 # else d. Any vendor's: each runs on its model's wire (hb.vendor)
@@ -3412,7 +3518,7 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick) -> IO(Unit):
     pane : String <- S.mu.env("TMUX_PANE", "")
     Unit <- hb.tmux.keys(Bool.and(hb.cfg.screen(c), Bool.not(String.is_empty(pane))))
     +scr : Maybe<&2, Chan(Sc.sc.In)> <- hb.screen.open(hb.cfg.screen(c), c, inbox)
-    +s0 : hb.S = hb.S{c, mem, inbox, junk, pick, hb.Idle{}, [], [], "", [], [], False{}, False{}, "", hb.Ui{0, True{}, False{}, scr, False{}, "", 0n, 0, [], False{}, "", 0n, ""}}
+    +s0 : hb.S = hb.S{c, mem, inbox, junk, pick, hb.Idle{}, [], [], "", [], [], False{}, False{}, "", hb.Ui{0, True{}, False{}, scr, False{}, "", 0n, 0, [], False{}, "", 0n, "", False{}}}
     w : hb.When <- hb.when()
     r : M.me.Mem & List<&2, M.me.Job> <- M.me.pump(mem, hb.when.day(w))
     +s1 : hb.S <- hb.mem.jobs(s0, r)

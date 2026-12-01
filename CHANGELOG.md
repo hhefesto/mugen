@@ -2,6 +2,30 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.31.0 (2026-12-01)
+
+- `/model` alone prompts from a list of Claude and Gemini models (`↑`/`↓`,
+  `1`–`9`, `Enter` or a click on the full screen; `1`–`9` in plain mode and
+  mugen-web; `C-c C-m` or `C-c /` `/model` in Emacs; `/model 1`–`9` works
+  directly too), including `gemini-3.8-flash` and `gemini-3.1-pro` beside the
+  four `gemini-4-*` models (the user, 12-01: "When I type `/model` I should be
+  prompted by mugen to choose from a list").
+- Summaries follow the chat's vendor onto Gemini (`gemini-4-hydrogen:low` on
+  the Gemini API key, unless `MUGEN_COMPACTOR` is set), each compaction runs
+  in a workspace of its own (`run/compact.L.I.once.agy`), switching vendors
+  stops in-flight compactions on the old vendor so they restart on the new
+  one, and Claude Code's `limits.json` no longer blocks or mislabels Gemini
+  turns, summaries, `/now` or `/status` (the user, 12-01: "mugen gets
+  confused. It thinks it has a usage limit when it should be using gemini
+  models. Maybe summaries stayed in haiku, they should have been made with
+  something google provides").
+- Switching to a Gemini model fits the effort to one the model actually has
+  (`xhigh` on `gemini-4-carbon` becomes `high`), `/effort` cycles and checks
+  that model's efforts, Gemini's status line and `/status` omit Claude's
+  `slow`/`fast` speed (`Shift-Tab` and `/speed` say Gemini has no fast mode),
+  and `run/state.json` carries `what` and `compactor` with the active
+  account's limits.
+
 ## 0.30.0 (2026-11-30)
 
 - Gemini on a Gemini API key only, by `/model` (the user, 11-30: "Google

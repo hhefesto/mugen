@@ -1,0 +1,17 @@
+[the chat now runs on opus-5.5:xhigh:slow]
+Choose a model (now opus-5.5:xhigh:slow · summaries on haiku-5.5):
+  1. opus-5.5           Claude Opus 5.5 · deepest reasoning (low..max) ✓
+  2. sonnet-5.5         Claude Sonnet 5.5 · fast & capable (low..max)
+  3. haiku-5.5          Claude Haiku 5.5 · lightest Claude (low..max)
+  4. gemini-4-carbon    Gemini 4 Carbon · flagship agentic · API key (low..high)
+  5. gemini-4-neon      Gemini 4 Neon · deep reasoning · API key (low..xhigh)
+  6. gemini-4-hydrogen  Gemini 4 Hydrogen · fast & sharp · API key (low..xhigh)
+  7. gemini-4-argon     Gemini 4 Argon · orchestrator · API key (low..high)
+  8. gemini-3.8-flash   Gemini 3.8 Flash · fast 3.8 · API key (low..high)
+  9. gemini-3.1-pro     Gemini 3.1 Pro · 3.1 pro · API key (low, high)
+Type 1-9 (or /model NAME) to switch; anything else cancels.
+[the chat now runs on gemini-4-carbon:high (Gemini, summaries on gemini-4-hydrogen, on the Gemini API key in @DIR@/gem-key; never a Google sign-in)]
+user: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+unii: Hello from Gemini Carbon.
+user: second
+unii: Hello from Gemini Carbon.
