@@ -1,0 +1,8 @@
+#!/bin/sh
+# a fresh agent outlives mugen: its log's first note says it is fresh, so
+# told more by the next mugen it goes on as one, with none of the chat
+# (the user's secret, in the view by then) (check). The first mugen's
+# stdin stays open till its agent's report has been answered.
+( echo "the secret is PARENTMARK-7731; ask a fresh helper"; sleep 5 ) | timeout 60 "$MUGEN"
+sleep 1
+( echo "ask it backwards"; sleep 5 ) | timeout 60 "$MUGEN"

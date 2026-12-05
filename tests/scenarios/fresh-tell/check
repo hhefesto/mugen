@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+d="$1"
+name=$(ls "$d/docs/agent" | head -1 | sed "s/.jsonl$//")
+test -n "$name"
+# a fresh agent told more when idle goes on fresh: its log, both its
+# replies, each in the chat
+jq -s -e 'map(.kind) == ["note", "user", "unii", "user", "unii"] and .[0].text == "fresh subagent" and .[3].text == "now backwards"' "$d/docs/agent/$name.jsonl" > /dev/null
+test "$(grep -c "\"kind\":\"work\",\"text\":\"\[$name\]" "$d/main/"*.jsonl)" -eq 2
+# the chat's call that told it had the secret in its view
+t=$(grep -l '"now backwards"' log/*.json | xargs grep -l "You are mugen" | head -1)
+jq -e '.body.messages[0].content | tostring | contains("PARENTMARK-7731")' "$t" > /dev/null
+# its calls, the one after the tell too, saw none of the chat
+n=0
+for a in $(grep -l "You are a subagent of mugen, started fresh" log/*.json); do
+  n=$((n + 1))
+  jq -e '(.body.messages | tostring | contains("PARENTMARK") | not) and (.body.messages | tostring | contains("<chat>") | not)
+    and (.body.messages[0].content[-1].text | startswith("0|note: fresh subagent\n\n1|user: count to two"))' "$a" > /dev/null
+done
+test "$n" -ge 2
+grep -l "You are a subagent of mugen, started fresh" log/*.json | xargs grep -l '3|user: now backwards' > /dev/null

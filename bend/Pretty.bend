@@ -892,7 +892,7 @@ def pp.summary(+name: String, +j: J.Json, +home: String) -> String:
       Bool.pick(String, String.eq(name, "edit"), pp.edits.first(J.js.arr(j, "edits"), home),
         Bool.pick(String, String.eq(name, "zoom"), pp.val(j, "id") ++ Bool.pick(String, String.is_empty(pp.val(j, "n")), "", "+" ++ pp.val(j, "n")),
           Bool.pick(String, String.eq(name, "tell"), pp.val(j, "name") ++ ": " ++ pp.line1(pp.val(j, "message")),
-            Bool.pick(String, String.eq(name, "spawn"), Nat.show(List.length(&2, J.Json, J.js.arr(j, "tasks"))) ++ " tasks",
+            Bool.pick(String, String.eq(name, "spawn"), Nat.show(List.length(&2, J.Json, J.js.arr(j, "tasks"))) ++ Bool.pick(String, String.eq(pp.val(j, "fresh"), "true"), " fresh", "") ++ " tasks",
               pp.or.json(pp.val(j, "query") ++ pp.val(j, "url") ++ pp.val(j, "id"), j)))))))
 
 # how a call went: the badge on its header's right, and its arrow's style

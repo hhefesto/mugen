@@ -1,0 +1,8 @@
+#!/bin/sh
+# /fresh TASK: the user starts a fresh agent at once. The chat notes it; the
+# agent's call sees none of the chat (the user's first message, in the view
+# by then), nor the user's instructions, only TASK; its report comes back
+# into the chat as a message of its own, and starts mugen's turn (check)
+mkdir -p "$MUGEN_DIR"
+printf 'Always mention RULESMARK-5150.\n' > "$MUGEN_DIR/rules.md"
+( echo "the secret is PARENTMARK-7731"; sleep 2; echo "/fresh"; echo "/fresh count to three, then say EXPLICITMARK-42" ) | timeout 120 "$MUGEN"

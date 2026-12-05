@@ -61,9 +61,10 @@ type hb.Msg is Data:
 
 # an agent: its name, its effort ("" the chat's), its call's channel if one
 # runs, whether a stop cut it, its replies so far, the view its calls get, its
-# log's length
+# log's length, whether it is fresh (a clean start: no view, no user's
+# instructions, only what its task hands it; spawn's `fresh`, /fresh)
 type hb.Ag is Data:
-  hb.Ag{name: String, effort: String, says: Maybe<&2, Chan(E.ev.Say)>, stop: Bool, replies: List<&2, String>, view: List<&2, V.vw.B>, n: U32}
+  hb.Ag{name: String, effort: String, says: Maybe<&2, Chan(E.ev.Say)>, stop: Bool, replies: List<&2, String>, view: List<&2, V.vw.B>, n: U32, clean: Bool}
 
 # the turn: none; waiting on summaries; its call running; its goal check
 type hb.T is Data:
@@ -519,6 +520,14 @@ def hb.master() -> String:
 def hb.sub() -> String:
   hb.named(Pr.pr.sub.head() ++ "\n\n" ++ Pr.pr.view.doc() ++ "\n\n" ++ Pr.pr.devices())
 
+# a fresh agent's system prompt (spawn's `fresh`, /fresh): a new mugen with
+# no chat behind it, its task all it is given; no view's doc (it has none),
+# and none of the user's instructions (hb.system's): what it should know of
+# them, its task says. Its first words are a subagent's, as the stand-ins
+# (tools/fakeapi.ts) tell an agent's call by them.
+def hb.fresh.head() -> String:
+  "You are a subagent of mugen, started fresh: a new mugen, an AI agent with\nno chat behind you. Another mugen, your parent, which works for one user\nin a single chat that never ends, gave you a task, and that task is all\nyou are given: you see nothing of the parent's chat, its memories or the\nuser's instructions, only what the task says and hands you (its text, and\nthe files and paths it names). Do the task yourself, with your tools,\nfrom what it gives you alone: don't look for the parent's chat or logs\n(mugen's data dir), as they are not yours to read.\n\nYour first message holds your chat with the parent so far, its lines as\n\"i|kind: text\": what you are (note), your task (user), and later all you\ndid and were told; zoom with your own name as id gives it whole. Your\nfinal reply is your report to the parent, and joins its chat. The parent\nmay send you more messages, even while you work: answer the last.\n\n" ++ hb.named(Pr.pr.devices())
+
 # Time ---------------------------------------------------------------------------
 
 type hb.When is Data:
@@ -756,12 +765,12 @@ def hb.note(+s: hb.S, +text: String) -> IO(hb.S):
 
 def hb.ag.name(a: hb.Ag) -> String:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
       n
 
 def hb.ag.n(a: hb.Ag) -> U32:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
       k
 
 def hb.ag.find(as: List<&2, hb.Ag>, +name: String) -> Maybe<&2, hb.Ag>:
@@ -780,8 +789,8 @@ def hb.ag.set(as: List<&2, hb.Ag>, +a: hb.Ag) -> List<&2, hb.Ag>:
 
 def hb.ag.count(a: hb.Ag, +k: U32) -> hb.Ag:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, c}:
-      hb.Ag{n, e, sa, st, r, v, k}
+    case hb.Ag{n, e, sa, st, r, v, c, cl}:
+      hb.Ag{n, e, sa, st, r, v, k, cl}
 
 # an entry in an agent's log, printed
 def hb.alog(+s: hb.S, +a: hb.Ag, +kind: String, +text: String) -> IO(hb.S):
@@ -811,7 +820,7 @@ def hb.busy(+t: hb.T) -> Bool:
 
 def hb.ag.running(a: hb.Ag) -> Bool:
   match a:
-    case hb.Ag{n, e, Some{c}, st, r, v, k}:
+    case hb.Ag{n, e, Some{c}, st, r, v, k, cl}:
       True{}
     case _:
       False{}
@@ -1357,53 +1366,112 @@ def hb.name.new(n: Nat, taken: Bool, +s: hb.S, +name: String) -> IO(String):
 
 def hb.ag.view(a: hb.Ag) -> List<&2, V.vw.B>:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
       v
 
 def hb.ag.effort(a: hb.Ag) -> String:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
       e
 
 def hb.ag.stop(a: hb.Ag) -> Bool:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
       st
 
 def hb.ag.replies(a: hb.Ag) -> List<&2, String>:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
       r
 
 def hb.ag.with.says(a: hb.Ag, sa2: Maybe<&2, Chan(E.ev.Say)>) -> hb.Ag:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
-      hb.Ag{n, e, sa2, st, r, v, k}
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
+      hb.Ag{n, e, sa2, st, r, v, k, cl}
 
 def hb.pick.effort(p: A.ap.Pick, +e: String) -> A.ap.Pick:
   match p:
     case A.ap.Pick{m, +e0, sp}:
       A.ap.Pick{m, Bool.pick(String, String.is_empty(e), e0, e), sp}
 
+def hb.ag.clean(a: hb.Ag) -> Bool:
+  match a:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
+      cl
+
+# fresh: no view kept either
+def hb.ag.with.clean(a: hb.Ag, cl2: Bool) -> hb.Ag:
+  match a cl2:
+    case hb.Ag{n, e, sa, st, r, v, k, cl} True{}:
+      hb.Ag{n, e, sa, st, r, [], k, True{}}
+    case hb.Ag{n, e, sa, st, r, v, k, cl} False{}:
+      hb.Ag{n, e, sa, st, r, v, k, cl}
+
+# whether `who` is a fresh agent of the chat's (its zoom and date: its own
+# chat only)
+def hb.who.clean(m: Maybe<&2, hb.Ag>) -> Bool:
+  match m:
+    case Some{a}:
+      hb.ag.clean(a)
+    case None{}:
+      False{}
+
+# an agent's system prompt: a fresh one's, else a subagent's with the user's
+# instructions
+def hb.agent.system(clean: Bool, +s: hb.S) -> String:
+  match clean:
+    case True{}:
+      hb.fresh.head()
+    case False{}:
+      hb.system(s, hb.sub())
+
+# an agent's call's blocks: the view it was given (a fresh one, none), the
+# devices, its whole log
+def hb.agent.blocks(clean: Bool, +a: hb.Ag, +dev: String, +log: String) -> List<&2, V.vw.B>:
+  match clean:
+    case True{}:
+      [V.vw.B{dev, False{}}, V.vw.B{log, True{}}]
+    case False{}:
+      List.append(&2, V.vw.B, hb.ag.view(a), [V.vw.B{dev, False{}}, V.vw.B{log, True{}}])
+
+# the view an agent's call gets: the chat's as it is now; a fresh one's, none
+def hb.agent.view(clean: Bool, +s: hb.S) -> List<&2, V.vw.B>:
+  match clean:
+    case True{}:
+      []
+    case False{}:
+      hb.view(s, M.me.count(hb.mem(s)))
+
+# whether a log is a fresh agent's (its first note says so): a call goes
+# fresh by it too, whatever the agent kept says (one made by a stop, say)
+def hb.log.clean(+log: String) -> Bool:
+  String.starts_with(log, "0|note: fresh subagent")
+
 # an agent's call: the view it was given, the devices, its whole log (Tools.ask)
 def hb.agent.call(+s: hb.S, +a: hb.Ag) -> IO(hb.S):
   +name = hb.ag.name(a)
   do IO<hb.S>:
-    log : String <- M.me.agent.show(hb.dir(s), name)
+    +log : String <- M.me.agent.show(hb.dir(s), name)
+    +clean : Bool = Bool.or(hb.ag.clean(a), hb.log.clean(log))
     +says : Chan(E.ev.Say) <- Chan.new(E.ev.Say, 256)
-    +ask : A.ap.Ask = A.ap.Ask{hb.pick.effort(hb.pick(s), hb.ag.effort(a)), hb.system(s, hb.sub()),
-      List.append(&2, V.vw.B, hb.ag.view(a), [V.vw.B{hb.devices(s), False{}}, V.vw.B{log, True{}}]), L.tl.sub(name), hb.searches(), False{}}
+    +ask : A.ap.Ask = A.ap.Ask{hb.pick.effort(hb.pick(s), hb.ag.effort(a)), hb.agent.system(clean, s),
+      hb.agent.blocks(clean, a, hb.devices(s), log), Bool.pick(List<&2, J.Json>, clean, L.tl.fresh(name), L.tl.sub(name)), hb.searches(), False{}}
     Unit <- hb.fresh(hb.ctl(s, name))
     Unit <- S.mu.must(Unit, "mkdir work", S.mu.mkdirs(hb.cfg.work(hb.cfg(s)) ++ "/" ++ name))
     Unit <- IO.spawn(Unit, G.ag.run(hb.env(s, name), ask, says))
-    return hb.with.agents(s, hb.ag.set(hb.agents(s), hb.ag.with.says(a, Some{says})))
+    return hb.with.agents(s, hb.ag.set(hb.agents(s), hb.ag.with.says(hb.ag.with.clean(a, clean), Some{says})))
 
-# an agent started on a task, with the view as it is now (Tools.start)
-def hb.agent.start(+s: hb.S, +task: String, +effort: String) -> IO(hb.P):
+# an agent's first note: what it is ("fresh " before a fresh one's)
+def hb.agent.note(+clean: Bool, +effort: String) -> String:
+  Bool.pick(String, clean, "fresh ", "") ++ "subagent" ++ Bool.pick(String, String.is_empty(effort), "", " at effort " ++ effort)
+
+# an agent started on a task, with the view as it is now (Tools.start); a
+# fresh one with none
+def hb.agent.start(+s: hb.S, +task: String, +effort: String, +clean: Bool) -> IO(hb.P):
   do IO<hb.P>:
     +name : String <- hb.name.new(16n, True{}, s, "")
-    +a : hb.Ag = hb.Ag{name, effort, None{}, False{}, [], hb.view(s, M.me.count(hb.mem(s))), 0}
-    +s1 : hb.S <- hb.alog(hb.with.agents(s, hb.ag.set(hb.agents(s), a)), a, "note", "subagent" ++ Bool.pick(String, String.is_empty(effort), "", " at effort " ++ effort))
+    +a : hb.Ag = hb.Ag{name, effort, None{}, False{}, [], hb.agent.view(clean, s), 0, clean}
+    +s1 : hb.S <- hb.alog(hb.with.agents(s, hb.ag.set(hb.agents(s), a)), a, "note", hb.agent.note(clean, effort))
     +s2 : hb.S <- hb.alog.by(s1, hb.ag.find(hb.agents(s1), name), "user", task)
     +s3 : hb.S <- hb.agent.call(s2, Maybe.default(&2, hb.Ag, hb.ag.find(hb.agents(s2), name), a))
     return hb.P{s3, hb.Msg{0, 0, ""}}
@@ -1415,17 +1483,17 @@ def hb.last.name(as: List<&2, hb.Ag>, +d: String) -> String:
     case +a <> t:
       hb.last.name(t, hb.ag.name(a))
 
-def hb.spawn.go(ts: List<&2, J.Json>, +s: hb.S, +effort: String, names: List<&2, String>) -> IO(hb.Sn):
+def hb.spawn.go(ts: List<&2, J.Json>, +s: hb.S, +effort: String, +clean: Bool, names: List<&2, String>) -> IO(hb.Sn):
   match ts:
     case []:
       IO.pure(hb.Sn, hb.Sn{s, List.reverse(&2, String, names)})
     case J.JStr{+task} <> rest:
       do IO<hb.Sn>:
-        p : hb.P <- hb.agent.start(s, task, effort)
+        p : hb.P <- hb.agent.start(s, task, effort, clean)
         +s2 : hb.S = hb.p.s(p)
-        hb.spawn.go(rest, s2, effort, hb.last.name(hb.agents(s2), "") <> names)
+        hb.spawn.go(rest, s2, effort, clean, hb.last.name(hb.agents(s2), "") <> names)
     case x <> rest:
-      hb.spawn.go(rest, s, effort, names)
+      hb.spawn.go(rest, s, effort, clean, names)
 
 # the state and some names
 type hb.Sn is Data:
@@ -1446,8 +1514,10 @@ def hb.sn.names(x: hb.Sn) -> List<&2, String>:
 def hb.agent.of(+name: String, log: Maybe<&2, List<&2, St.st.Root>>) -> Maybe<&2, hb.Ag>:
   match log:
     case Some{St.st.Root{i, +kind, +text, sz, d, l, m} <> +rest}:
-      +sub = Bool.and(String.eq(kind, "note"), Bool.or(String.eq(text, "subagent"), String.starts_with(text, "subagent at effort ")))
-      Bool.pick(Maybe<&2, hb.Ag>, sub, Some{hb.Ag{name, String.drop(text, 19n), None{}, False{}, [], [], U32.from_nat(1n+List.length(&2, St.st.Root, rest))}}, None{})
+      +clean = String.starts_with(text, "fresh subagent")
+      +t = Bool.pick(String, clean, String.drop(text, 6n), text)
+      +sub = Bool.and(String.eq(kind, "note"), Bool.or(String.eq(t, "subagent"), String.starts_with(t, "subagent at effort ")))
+      Bool.pick(Maybe<&2, hb.Ag>, sub, Some{hb.Ag{name, String.drop(t, 19n), None{}, False{}, [], [], U32.from_nat(1n+List.length(&2, St.st.Root, rest)), clean}}, None{})
     case _:
       None{}
 
@@ -1458,13 +1528,13 @@ def hb.agent.load(+s: hb.S, +name: String) -> IO(Maybe<&2, hb.Ag>):
 
 def hb.ag.says(a: hb.Ag) -> Maybe<&2, Chan(E.ev.Say)>:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
       sa
 
 def hb.ag.fresh(a: hb.Ag, v2: List<&2, V.vw.B>) -> hb.Ag:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
-      hb.Ag{n, e, sa, False{}, [], v2, k}
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
+      hb.Ag{n, e, sa, False{}, [], v2, k, cl}
 
 def hb.tell.go(+s: hb.S, +a: hb.Ag, says: Maybe<&2, Chan(E.ev.Say)>, +message: String) -> IO(hb.Sn):
   match says:
@@ -1474,7 +1544,7 @@ def hb.tell.go(+s: hb.S, +a: hb.Ag, says: Maybe<&2, Chan(E.ev.Say)>, +message: S
         return hb.Sn{s, ["Sent. " ++ hb.ag.name(a) ++ " reads it between its tool calls, and its report answers it."]}
     case None{}:
       do IO<hb.Sn>:
-        +s2 : hb.S <- hb.agent.call(s, hb.ag.fresh(a, hb.view(s, M.me.count(hb.mem(s)))))
+        +s2 : hb.S <- hb.agent.call(s, hb.ag.fresh(a, hb.agent.view(hb.ag.clean(a), s)))
         return hb.Sn{s2, ["Sent. " ++ hb.ag.name(a) ++ "'s reply will reach you as a message."]}
 
 # a message to an agent (Tools.tell): at work, it reads it between its tool
@@ -1493,13 +1563,13 @@ def hb.report.text(+name: String, +text: String) -> String:
 
 def hb.ag.end(a: hb.Ag, +reply: String) -> hb.Ag:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
-      hb.Ag{n, e, None{}, st, List.append(&2, String, r, [reply]), v, k}
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
+      hb.Ag{n, e, None{}, st, List.append(&2, String, r, [reply]), v, k, cl}
 
 def hb.ag.done(a: hb.Ag) -> hb.Ag:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
-      hb.Ag{n, e, sa, st, [], v, k}
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
+      hb.Ag{n, e, sa, st, [], v, k, cl}
 
 def hb.reported(stop: Bool, +p: hb.P) -> IO(hb.S):
   match stop:
@@ -1579,17 +1649,22 @@ def hb.tell.req(+s: hb.S, +input: J.Json, +reply: Chan(E.ev.Out)) -> IO(hb.S):
     x : hb.Sn <- hb.tell.on(s, m, agent, L.tl.s(input, "message"))
     hb.sn.out(x, reply, False{})
 
+# spawn's `fresh`: its agents start with no view (and need no summaries)
+def hb.fresh.asked(+input: J.Json) -> Bool:
+  Maybe.default(&2, Bool, J.js.bool(input, "fresh"), False{})
+
 # a spawn or tell, its summaries built (Tools.view)
 def hb.serve(+s: hb.S, +w: hb.W) -> IO(hb.S):
   match w:
     case hb.W{who, +name, +input, +reply}:
       +effort = Maybe.default(&2, String, J.js.str(input, "effort"), "")
       +tasks = J.js.arr(input, "tasks")
+      +clean = hb.fresh.asked(input)
       Bool.pick(IO(hb.S), String.eq(name, "spawn"),
         Bool.pick(IO(hb.S), Bool.and(Bool.not(String.is_empty(effort)), Bool.not(hb.has(hb.efforts(), effort))),
           IO.bind(Unit, hb.S, hb.answer(reply, E.ev.Out{"No effort " ++ effort ++ "; one of " ++ T.tx.join(hb.efforts(), ", ") ++ ".", True{}}), u => IO.pure(hb.S, s)),
           Bool.pick(IO(hb.S), List.is_empty(&2, J.Json, tasks), IO.bind(Unit, hb.S, hb.answer(reply, E.ev.Out{"No tasks.", False{}}), u => IO.pure(hb.S, s)),
-            IO.bind(hb.Sn, hb.S, hb.spawn.go(tasks, s, effort, []), x => hb.sn.out(hb.spawned(x), reply, False{})))),
+            IO.bind(hb.Sn, hb.S, hb.spawn.go(tasks, s, effort, clean, []), x => hb.sn.out(hb.spawned(x), reply, False{})))),
         hb.tell.req(s, input, reply))
 
 def hb.serve.all(ws: List<&2, hb.W>, +s: hb.S) -> IO(hb.S):
@@ -1698,13 +1773,26 @@ def hb.rd.tool(+s: hb.S, +input: J.Json) -> IO(E.ev.Out):
   +k = Bool.pick(Nat, U32.is_gt(hb.num(input, "cancel", 0), 0), 1n, Bool.pick(Nat, String.is_empty(Maybe.default(&2, String, J.js.str(input, "at"), "")), 0n, 2n))
   hb.rd.tool.k(k, s, input)
 
+def hb.fresh.closed(+who: String) -> String:
+  "You are a fresh agent: you have no view, and no other chat is yours to read. zoom(\"" ++ who ++ "\") gives your own chat."
+
+# a fresh agent's zoom: its own chat, by its name, and nothing of the chat's
+# (no view, no other agent's chat)
+def hb.zoom.own(+s: hb.S, +who: String, +input: J.Json) -> IO(E.ev.Out):
+  Bool.pick(IO(E.ev.Out), String.eq(hb.zoom.id(input), who), hb.zoom(s, input),
+    IO.pure(E.ev.Out, E.ev.Out{hb.fresh.closed(who), True{}}))
+
 # a tool the hub runs: zoom, date and remind at once; spawn and tell once
-# every message is summarized (their agents see the view whole)
+# every message is summarized (their agents see the view whole), a fresh
+# spawn at once (its agents see none). A fresh agent's zoom and date reach
+# its own chat only.
 def hb.req(+s: hb.S, +who: String, +name: String, +input: J.Json, +reply: Chan(E.ev.Out)) -> IO(hb.S):
-  Bool.pick(IO(hb.S), String.eq(name, "zoom"), IO.bind(E.ev.Out, hb.S, hb.zoom(s, input), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
-    Bool.pick(IO(hb.S), String.eq(name, "date"), IO.bind(E.ev.Out, hb.S, hb.date(s, input), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
+  +clean = hb.who.clean(hb.ag.find(hb.agents(s), who))
+  Bool.pick(IO(hb.S), String.eq(name, "zoom"), IO.bind(E.ev.Out, hb.S, Bool.pick(IO(E.ev.Out), clean, hb.zoom.own(s, who, input), hb.zoom(s, input)), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
+    Bool.pick(IO(hb.S), String.eq(name, "date"), IO.bind(E.ev.Out, hb.S, Bool.pick(IO(E.ev.Out), clean, IO.pure(E.ev.Out, E.ev.Out{hb.fresh.closed(who), True{}}), hb.date(s, input)), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
       Bool.pick(IO(hb.S), String.eq(name, "remind"), IO.bind(E.ev.Out, hb.S, hb.rd.tool(s, input), o => IO.bind(Unit, hb.S, hb.answer(reply, o), u => IO.pure(hb.S, s))),
-        IO.pure(hb.S, hb.with.reqs(s, List.append(&2, hb.W, hb.reqs(s), [hb.W{who, name, input, reply}]))))))
+        Bool.pick(IO(hb.S), Bool.and(String.eq(name, "spawn"), hb.fresh.asked(input)), hb.serve(s, hb.W{who, name, input, reply}),
+          IO.pure(hb.S, hb.with.reqs(s, List.append(&2, hb.W, hb.reqs(s), [hb.W{who, name, input, reply}])))))))
 
 # Stopping ----------------------------------------------------------------------------
 
@@ -1759,8 +1847,8 @@ def hb.turn.says(t: hb.T) -> Maybe<&2, Chan(E.ev.Say)>:
 
 def hb.ag.stopped(a: hb.Ag) -> hb.Ag:
   match a:
-    case hb.Ag{n, e, sa, st, r, v, k}:
-      hb.Ag{n, e, sa, True{}, r, v, k}
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
+      hb.Ag{n, e, sa, True{}, r, v, k, cl}
 
 def hb.stop.one(turn: Bool, +s: hb.S, +n: String) -> IO(hb.S):
   match turn:
@@ -1770,7 +1858,7 @@ def hb.stop.one(turn: Bool, +s: hb.S, +n: String) -> IO(hb.S):
       do IO<hb.S>:
         Unit <- hb.kill(hb.ctl(s, n))
         Unit <- hb.say.stop(hb.ag.says.of(hb.ag.find(hb.agents(s), n)))
-        return hb.with.agents(s, hb.ag.set(hb.agents(s), hb.ag.stopped(Maybe.default(&2, hb.Ag, hb.ag.find(hb.agents(s), n), hb.Ag{n, "", None{}, True{}, [], [], 0}))))
+        return hb.with.agents(s, hb.ag.set(hb.agents(s), hb.ag.stopped(Maybe.default(&2, hb.Ag, hb.ag.find(hb.agents(s), n), hb.Ag{n, "", None{}, True{}, [], [], 0, False{}}))))
 
 def hb.stop.agents(ns: List<&2, String>, +s: hb.S) -> IO(hb.S):
   match ns:
@@ -1954,7 +2042,7 @@ def hb.cmd.code(+w: String) -> Nat:
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
         Bool.pick(Nat, String.eq(w, "/tree"), 11n, Bool.pick(Nat, String.eq(w, "/plan"), 12n, Bool.pick(Nat, String.eq(w, "/auto"), 13n, Bool.pick(Nat, String.eq(w, "/now"), 14n,
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
-            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))
+            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))
 
 # whose model a pick names: Gemini's (on agy, with the Gemini API key) or
 # Claude's (on the API or Claude Code); said in the pick kept (till 0.29.0
@@ -2783,6 +2871,18 @@ def hb.ana.q(s: String, acc: String) -> String:
 def hb.ana.cmd(+task: String) -> String:
   "ana-mugen -- '" ++ hb.ana.q(task, "") ++ "'"
 
+def hb.fresh.said(+name: String, +task: String) -> String:
+  "The user started " ++ name ++ ", a fresh agent (/fresh): it sees nothing of this chat, only its task, which is:\n\n" ++ task
+
+# /fresh TASK: a fresh agent (spawn's `fresh`) on the user's own words, at
+# once; the chat notes it, and its report comes as any agent's does, a
+# message of its own that starts mugen's turn
+def hb.fresh.cmd(+s: hb.S, +task: String) -> IO(hb.S):
+  do IO<hb.S>:
+    p : hb.P <- hb.agent.start(s, task, "", True{})
+    +s2 : hb.S = hb.p.s(p)
+    hb.note(s2, hb.fresh.said(hb.last.name(hb.agents(s2), ""), task))
+
 def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
   match k:
     case 0n:
@@ -2854,6 +2954,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
             hb.tell.user(s, "/speed takes one of " ++ T.tx.join(Em.em.speeds(), ", ") ++ " (or next)"))))
     case 22n:
       hb.rd.cmd(s, rest)
+    case 23n:
+      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/fresh needs one: /fresh <task>."), hb.fresh.cmd(s, rest))
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 

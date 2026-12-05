@@ -2,6 +2,30 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.33.0 (2026-12-04)
+
+- Fresh agents (the user, 12-04: "I want to be able to spawn subagents
+  with no extra context other than something explicitly given. Make a
+  command for that too. This subagent should act like a brand new mugen
+  with no transcript history and also should fold into the general mugen
+  parent's history"), as telomare-laws' implementer was started, sealed
+  off with only the laws and a brief. `/fresh TASK` starts one on the
+  user's words, at once; mugen starts them by its tool `spawn` with
+  `fresh: true`. A fresh agent's call has a system prompt of its own (a
+  new mugen, its task all it is given: no view's doc, none of the user's
+  instructions, `MUGEN_RULES`), the devices, and its own log (its first
+  note `fresh subagent`, then its task); no view. Its tools: the kit, the
+  web search, and `zoom` on its own chat only; the hub refuses its zoom of
+  the view or another agent, and its `date`. It starts at once (no wait on
+  summaries), and stays fresh when told more (`tell`) or after a restart
+  (its log's first note says so). It folds into the chat as any agent:
+  its log in `docs/agent/NAME.jsonl`, its tab, `zoom("NAME")`, its report a
+  message that starts mugen's turn; `/fresh` also leaves a note in the
+  chat, who started it and on what. Clean context, not a sandbox: its
+  shell runs as the user. (Hub.bend `hb.fresh.*`, `hb.agent.*`, the agent's
+  `clean`; Tools.bend `tl.fresh`; scenarios `fresh`, `fresh-cmd`,
+  `fresh-tell`.)
+
 ## 0.32.0 (2026-12-01)
 
 - No more freeze in a search (the user, 12-01: "I had to kill mugen because

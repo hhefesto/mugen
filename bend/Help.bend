@@ -111,6 +111,7 @@ def hl.agents() -> String:
     "- A click on a tab, or `M-←` and `M-→`, shows only that one's blocks; `all` shows the whole chat again.",
     "- An agent's tab shows its whole log, read as the tab opens, so `Home` there reaches its first message however long it ran.",
     "- Each agent's report comes back to the chat as a block of its own.",
+    "- `/fresh TASK` starts a fresh agent on TASK, at once: a new mugen with no chat behind it, which sees nothing of this chat (no view, no memories, not your instructions in `MUGEN_RULES`), only TASK and the devices; put in TASK all it needs (the text, the files and paths to use). The chat notes that you started it, its whole chat stays in its tab and log, and its report comes back as any agent's does, a message that starts mugen's turn. mugen starts such agents too (its tool `spawn` with `fresh`) when a task must not lean on the chat.",
     "- `/stop NAME` stops one agent; `C-g` stops them all with the turn."])
 
 def hl.shell() -> String:
@@ -141,6 +142,7 @@ def hl.commands() -> String:
     "- `/help [TOPIC]`: this help, all of it, or one topic alone; `M-?`",
     "- `/version`: which mugen this is, as `mugen --version` says",
     "- `/remind WHEN TEXT`: a reminder: TEXT comes back at WHEN as mugen's own message, which starts a turn; `/remind` alone lists them, `/remind cancel N` drops one (`/help remind`)",
+    "- `/fresh TASK`: a fresh agent on TASK, which sees nothing of the chat, only TASK; its report comes back to the chat (`/help agents`)",
     "- `/ana TASK`: your own model, ana, works on the task in this directory: `ana-mugen` runs like a `!` command, her session is its output, `/stop !` cuts it",
     "- `/restart`: leave, and start mugen again at once (after a rebuild, the new one), in the same place, with the same chat",
     "- `/quit`: leave; `Esc Esc`, `C-d`, or `C-c` on an empty input",

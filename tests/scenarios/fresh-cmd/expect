@@ -1,0 +1,14 @@
+user: the secret is PARENTMARK-7731
+unii: Noted.
+[/fresh needs one: /fresh <task>.]
+[@AGENT1@] note: fresh subagent
+[@AGENT1@] user: count to three, then say EXPLICITMARK-42
+note: The user started @AGENT1@, a fresh agent (/fresh): it sees nothing of this chat, only its task, which is:
+
+count to three, then say EXPLICITMARK-42
+[@AGENT1@] unii: one, two, three, EXPLICITMARK-42
+work: [@AGENT1@]
+one, two, three, EXPLICITMARK-42
+
+Full chat: zoom("@AGENT1@")
+unii: The fresh agent counted.

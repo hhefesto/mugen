@@ -1,0 +1,32 @@
+#!/bin/sh
+set -e
+d="$1"
+name=$(ls "$d/docs/agent" | head -1 | sed "s/.jsonl$//")
+test -n "$name"
+# its log: a fresh agent, its task, then its reply
+jq -s -e '.[0].kind == "note" and .[0].text == "fresh subagent" and .[1].kind == "user" and .[1].text == "count to three, then say EXPLICITMARK-42" and .[-1].kind == "unii"' "$d/docs/agent/$name.jsonl" > /dev/null
+# the chat's call that spawned it had the secret in its view, and the
+# user's instructions in its system prompt
+p=$(grep -l '"fresh":true' log/*.json | head -1)
+jq -e '(.body.system | tostring | contains("RULESMARK-5150")) and (.body.messages[0].content | tostring | contains("0+1|user: the secret is PARENTMARK-7731"))' "$p" > /dev/null
+# every call of the fresh agent: its own system prompt, without the user's
+# instructions; none of the chat (no view, no secret); its task; its tools
+# (the web search too, on the API)
+n=0
+for a in $(grep -l "You are a subagent of mugen, started fresh" log/*.json); do
+  n=$((n + 1))
+  jq -e '(.body.system | tostring | contains("RULESMARK") | not)
+    and (.body.messages | tostring | contains("PARENTMARK") | not)
+    and (.body.messages | tostring | contains("<chat>") | not)
+    and (.body.messages[0].content | length == 2)
+    and (.body.messages[0].content[0].text | startswith("Devices open now:"))
+    and (.body.messages[0].content[1].text == "0|note: fresh subagent\n\n1|user: count to three, then say EXPLICITMARK-42")
+    and ([.body.tools[].name] - ["web_search"] == ["zoom", "shell", "read", "write", "edit"])' "$a" > /dev/null
+done
+test "$n" -ge 1
+# its report in the chat, as a message of its own
+grep -q "\"kind\":\"work\",\"text\":\"\[$name\]\\\\none, two, three, EXPLICITMARK-42" "$d/main/"*.jsonl
+grep -q "The helper counted." "$d/main/"*.jsonl
+# and the chat's next call reads it
+r=$(grep -l "You are mugen" log/*.json | xargs grep -l "\[$name\]\\\\none, two, three, EXPLICITMARK-42" | head -1)
+test -n "$r"

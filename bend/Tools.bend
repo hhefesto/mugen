@@ -55,11 +55,16 @@ def tl.own() -> List<&2, J.Json>:
       [J.JKv{"id", J.JObj{[J.JKv{"type", J.JArr{[J.JStr{"integer"}, J.JStr{"string"}]}}]}}, J.JKv{"n", tl.ty("integer")}, J.JKv{"at", tl.ty("integer")}], ["id"]),
     tl.spec("date", "The date and time of message id.", [J.JKv{"id", tl.ty("integer")}], ["id"])]
 
+# spawn's `fresh`, as the model reads it
+def tl.fresh.info() -> String:
+  "true: start each one fresh, as a new mugen with no chat behind it: it sees neither the view nor the user's instructions, only its task (and the devices), so put in the task all it needs (the text, the files and paths to use). Its report reaches you as any subagent's does."
+
 # the master's (BOSS)
 def tl.boss() -> List<&2, J.Json>:
   [tl.spec("spawn", "Start one subagent per task, in parallel, and return their names at once. Each one's report reaches you as a message \"[Name] report\" when it finishes. A subagent sees the view and the user's instructions, but knows what you want only from its task.",
       [J.JKv{"tasks", J.JObj{[J.JKv{"type", J.JStr{"array"}}, J.JKv{"items", tl.ty("string")}]}},
-        J.JKv{"effort", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(tl.efforts())}}, J.JKv{"description", J.JStr{"How hard they think; by default, as hard as you."}}]}}], ["tasks"]),
+        J.JKv{"effort", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(tl.efforts())}}, J.JKv{"description", J.JStr{"How hard they think; by default, as hard as you."}}]}},
+        J.JKv{"fresh", J.JObj{[J.JKv{"type", J.JStr{"boolean"}}, J.JKv{"description", J.JStr{tl.fresh.info()}}]}}], ["tasks"]),
     tl.spec("tell", "Send a message to an agent (a subagent or a computer task), by name. One at work reads it between its tool calls, and its report answers it; an idle one goes on from its chat, and its reply reaches you as a message \"[Name] reply\".",
       [J.JKv{"name", tl.ty("string")}, J.JKv{"message", tl.ty("string")}], ["name", "message"]),
     tl.spec("remind", "Set yourself a reminder: at the time at, text comes back to you as a message \"(mugen, not the user) Reminder #N ...\" that starts a turn (or reaches the running one between its tool calls); it outlives a restart of mugen. at: \"+90m\", \"2h\", \"1d\", \"30s\" (from now), \"HH:MM\" (the next one), or \"YYYY-MM-DD HH:MM\", \"MM-DD HH:MM\" (local time). cancel: a reminder's number, to drop it. With neither, it lists the reminders set (the user's own too: /remind).",
@@ -108,6 +113,11 @@ def tl.plan() -> List<&2, J.Json>:
 # a subagent's: OWN and the kit
 def tl.sub(+who: String) -> List<&2, J.Json>:
   List.append(&2, J.Json, tl.own(), tl.kit(who))
+
+# a fresh agent's (spawn's `fresh`): zoom, on its own chat only, and the kit
+def tl.fresh(+who: String) -> List<&2, J.Json>:
+  tl.spec("zoom", "Give your own whole chat (id: your name, \"" ++ who ++ "\"). A long text comes in pages from character at, saying where to go on. You have no view, and no other chat is yours to read.",
+    [J.JKv{"id", tl.ty("string")}, J.JKv{"at", tl.ty("integer")}], ["id"]) <> tl.kit(who)
 
 # Running ---------------------------------------------------------------------
 #

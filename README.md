@@ -301,10 +301,32 @@ Commands:
   gives it the code its page shows).
 - `/restart`: leave, and start mugen again at once in the same terminal
   with the same chat (after a rebuild, the new mugen).
+- `/fresh TASK`: a fresh agent on the task, at once (below, Fresh agents).
 - `/ana TASK`: ana, the model you train, works on the task in this directory.
   `ana-mugen` (from ana's flake, on your PATH) runs like a `!` command, her
   session comes back as its output, and `/stop !` cuts it.
 - `/status`, `/mouse`, `/tree`, `/export`, `/quit`.
+
+**Fresh agents.** A subagent sees the view (the chat's summaries) and
+your instructions (`MUGEN_RULES`). A *fresh* agent sees neither: it is a
+new mugen with no chat behind it, which knows only what its task says and
+hands it (the text, the files and paths it names), so nothing in the chat
+can steer its work. `/fresh TASK` starts one on your words, and mugen
+starts them by its tool `spawn` with `fresh: true` (`{"tasks": [...],
+"fresh": true}`). Its call gets a system prompt of its own (no view's
+doc, none of your instructions), the devices, and its own log, which
+begins `0|note: fresh subagent` and `1|user: TASK`; its tools are the
+kit (`shell`, `read`, `write`, `edit`), the web search, and `zoom` on
+its own chat only (a zoom of the view or of another agent, or a `date`,
+is refused). It starts at once, waiting on no summaries. Its history
+folds into the chat as any agent's: its log is
+`~/.mugen/docs/agent/NAME.jsonl` (its tab, and `zoom("NAME")` from
+mugen), `/fresh` leaves a note in the chat saying you started it and
+on what, and its report comes back as a message (`[NAME] ...`) that
+starts mugen's turn; `tell` reaches it as any agent, and it stays
+fresh after a restart (its log's first note says so). It is clean
+context, not a sandbox: its shell runs as you, so its task should name
+what it may read.
 
 For [mugen-web](https://github.com/hhefesto/mugen-web) (the chat in a
 browser) and Emacs, mugen writes its state beside the log, in

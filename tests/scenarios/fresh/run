@@ -1,0 +1,9 @@
+#!/bin/sh
+# spawn with `fresh`: the agent starts at once, as a new mugen. Its call
+# sees none of the chat (the user's first message, in the view by then),
+# nor the user's instructions (rules.md), only its task and the devices;
+# its zoom and date reach no chat but its own; its report comes back into
+# the chat (check)
+mkdir -p "$MUGEN_DIR"
+printf 'Always mention RULESMARK-5150.\n' > "$MUGEN_DIR/rules.md"
+( echo "the secret is PARENTMARK-7731"; sleep 2; echo "ask a fresh helper" ) | timeout 120 "$MUGEN"
