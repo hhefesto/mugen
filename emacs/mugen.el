@@ -2,7 +2,7 @@
 
 ;; Copyright 2026 hhefesto
 ;; Author: hhefesto
-;; Version: 0.33.0
+;; Version: 0.34.0
 ;; Package-Requires: ((emacs "28.1"))
 ;; Keywords: tools, convenience
 ;; URL: https://github.com/hhefesto/mugen

@@ -21,6 +21,7 @@ first: each says what it owns.
 | `Ev`, `Tools`, `Diff`, `Agent` | events to the hub; local tools; unified diffs; the tool loop (`ag.api.run`), or Claude Code's call (`ag.cc.run`) |
 | `Hub`, `Term`, `Main` | the chat (Server.ts Chat); the terminal off the full screen (lines, pipes); settings from the environment |
 | `Keys`, `Edit`, `Pretty`, `Screen` | the full screen: raw keys (Shift-Enter, pastes, the mouse); the input, emacs keys and history; entries as rows (tool blocks, diffs, markdown); the screen itself |
+| `Ask` | mugen's questions (pure), as mugen-app finds them: which lines of an answer ask, the answers they offer, their quotes (`> ` and the question), what an answer does to the input; Screen's Questions finds the line a click or copy mode's point is on |
 | `Spell` | the input's spellcheck (pure): its words, `hunspell -a`'s answer, the underline, the box, the fixes, your words (`~/.hunspell_en_US`); Screen runs hunspell and reads and writes the file |
 | `Help` | `/help`'s pages (markdown): the whole help, or one of its topics; the hub shows them |
 | `Emacs` | what an Emacs asks (`run/emacs/in/*.json`: a message, a stop, the velocity, emacs mode's drafts), read and deleted; the velocity's round (Shift-Tab); the hub's watch hands the asks to the screen (`sc.em.*`, emacs mode) |
@@ -46,6 +47,11 @@ first: each says what it owns.
 - `help`: every command Tab completes and every key the screen takes is
   named in Help.bend's pages, and `/help` alone has every topic in full
   (`bend/tests/HelpCheck.bend`). A new key or command needs its line there.
+- `ask`: Ask.bend (`bend/tests/AskCheck.bend`): which lines of an answer
+  are questions and which the answers they offer, found from the line as
+  the screen draws it; their quotes; an answer put in, replaced, taken
+  back. `copy` has the screen's side (a line's wrapped rows joined, the
+  keys, M-p and M-n's walk).
 - `agy`: Agy.bend (`bend/tests/AgyCheck.bend`): agy's events read as
   Claude Code's (headless mode's own examples, our tools and agy's, errors
   and their status), a message as agy takes it, its arguments (the key's

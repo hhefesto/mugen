@@ -2,6 +2,27 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.34.0 (2026-12-05)
+
+- mugen's questions quoted into the input, as mugen-app does (the user,
+  12-05: "In mugen (terminal version) I want to be able to navigate to a
+  question (either with point or a mouse click) and have that question be
+  quoted in the edit text box for an easy copy-paste substitute. Similar to
+  what mugen-app already does."). A question is found as mugen-app finds
+  it: a paragraph (or a list's item) of an answer, outside code, ending in
+  `?`; it offers the items of the list under it (2 to 9), else `Yes` and
+  `No` when it asks leave. A click on one of its lines puts its quote in
+  the input (`> ` and the question, white space squashed, cut to 200
+  characters: mugen-app's), the cursor on the line under it; a click on an
+  answer it offers puts the quote and that answer, again takes them back;
+  a quote already there keeps what is written under it. `M-q` goes into
+  copy mode on the nearest question above; in copy mode `M-p` and `M-n`
+  (`M-Up`, `M-Down`, `M-{`, `M-}`) go to the question before and after,
+  `Enter` with no region (or `>`) quotes the point's, `1` to `9` put the
+  answer of that number, `0` the quote alone, and copy mode ends.
+  `bend/Ask.bend` (pure, `ak.`), the screen's Questions; checks `ask`
+  (bend/tests/AskCheck.bend) and more cases in `copy`.
+
 ## 0.33.0 (2026-12-04)
 
 - Fresh agents (the user, 12-04: "I want to be able to spawn subagents

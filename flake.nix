@@ -152,6 +152,7 @@
           remindcheck = bendBinary pkgs "remindcheck" "tests/RemindCheck.bend";
           agycheck = bendBinary pkgs "agycheck" "tests/AgyCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
+          askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
           # the tools around the sources, in Bend (bend/tools): Prompts.bend
           # from the pinned UniiChat, defs put before their callers, `+`
           # marks where the checker asks (with the pinned bend on its PATH)
@@ -336,6 +337,14 @@
           # region and its text, the view, the edges' scroll, its keys
           copy = pkgs.runCommand "copy" { } ''
             ${self.packages.${system}.copycheck}/bin/copycheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # mugen's questions (bend/tests/AskCheck.bend): which lines of an
+          # answer ask and which answers they offer, their quotes, and what
+          # an answer does to the input
+          ask = pkgs.runCommand "ask" { } ''
+            ${self.packages.${system}.askcheck}/bin/askcheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

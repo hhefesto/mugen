@@ -11,6 +11,7 @@ import ./Spell.bend as Sp
 import ./Store.bend as St
 import ./Emacs.bend as Em
 import ./Clock.bend as C
+import ./Ask.bend as Ak
 
 # Screen: mugen on a terminal, full screen. One computation owns the
 # terminal: it reads the keys (raw mode), draws the chat, and sends the
@@ -164,9 +165,10 @@ type sc.Em is Data:
 # began (top down, SGR in them) and how many; the first one shown; the
 # point (row and column, from 0) and the column C-n and C-p keep; the mark
 # (set, its row and column); the mouse's left button held, and the screen
-# row it was last at (past the chat's top or bottom, a tick scrolls)
+# row it was last at (past the chat's top or bottom, a tick scrolls); the
+# ids of the blocks on its rows (top down: where its questions are)
 type sc.Cp is Data:
-  sc.Cp{on: Bool, rows: List<&2, String>, n: U32, top: U32, py: U32, px: U32, gx: U32, mk: Bool, my: U32, mx: U32, drag: Bool, dy: U32}
+  sc.Cp{on: Bool, rows: List<&2, String>, n: U32, top: U32, py: U32, px: U32, gx: U32, mk: Bool, my: U32, mx: U32, drag: Bool, dy: U32, ids: List<&2, U32>}
 
 type sc.S is Data:
   sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp, em: sc.Em, cp: sc.Cp}
@@ -1733,89 +1735,89 @@ def sc.clip.took(+to: String) -> Bool:
 # chat stays scrolled where the point was.
 
 def sc.cp.none() -> sc.Cp:
-  sc.Cp{False{}, [], 0, 0, 0, 0, 0, False{}, 0, 0, False{}, 0}
+  sc.Cp{False{}, [], 0, 0, 0, 0, 0, False{}, 0, 0, False{}, 0, []}
 
 def sc.cp.on(c: sc.Cp) -> Bool:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       on
 
 def sc.cp.rows(c: sc.Cp) -> List<&2, String>:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       rs
 
 def sc.cp.n(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       n
 
 def sc.cp.top(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       tp
 
 def sc.cp.py(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       py
 
 def sc.cp.px(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       px
 
 def sc.cp.gx(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       gx
 
 def sc.cp.mk(c: sc.Cp) -> Bool:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       mk
 
 def sc.cp.my(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       my
 
 def sc.cp.mx(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       mx
 
 # the left button held (a press in copy mode, not let go yet)
 def sc.cp.held(c: sc.Cp) -> Bool:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       dr
 
 def sc.cp.dy(c: sc.Cp) -> U32:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
       dy
 
 # the point at row y, column x; gx2 the column C-n and C-p keep
 def sc.cp.to(c: sc.Cp, +y: U32, +x: U32, +gx2: U32) -> sc.Cp:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
-      sc.Cp{on, rs, n, tp, y, x, gx2, mk, my, mx, dr, dy}
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
+      sc.Cp{on, rs, n, tp, y, x, gx2, mk, my, mx, dr, dy, ci}
 
 def sc.cp.with.top(c: sc.Cp, +t2: U32) -> sc.Cp:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
-      sc.Cp{on, rs, n, t2, py, px, gx, mk, my, mx, dr, dy}
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
+      sc.Cp{on, rs, n, t2, py, px, gx, mk, my, mx, dr, dy, ci}
 
 def sc.cp.with.mark(c: sc.Cp, +on2: Bool, +y: U32, +x: U32) -> sc.Cp:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
-      sc.Cp{on, rs, n, tp, py, px, gx, on2, y, x, dr, dy}
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
+      sc.Cp{on, rs, n, tp, py, px, gx, on2, y, x, dr, dy, ci}
 
 def sc.cp.with.held(c: sc.Cp, +d: Bool, +y: U32) -> sc.Cp:
   match c:
-    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy}:
-      sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, d, y}
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
+      sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, d, y, ci}
 
 # the last row
 def sc.cp.last(+c: sc.Cp) -> U32:
@@ -1954,7 +1956,7 @@ def sc.cp.shown(+c: sc.Cp, +t: U32) -> List<&2, String>:
 # same, the point at the start of the last row shown
 def sc.cp.begin.of(+g: sc.G, +off: U32, +t: U32) -> sc.Cp:
   +n = sc.g.k(g)
-  sc.Cp{True{}, sc.g.rows(g), n, (n - U32.min(n, (off + t : U32)) : U32), (n - U32.min(n, (off + 1 : U32)) : U32), 0, 0, False{}, 0, 0, False{}, 0}
+  sc.Cp{True{}, sc.g.rows(g), n, (n - U32.min(n, (off + t : U32)) : U32), (n - U32.min(n, (off + 1 : U32)) : U32), 0, 0, False{}, 0, 0, False{}, 0, sc.g.ids(g)}
 
 # the screen's row y (from 1) as a row of the copy's (t rows shown)
 def sc.cp.at.y(+c: sc.Cp, +y: U32, +t: U32) -> U32:
@@ -1986,7 +1988,7 @@ def sc.cp.wheel.of(+c: sc.Cp, +up: Bool, +t: U32) -> sc.Cp:
   sc.cp.to(sc.cp.with.top(c, tp2), y, U32.min(sc.cp.gx(c), sc.cp.wd(c, y)), sc.cp.gx(c))
 
 def sc.cp.hint() -> String:
-  P.pp.paint("1;36", "copy mode") ++ P.pp.paint("2", " \u{b7} move as in Emacs (C-n C-p C-f C-b M-f M-b C-a C-e C-v M-v M-< M->) \u{b7} C-SPC the mark \u{b7} M-w copies \u{b7} C-g the mark off \u{b7} q leaves")
+  P.pp.paint("1;36", "copy mode") ++ P.pp.paint("2", " \u{b7} move as in Emacs (C-n C-p C-f C-b M-f M-b C-a C-e C-v M-v M-< M->) \u{b7} C-SPC the mark \u{b7} M-w copies \u{b7} C-g the mark off \u{b7} M-p M-n a question, Enter quotes it \u{b7} q leaves")
 
 def sc.cursor(+r: U32, +c: U32) -> String:
   "\u{1B}[" ++ U32.show(r) ++ ";" ++ U32.show((c + 1 : U32)) ++ "H"
@@ -3339,6 +3341,8 @@ def sc.key.k(key: K.ky.Key, +find: Bool, +empty: Bool, +back: Bool, +tabs: Bool,
       35n
     case K.ky.Meta{101}:
       36n
+    case K.ky.Meta{113}:
+      40n
     case K.ky.Ctrl{64}:
       Bool.pick(Nat, Bool.and(empty, Bool.not(find)), 39n, 0n)
     case K.ky.Meta{+c}:
@@ -3387,13 +3391,201 @@ def sc.drag(+s: sc.S, +x: U32, +y: U32) -> sc.S:
 def sc.up.k(+z: sc.Sel) -> Nat:
   Bool.pick(Nat, sc.sel.on(z), Bool.pick(Nat, sc.sel.moved(z), 2n, 1n), 0n)
 
-# a click: on the pinned prompt (1) it scrolls there, else it folds
+# the room for the chat, as last drawn
+def sc.cp.room(+s: sc.S) -> U32:
+  +h = sc.h(s)
+  +l = sc.tm.low(sc.tm(s))
+  Bool.pick(U32, U32.is_gt(h, l), (h - l : U32), 1)
+
+# Questions -----------------------------------------------------------------------
+#
+# mugen's questions in its answers, quoted into the input to be answered
+# under, as mugen-app does (the user, 12-05: "In mugen (terminal version) I
+# want to be able to navigate to a question (either with point or a mouse
+# click) and have that question be quoted in the edit text box for an easy
+# copy-paste substitute. Similar to what mugen-app already does."; Ask.bend
+# finds them, and what an answer does to the input). A click on a line of a
+# question puts its quote in the input ("> " and the question, mugen-app's),
+# the cursor on the line under it, where the answer goes; a click on an
+# answer it offers (an item of the list under it) puts the quote and that
+# answer, and the same click again takes them back out. In copy mode the
+# point does it: M-p and M-n (M-Up, M-Down, M-{, M-}) take it to the
+# question before and after, Enter (with no region) or > quotes the one it
+# is on (or puts the answer it is on), 1 to 9 put the answer of that number,
+# 0 the quote alone; each leaves copy mode, for the answer to be written.
+# M-q goes into copy mode on the nearest question above.
+
+# the ids of the blocks on the copy's rows
+def sc.cp.ids(c: sc.Cp) -> List<&2, U32>:
+  match c:
+    case sc.Cp{on, rs, n, tp, py, px, gx, mk, my, mx, dr, dy, ci}:
+      ci
+
+# the block of this id, if the chat has it (a loop, the first kept)
+def sc.blk.by(bs: List<&2, sc.Blk>, +id: U32, +got: Maybe<&2, sc.Blk>) -> Maybe<&2, sc.Blk>:
+  match bs:
+    case []:
+      got
+    case +b <> rest:
+      sc.blk.by(rest, id, Bool.pick(Maybe<&2, sc.Blk>, Bool.and(Maybe.is_none(&2, sc.Blk, got), U32.is_eq(sc.blk.id(b), id)), Some{b}, got))
+
+# whether it is an answer (mugen's, or an agent's): where questions are
+def sc.ak.ans(m: Maybe<&2, sc.Blk>) -> Bool:
+  match m:
+    case None{}:
+      False{}
+    case Some{b}:
+      String.eq(sc.blk.kind(b), "unii")
+
+# a row's wrap (sc.wrap.go): 0 a line of its own, else it goes on the row before
+def sc.ak.wk(r: String) -> Nat:
+  sc.wr.k(sc.wrap.go(r, ""))
+
+def sc.ak.id1(ds: List<&2, U32>) -> U32:
+  match ds:
+    case []:
+      0
+    case i <> t:
+      i
+
+# how many rows up from row r its line began (rs and is from row r up: on,
+# still in the line)
+def sc.ak.up(rs: List<&2, String>, ds: List<&2, U32>, on: Bool, +id: U32, +c: Nat) -> Nat:
+  match rs ds on:
+    case Con{x, t} Con{i, +u} True{}:
+      +go = Bool.and(Bool.not(Nat.is_eq(sc.ak.wk(x), 0n)), U32.is_eq(sc.ak.id1(u), id))
+      sc.ak.up(t, u, go, id, Bool.pick(Nat, go, 1n+c, c))
+    case _ _ _:
+      c
+
+# a row's text as the line has it: past the prefix of a row it wrapped onto
+def sc.ak.piece(+r: String) -> String:
+  P.pp.snd(P.pp.take(P.pp.clean(r), sc.wr.pw(sc.wrap.go(r, ""))))
+
+# whether the next row goes on the line: it wraps, and is of its block
+def sc.ak.goes(rs: List<&2, String>, ds: List<&2, U32>, +id: U32) -> Bool:
+  match rs ds:
+    case Con{x, t} Con{i, u}:
+      Bool.and(Bool.not(Nat.is_eq(sc.ak.wk(x), 0n)), U32.is_eq(i, id))
+    case _ _:
+      False{}
+
+# the line from its first row down, its rows joined (on: still in it)
+def sc.ak.down(rs: List<&2, String>, ds: List<&2, U32>, on: Bool, +id: U32, +acc: String) -> String:
+  match rs ds on:
+    case Con{x, +t} Con{i, +u} True{}:
+      sc.ak.down(t, u, sc.ak.goes(t, u, id), id, acc ++ " " ++ sc.ak.piece(x))
+    case _ _ _:
+      acc
+
+# a line of the chat: its block's id, its rows joined
+type sc.Ln is Data:
+  sc.Ln{id: U32, text: String}
+
+def sc.ak.line.text(l: sc.Ln) -> String:
+  match l:
+    case sc.Ln{id, t}:
+      t
+
+# the line row r (from 0) is on, of the rows (top down) and their blocks' ids
+def sc.ak.line(+rs: List<&2, String>, +ds: List<&2, U32>, +r: Nat) -> sc.Ln:
+  +id = Maybe.default(&2, U32, List.get(&2, U32, ds, r), 0)
+  +k = Nat.add(r, 1n)
+  +up = sc.ak.up(List.reverse(&2, String, List.take(&2, String, rs, k)), List.reverse(&2, U32, List.take(&2, U32, ds, k)), True{}, id, 0n)
+  +s0 = Nat.sub(r, up)
+  sc.Ln{id, sc.ak.down(List.drop(&2, String, rs, s0), List.drop(&2, U32, ds, s0), True{}, id, "")}
+
+def sc.ak.hit.in(ans: Bool, m: Maybe<&2, sc.Blk>, +line: String) -> Maybe<&2, Ak.ak.Hit>:
+  match ans m:
+    case True{} Some{+b}:
+      Ak.ak.find(sc.blk.text(b), sc.blk.who(b), line)
+    case _ _:
+      None{}
+
+# the question a line of the chat is of, or offers, if any
+def sc.ak.hit(ln: sc.Ln, +bs: List<&2, sc.Blk>) -> Maybe<&2, Ak.ak.Hit>:
+  match ln:
+    case sc.Ln{id, +text}:
+      +m = sc.blk.by(bs, id, None{})
+      sc.ak.hit.in(sc.ak.ans(m), m, text)
+
+def sc.ak.hit.k(m: Maybe<&2, Ak.ak.Hit>) -> Nat:
+  match m:
+    case None{}:
+      10n
+    case Some{h}:
+      Ak.ak.hit.k(h)
+
+# the input set as an answer leaves it (C-/ undoes it, as one change)
+def sc.ak.set(+s: sc.S, +x: Ak.ak.Ed) -> sc.S:
+  +e0 = sc.ed(s)
+  +t = Ak.ak.ed.text(x)
+  +at = Ak.ak.ed.at(x)
+  sc.with.ed(s, D.ed.changed.on(True{}, e0, D.ed.with(e0, String.reverse(String.take(t, at)), String.drop(t, at)), 0n, False{}))
+
+# what an answer put in says under the chat
+def sc.ak.said(+a: String, +q: String, +t: String) -> String:
+  Bool.pick(String, String.is_empty(a), P.pp.paint("1;36", "quoted") ++ P.pp.paint("2", " \u{b7} write your answer under the quote, Enter sends it"),
+    Bool.pick(String, String.contains(t, q), P.pp.paint("1;36", "answered \u{ab}" ++ a ++ "\u{bb}") ++ P.pp.paint("2", " \u{b7} under its quote; Enter sends it"),
+      P.pp.paint("2", "\u{ab}" ++ a ++ "\u{bb} taken back, and its quote")))
+
+def sc.ak.give(m: Maybe<&2, String>, +s: sc.S, +h: Ak.ak.Hit, +k: Nat) -> sc.S:
+  match m:
+    case None{}:
+      sc.dirty(sc.with.hint(s, P.pp.paint("1;33", "the question offers no answer " ++ Nat.show(k))), 1)
+    case Some{+a}:
+      +q = Ak.ak.hit.quote(h)
+      +x = Ak.ak.answer(q, a, D.ed.text(sc.ed(s)))
+      sc.dirty(sc.with.hint(sc.ak.set(s, x), sc.ak.said(a, q, Ak.ak.ed.text(x))), 2)
+
+def sc.ak.put.go(em: Bool, +s: sc.S, +h: Ak.ak.Hit, +k: Nat) -> sc.S:
+  match em:
+    case True{}:
+      sc.dirty(sc.with.hint(s, P.pp.paint("1;33", "Emacs writes the input now: M-e takes it back, then quote")), 1)
+    case False{}:
+      sc.ak.give(Ak.ak.pick(h, k), s, h, k)
+
+# a question's answer (k from 1; 0 the quote alone) put in the input
+def sc.ak.put(+s: sc.S, +h: Ak.ak.Hit, +k: Nat) -> sc.S:
+  sc.ak.put.go(sc.emacs(s), s, h, k)
+
+# A click on the chat's row y: on a question's line, or an answer's it
+# offers, in an answer of mugen's, its quote (and that answer) into the
+# input; else as ever (a block opened or folded). The chat's rows are
+# gathered whole, as copy mode does, so a line wrapped past the screen's
+# edge is read whole.
+def sc.click.ask.at(m: Maybe<&2, Ak.ak.Hit>, +s: sc.S, +y: U32) -> sc.S:
+  match m:
+    case None{}:
+      sc.click(s, y)
+    case Some{+h}:
+      sc.ak.put(s, h, Ak.ak.hit.k(h))
+
+def sc.click.ask.on(on: Bool, +s: sc.S, +y: U32) -> sc.S:
+  match on:
+    case False{}:
+      sc.click(s, y)
+    case True{}:
+      +focus = sc.focus(s)
+      +g = sc.gather(sc.vw(s), True{}, sc.shows.head(sc.vw(s), focus), sc.top(), 0, [], [], sc.w(s), sc.home(s), focus)
+      +t = sc.cp.room(s)
+      +r = sc.cp.at.y(sc.cp.begin.of(g, sc.off(s), t), y, t)
+      +bs = sc.g.bs(g)
+      sc.click.ask.at(sc.ak.hit(sc.ak.line(sc.g.rows(g), sc.g.ids(g), U32.to_nat(r)), bs), sc.with.vw(s, bs), y)
+
+def sc.click.ask(+s: sc.S, +y: U32) -> sc.S:
+  +id = Maybe.default(&2, U32, List.get(&2, U32, sc.tr.ids(sc.tr(s)), U32.to_nat((y - U32.min(y, 1) : U32))), 0)
+  +on = Bool.and(Bool.and(U32.is_gt(y, 0), U32.is_le(y, sc.cp.room(s))), sc.ak.ans(sc.blk.by(sc.vw(s), id, None{})))
+  sc.click.ask.on(on, s, y)
+
+# a click: on the pinned prompt (1) it scrolls there; on a question of
+# mugen's, it is quoted in the input (see Questions); else it folds
 def sc.click.at(k: Nat, +s: sc.S, +y: U32) -> sc.S:
   match k:
     case 1n:
       sc.to.pin(s)
     case _:
-      sc.click(s, y)
+      sc.click.ask(s, y)
 
 # what a copy says under the chat, from where sc.clip put it (x X's
 # clipboard, t tmux's buffer, o the terminal's by OSC 52, none nowhere; v
@@ -3793,12 +3985,6 @@ def sc.sel.y0(z: sc.Sel) -> U32:
     case sc.Sel{on, mv, x0, y0, x1, y1, rs, pn}:
       y0
 
-# the room for the chat, as last drawn
-def sc.cp.room(+s: sc.S) -> U32:
-  +h = sc.h(s)
-  +l = sc.tm.low(sc.tm(s))
-  Bool.pick(U32, U32.is_gt(h, l), (h - l : U32), 1)
-
 # copy mode begun: the chat's rows, all of them drawn (the blocks drawn on
 # the way kept so), as the screen shows them now
 def sc.cp.begin(+s: sc.S) -> sc.S:
@@ -3889,11 +4075,158 @@ def sc.drag.out(+s: sc.S, +x: U32, +y: U32) -> sc.S:
   +out = Bool.and(sc.sel.on(z), Bool.or(U32.is_le(y, 1), U32.is_gt(y, sc.cp.room(s))))
   Bool.pick(sc.S, out, sc.cp.from.sel(s, z, x, y), sc.drag(s, x, y))
 
+# Questions in copy mode (see Questions) ----------------------------------------
+
+# copy mode: the question of the point's line, if any
+def sc.cp.ak(+s: sc.S) -> Maybe<&2, Ak.ak.Hit>:
+  +c = sc.cp(s)
+  sc.ak.hit(sc.ak.line(sc.cp.rows(c), sc.cp.ids(c), U32.to_nat(sc.cp.py(c))), sc.vw(s))
+
+# Enter or > (own: the line's own, the quote or the answer it is) or a
+# digit k, on the point's line: put in, and copy mode left; on no question,
+# copy mode stays, and says so
+def sc.cp.ak.go(m: Maybe<&2, Ak.ak.Hit>, +s: sc.S, +k: Nat, +own: Bool) -> sc.S:
+  match m:
+    case None{}:
+      sc.dirty(sc.with.hint(s, P.pp.paint("1;33", "no question of mugen's at the point") ++ P.pp.paint("2", " \u{b7} M-p and M-n go to one")), 1)
+    case Some{+h}:
+      sc.ak.put(sc.cp.leave(s), h, Bool.pick(Nat, own, Ak.ak.hit.k(h), k))
+
+def sc.cp.ak.key(+s: sc.S, +k: Nat, +own: Bool) -> sc.S:
+  sc.cp.ak.go(sc.cp.ak(s), s, k, own)
+
+# Enter in copy mode: the region copied; none, the point's question quoted
+def sc.cp.ak.enter(empty: Bool, +s: sc.S) -> IO(sc.S):
+  match empty:
+    case True{}:
+      IO.pure(sc.S, sc.cp.ak.key(s, 0n, True{}))
+    case False{}:
+      sc.cp.copy(s, True{})
+
+# a key's character (0 none)
+def sc.key.char(key: K.ky.Key) -> U32:
+  match key:
+    case K.ky.Char{c}:
+      c
+    case _:
+      0
+
+def sc.ak.none() -> U32:
+  4294967295
+
+# a line read that may be one: where it begins, if it is a question's (and
+# not an answer it offers)
+def sc.ak.judge(on: Bool, +bs: List<&2, sc.Blk>, +at: U32, +id: U32, +text: String, +got: U32) -> U32:
+  match on:
+    case True{}:
+      Bool.pick(U32, Nat.is_eq(sc.ak.hit.k(sc.ak.hit(sc.Ln{id, text}, bs)), 0n), at, got)
+    case False{}:
+      got
+
+# M-n's walk down the copy's rows from the one after the point's, a line at
+# a time (the line being read: its first row at, its block, its text so
+# far; the point's own line, begun at py, never counts): the first row of
+# the first question's line, none (sc.ak.none) if none. Only the rows
+# between the point and the question are read.
+def sc.ak.scan(rs: List<&2, String>, ds: List<&2, U32>, go: Bool, +bs: List<&2, sc.Blk>, +py: U32, +r: U32, +at: U32, +id: U32, +text: String, +got: U32) -> U32:
+  match rs ds go:
+    case Con{+x, t} Con{+i, u} True{}:
+      +cont = Bool.and(Bool.not(Nat.is_eq(sc.ak.wk(x), 0n)), U32.is_eq(i, id))
+      +g2 = sc.ak.judge(Bool.and(Bool.not(cont), Bool.and(U32.is_gt(at, py), Ak.ak.asks(text))), bs, at, id, text, got)
+      +p = sc.ak.piece(x)
+      +at2 = Bool.pick(U32, cont, at, r)
+      sc.ak.scan(t, u, U32.is_eq(g2, sc.ak.none()), bs, py, (r + 1 : U32), at2, i, Bool.pick(String, cont, text ++ " " ++ p, p), g2)
+    case Con{x, t} Con{i, u} False{}:
+      got
+    case _ _ True{}:
+      sc.ak.judge(Bool.and(U32.is_gt(at, py), Ak.ak.asks(text)), bs, at, id, text, got)
+    case _ _ _:
+      got
+
+# M-p's walk up the copy's rows from the last of the point's line, a line at
+# a time (its rows met last first: text, those below the one met, joined):
+# the first row of the nearest question's line begun above the point, none
+# if none. Only the rows between the question and the point are read.
+def sc.ak.back(rs: List<&2, String>, ds: List<&2, U32>, go: Bool, +bs: List<&2, sc.Blk>, +py: U32, +r: U32, +text: String, +got: U32) -> U32:
+  match rs ds go:
+    case Con{+x, t} Con{+i, +u} True{}:
+      +line = sc.ak.piece(x) ++ " " ++ text
+      +first = Bool.not(Bool.and(Bool.not(Nat.is_eq(sc.ak.wk(x), 0n)), U32.is_eq(sc.ak.id1(u), i)))
+      +g2 = sc.ak.judge(Bool.and(first, Bool.and(U32.is_lt(r, py), Ak.ak.asks(line))), bs, r, i, line, got)
+      sc.ak.back(t, u, U32.is_eq(g2, sc.ak.none()), bs, py, (r - U32.min(r, 1) : U32), Bool.pick(String, first, "", line), g2)
+    case _ _ _:
+      got
+
+# how many rows after the point's go on its line (from the next: on, still
+# in it)
+def sc.ak.tail(rs: List<&2, String>, ds: List<&2, U32>, on: Bool, +id: U32, +c: Nat) -> Nat:
+  match rs ds on:
+    case Con{x, t} Con{i, u} True{}:
+      +go = Bool.and(Bool.not(Nat.is_eq(sc.ak.wk(x), 0n)), U32.is_eq(i, id))
+      sc.ak.tail(t, u, go, id, Bool.pick(Nat, go, 1n+c, c))
+    case _ _ _:
+      c
+
+def sc.ak.near.go(up: Bool, +rs: List<&2, String>, +ds: List<&2, U32>, +bs: List<&2, sc.Blk>, +py: U32, +k: Nat, +e: Nat, +id: U32) -> U32:
+  match up:
+    case True{}:
+      sc.ak.back(List.reverse(&2, String, List.take(&2, String, rs, e)), List.reverse(&2, U32, List.take(&2, U32, ds, e)), True{}, bs, py, U32.from_nat(Nat.sub(e, 1n)), "", sc.ak.none())
+    case False{}:
+      sc.ak.scan(List.drop(&2, String, rs, k), List.drop(&2, U32, ds, k), True{}, bs, py, U32.from_nat(k), py, id, "", sc.ak.none())
+
+# the question before row py (up) or after it, of the rows (top down) and
+# their blocks' ids: its line's first row, none if none (py past the last
+# row: up, any)
+def sc.ak.near(+rs: List<&2, String>, +ds: List<&2, U32>, +bs: List<&2, sc.Blk>, +up: Bool, +py: U32) -> U32:
+  +n = List.length(&2, String, rs)
+  +k = Nat.add(U32.to_nat(py), 1n)
+  +id = Maybe.default(&2, U32, List.get(&2, U32, ds, U32.to_nat(py)), 0)
+  +e = Nat.add(k, sc.ak.tail(List.drop(&2, String, rs, k), List.drop(&2, U32, ds, k), True{}, id, 0n))
+  sc.ak.near.go(up, rs, ds, bs, py, k, Bool.pick(Nat, Nat.is_lt(e, n), e, n), id)
+
+def sc.ak.cp.hint() -> String:
+  P.pp.paint("1;36", "a question") ++ P.pp.paint("2", " \u{b7} Enter or > quotes it into the input, 1 to 9 put the answer it offers of that number, 0 the quote alone \u{b7} M-p M-n the one before, after \u{b7} q leaves")
+
+# M-p (up) and M-n in copy mode: the point to the first row of the question
+# before or after the row py (of a question of many lines, its last line's),
+# the view following; none, it stays, and says so
+def sc.cp.ak.step.at(+s: sc.S, +up: Bool, +py: U32) -> sc.S:
+  +c = sc.cp(s)
+  +r = sc.ak.near(sc.cp.rows(c), sc.cp.ids(c), sc.vw(s), up, py)
+  Bool.pick(sc.S, U32.is_eq(r, sc.ak.none()), sc.dirty(sc.with.hint(s, P.pp.paint("1;33", Bool.pick(String, up, "no question of mugen's above", "no question of mugen's below"))), 1),
+    sc.dirty(sc.with.hint(sc.with.cp(s, sc.cp.view(sc.cp.to(c, r, 0, 0), sc.cp.room(s))), sc.ak.cp.hint()), 2))
+
+def sc.cp.ak.step(+s: sc.S, +up: Bool) -> sc.S:
+  sc.cp.ak.step.at(s, up, sc.cp.py(sc.cp(s)))
+
+# M-q: copy mode, the point on the nearest question, at or above the last row
+# shown
+def sc.cp.ak.first(+s: sc.S) -> sc.S:
+  +s1 = sc.cp.begin(s)
+  Bool.pick(sc.S, sc.cp.on(sc.cp(s1)), sc.cp.ak.step.at(s1, True{}, (sc.cp.py(sc.cp(s1)) + 1 : U32)), s1)
+
 # a key in copy mode: 1 to 12 a move (sc.cp.move), 13 C-SPC, 14 M-w (C-w,
-# Enter, y), 15 C-g, 16 q or Esc, 17 the wheel up, 18 down, 19 a press, 20 a
-# drag, 21 a let go, 22 C-l, 0 any other (nothing)
+# y), 15 C-g, 16 q or Esc, 17 the wheel up, 18 down, 19 a press, 20 a
+# drag, 21 a let go, 22 C-l, 23 Enter (the region copied, else the point's
+# question quoted), 24 > (the point's question quoted), 25 0 to 9 (an
+# answer it offers), 26 M-p, M-Up or M-{ (the question before), 27 M-n,
+# M-Down or M-} (after), 0 any other (nothing)
 def sc.cp.key.k(key: K.ky.Key) -> Nat:
   match key:
+    case K.ky.Nav{1, 2}:
+      26n
+    case K.ky.Nav{2, 2}:
+      27n
+    case K.ky.Meta{112}:
+      26n
+    case K.ky.Meta{110}:
+      27n
+    case K.ky.Meta{123}:
+      26n
+    case K.ky.Meta{125}:
+      27n
+    case K.ky.Char{62}:
+      24n
     case K.ky.Ctrl{102}:
       1n
     case K.ky.Nav{3, m}:
@@ -3941,13 +4274,15 @@ def sc.cp.key.k(key: K.ky.Key) -> Nat:
     case K.ky.Ctrl{119}:
       14n
     case K.ky.Enter{}:
-      14n
+      23n
     case K.ky.Char{121}:
       14n
     case K.ky.Ctrl{103}:
       15n
     case K.ky.Char{113}:
       16n
+    case K.ky.Char{+c}:
+      Bool.pick(Nat, P.pp.in(c, 48, 57), 25n, 0n)
     case K.ky.Esc{}:
       16n
     case K.ky.Mouse{64, x, y, up}:
@@ -3989,6 +4324,16 @@ def sc.cp.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
       sc.cp.up(s)
     case 22n:
       IO.pure(sc.S, sc.dirty(s, 2))
+    case 23n:
+      sc.cp.ak.enter(sc.cp.empty(sc.cp(s)), s)
+    case 24n:
+      IO.pure(sc.S, sc.cp.ak.key(s, 0n, True{}))
+    case 25n:
+      IO.pure(sc.S, sc.cp.ak.key(s, U32.to_nat((sc.key.char(key) - 48 : U32)), False{}))
+    case 26n:
+      IO.pure(sc.S, sc.cp.ak.step(s, True{}))
+    case 27n:
+      IO.pure(sc.S, sc.cp.ak.step(s, False{}))
     case _:
       IO.pure(sc.S, sc.dirty(sc.with.cp(s, sc.cp.move(k, sc.cp(s), sc.cp.room(s))), 2))
 
@@ -4076,6 +4421,8 @@ def sc.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
       sc.em.toggle(s)
     case 39n:
       IO.pure(sc.S, sc.cp.enter(key, s))
+    case 40n:
+      IO.pure(sc.S, sc.cp.ak.first(s))
     case _:
       IO.pure(sc.S, s)
 

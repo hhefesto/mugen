@@ -228,6 +228,15 @@ Keys:
   copies the region, as a drag does, and leaves; `C-g` unsets the mark, or
   leaves; `q` or `Esc` leaves, the chat scrolled where the point was. The
   chat holds still meanwhile; what came shows when it ends.
+- **Answering mugen's questions**, as mugen-app does: a click on a
+  question (a paragraph of an answer ending in `?`) puts its quote in the
+  input (`> ` and the question), the cursor under it for your answer; a
+  click on an answer it offers (an item of the list under it) puts the
+  quote and that answer, and again takes them back. `M-q` goes into copy
+  mode on the nearest question above; there `M-p` and `M-n` (`M-↑`
+  `M-↓`) go from question to question, `Enter` (no region) or `>` quotes
+  the point's, `1` to `9` put the answer of that number, `0` the quote
+  alone.
 - Agents: while subagents work, tabs follow the status line (`all`,
   `mugen`, each agent, `●` while it works). A click on one, or `M-←` /
   `M-→`, shows only that one's blocks (`all` is the whole chat again). An

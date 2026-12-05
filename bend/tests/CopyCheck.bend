@@ -2,6 +2,7 @@
 import Base
 import ../Keys.bend as K
 import ../Screen.bend as Sc
+import ../Ask.bend as A
 
 # Copy mode (Screen.bend, Copy mode): the point's moves (C-f C-b at a row's
 # ends, C-n C-p keeping the column, C-a C-e, M-f M-b over words and rows,
@@ -17,7 +18,7 @@ def rows() -> List<&2, String>:
   ["  Line one here", "  Line two", "", "  three", "  four", "  five", "  six", "  seven"]
 
 def c0() -> Sc.sc.Cp:
-  Sc.sc.Cp{True{}, rows(), 8, 0, 0, 0, 0, False{}, 0, 0, False{}, 0}
+  Sc.sc.Cp{True{}, rows(), 8, 0, 0, 0, 0, False{}, 0, 0, False{}, 0, []}
 
 def at(+y: U32, +x: U32) -> Sc.sc.Cp:
   Sc.sc.cp.to(c0(), y, x, x)
@@ -27,6 +28,28 @@ def pt(+c: Sc.sc.Cp) -> String:
 
 def mv(k: Nat, +c: Sc.sc.Cp) -> Sc.sc.Cp:
   Sc.sc.cp.move(k, c, 4)
+
+# a chat of two blocks: an answer of mugen's that asks (its question wrapped
+# onto a second row), and a message of the user's that ends in "?"
+def qrows() -> List<&2, String>:
+  ["", "\u{25cf} Which name do", "  \u{1B}[22myou want?", "  1. encaje", "  2. plomada", "", "  \u{1B}[22mgoes on", "\u{276f} why not?"]
+
+def qids() -> List<&2, U32>:
+  [5, 5, 5, 5, 5, 5, 6, 6]
+
+def qblks() -> List<&2, Sc.sc.Blk>:
+  [Sc.sc.Blk{6, "", "user", "goes on\nwhy not?", "", True{}, False{}, 0n, 0, [], 0, 0n, False{}},
+   Sc.sc.Blk{5, "", "unii", "Which name do you want?\n1. encaje\n2. plomada\n", "", True{}, False{}, 0n, 0, [], 0, 0n, False{}}]
+
+def hit.of(m: Maybe<&2, A.ak.Hit>) -> String:
+  match m:
+    case None{}:
+      "none"
+    case Some{+h}:
+      A.ak.hit.quote(h) ++ " " ++ Nat.show(A.ak.hit.k(h))
+
+def hit(+r: Nat) -> String:
+  hit.of(Sc.sc.ak.hit(Sc.sc.ak.line(qrows(), qids(), r), qblks()))
 
 def cases() -> List<&2, T>:
   +m = Sc.sc.cp.with.mark(at(1, 6), True{}, 0, 2)
@@ -66,7 +89,23 @@ def cases() -> List<&2, T>:
    T{"the wheel down: the point kept shown", pt(Sc.sc.cp.wheel.of(at(0, 0), False{}, 4)), "3,0"},
    T{"the keys: C-f, M-w, q, C-SPC, a drag", Nat.show(Sc.sc.cp.key.k(K.ky.Ctrl{102})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Meta{119})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Char{113})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Ctrl{64})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Mouse{32, 3, 4, False{}})), "1 14 16 13 20"},
    T{"into it: C-SPC on an empty input, C-x o", Nat.show(Sc.sc.key.k(K.ky.Ctrl{64}, False{}, True{}, False{}, False{}, False{})) ++ " " ++ Nat.show(Sc.sc.key.cx.k(K.ky.Char{111})), "39 39"},
-   T{"C-SPC on a text: the input's mark", Nat.show(Sc.sc.key.k(K.ky.Ctrl{64}, False{}, False{}, False{}, False{}, False{})), "0"}]
+   T{"C-SPC on a text: the input's mark", Nat.show(Sc.sc.key.k(K.ky.Ctrl{64}, False{}, False{}, False{}, False{}, False{})), "0"},
+   T{"the questions' keys: Enter, >, 3, M-p, M-n, M-Up, M-Down, y", Nat.show(Sc.sc.cp.key.k(K.ky.Enter{})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Char{62})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Char{51})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Meta{112})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Meta{110})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Nav{1, 2})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Nav{2, 2})) ++ " " ++ Nat.show(Sc.sc.cp.key.k(K.ky.Char{121})), "23 24 25 26 27 26 27 14"},
+   T{"Up alone still moves the point", Nat.show(Sc.sc.cp.key.k(K.ky.Nav{1, 1})), "4"},
+   T{"M-q: copy mode on the nearest question", Nat.show(Sc.sc.key.k(K.ky.Meta{113}, False{}, False{}, False{}, False{}, False{})), "40"},
+   T{"a question's line, its wrapped rows joined", Sc.sc.ak.line.text(Sc.sc.ak.line(qrows(), qids(), 2n)), " \u{25cf} Which name do you want?"},
+   T{"from its first row too", Sc.sc.ak.line.text(Sc.sc.ak.line(qrows(), qids(), 1n)), " \u{25cf} Which name do you want?"},
+   T{"a row of its own", Sc.sc.ak.line.text(Sc.sc.ak.line(qrows(), qids(), 3n)), "   1. encaje"},
+   T{"another block's row wraps onto nothing of this one", Sc.sc.ak.line.text(Sc.sc.ak.line(qrows(), qids(), 6n)), " goes on"},
+   T{"clicked on the question: its quote", hit(2n), "> Which name do you want? 0"},
+   T{"on an answer it offers: that one", hit(4n), "> Which name do you want? 2"},
+   T{"on the user's message: none", hit(6n), "none"},
+   T{"M-p from the end: the question's first row", U32.show(Sc.sc.ak.near(qrows(), qids(), qblks(), True{}, 6)), "1"},
+   T{"M-p from past the last row (M-q)", U32.show(Sc.sc.ak.near(qrows(), qids(), qblks(), True{}, 8)), "1"},
+   T{"M-p from inside it: its first row", U32.show(Sc.sc.ak.near(qrows(), qids(), qblks(), True{}, 2)), "1"},
+   T{"M-p from it: none above", U32.show(Sc.sc.ak.near(qrows(), qids(), qblks(), True{}, 1)), "4294967295"},
+   T{"M-n from the top: the question", U32.show(Sc.sc.ak.near(qrows(), qids(), qblks(), False{}, 0)), "1"},
+   T{"M-n from inside it: none below", U32.show(Sc.sc.ak.near(qrows(), qids(), qblks(), False{}, 2)), "4294967295"}]
 
 def run(ts: List<&2, T>, +pass: Nat, +n: Nat) -> IO(Unit):
   match ts:
