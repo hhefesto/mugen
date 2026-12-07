@@ -11,6 +11,7 @@ import ./Code.bend as C
 import ./Mcp.bend as Q
 import ./Pic.bend as Pc
 import ./Agy.bend as Y
+import ./Usage.bend as Us
 
 # Agent: a call in mugen's own loop (UniiChat's Agent.ts), for mugen's turn or
 # an agent: each step sends every item and reads one output; its tool calls
@@ -576,6 +577,11 @@ def ag.cs.left(s: ag.Cs) -> U32:
     case ag.Cs{i, f, se, h, l, m, p, r, o, st, le, w}:
       le
 
+def ag.cs.msg(s: ag.Cs) -> String:
+  match s:
+    case ag.Cs{i, f, se, h, l, m, p, r, o, st, le, w}:
+      m
+
 def ag.cs.idle(s: ag.Cs) -> String:
   match s:
     case ag.Cs{i, f, se, h, l, m, p, r, o, st, le, w}:
@@ -654,10 +660,25 @@ def ag.cc.with.out(s: ag.Cs, +msg: String, +replies: List<&2, String>, +ps: List
     case ag.Cs{i, f, se, h, +l, +m, p, r, o, st, le, w}:
       ag.Cs{i, f, se, h, List.append(&2, String, Bool.pick(List<&2, String>, String.eq(m, msg), l, []), replies), msg, ps, r, o, st, le, w}
 
-# an output of Claude Code's: its messages logged and shown, its replies kept
+# whose a call's requests are, as /cache keeps them (Usage.bend): mugen's
+# own (main, a turn's) or an agent's
+def ag.us.who(+env: ag.Env) -> String:
+  Bool.pick(String, String.is_empty(ag.who(env)), "main", ag.who(env))
+
+def ag.us.kind(+env: ag.Env) -> String:
+  Bool.pick(String, String.is_empty(ag.who(env)), "turn", "agent")
+
+def ag.us.run(+env: ag.Env) -> String:
+  C.cc.cfg.run(A.ap.cfg.cc(ag.cfg(env)))
+
+# an output of Claude Code's: its messages logged and shown, its replies
+# kept; its request kept, for /cache, if its message is another than the
+# output's before (the first of its turn if none came since the call began
+# or its last result: ag.cc.with.res)
 def ag.cc.assistant(+env: ag.Env, +s: ag.Cs, +j: J.Json) -> IO(ag.Cs):
   +es = ag.cc.mine(A.ap.entries(A.ap.out(C.cc.blocks(j))))
   do IO<ag.Cs>:
+    Unit <- Us.us.keep.event(ag.us.run(env), ag.us.who(env), ag.us.kind(env), ag.cs.msg(s), j)
     +ps : List<&2, ag.Pend> <- ag.entries(es, env, ag.cs.ps(s))
     return ag.cc.with.out(s, C.cc.s(C.cc.message(j), "id"), ag.replies(es), ps)
 
@@ -756,10 +777,12 @@ def ag.cc.halt.if(b: Bool, +env: ag.Env, +texts: Chan(String)) -> IO(Unit):
     case False{}:
       IO.pure(Unit, Unit{})
 
+# (the latest output's message forgotten: the output after a result is
+# another message's, the first request of its turn)
 def ag.cc.with.res(s: ag.Cs, +res: C.cc.Res, +open: Bool, +idle: String) -> ag.Cs:
   match s:
     case ag.Cs{i, f, se, h, l, m, p, r, o, st, le, w}:
-      ag.Cs{i, f, se, h, l, m, p, Some{res}, open, st, le, idle}
+      ag.Cs{i, f, se, h, l, "", p, Some{res}, open, st, le, idle}
 
 def ag.cc.lost.say(lost: Bool, +env: ag.Env) -> IO(Unit):
   match lost:
@@ -768,7 +791,9 @@ def ag.cc.lost.say(lost: Bool, +env: ag.Env) -> IO(Unit):
     case False{}:
       IO.pure(Unit, Unit{})
 
-# a result: its tokens shown. Answered, the messages held go on as the next
+# a result: its tokens shown (Usage.bend us.said: the share read from the
+# cache, whether the turn began warm or cold), and kept as one request on
+# agy, whose outputs say none. Answered, the messages held go on as the next
 # turn; else, every message taken, stdin is closed. A turn that failed (a
 # refusal, an error) ends the call, at once if a message sent was not taken.
 # A message the turn used (its result's user_message_uuids) but never said
@@ -785,7 +810,8 @@ def ag.cc.result(+env: ag.Env, +texts: Chan(String), +s: ag.Cs, +j: J.Json) -> I
   +lost = ag.strs.any(ag.cs.sent(s), C.cc.strs(j, "user_message_uuids"))
   +open = Bool.and(Bool.and(ag.cs.open(s), Bool.not(lost)), Bool.and(fine, Bool.or(held, Bool.not(taken))))
   do IO<ag.Cs>:
-    Unit <- ag.show(env, "usage", C.cc.usage(Maybe.default(&2, J.Json, J.js.field(j, "usage"), J.JObj{[]})))
+    Unit <- ag.show(env, "usage", Us.us.said(j))
+    Unit <- Bool.pick(IO(Unit), C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), Us.us.keep.result(ag.us.run(env), ag.us.who(env), ag.us.kind(env), "gemini", j), IO.pure(Unit, Unit{}))
     Unit <- ag.cc.lost.say(lost, env)
     +s2 : ag.Cs <- ag.cc.flush.if(Bool.and(Bool.and(fine, held), Bool.not(lost)), env, texts, s)
     Unit <- ag.cc.close.if(Bool.or(Bool.not(fine), Bool.and(taken, Bool.not(held))), texts)

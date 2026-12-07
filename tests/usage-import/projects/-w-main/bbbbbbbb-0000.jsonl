@@ -1,0 +1,3 @@
+{"type":"user","timestamp":"2026-12-06T20:10:00.000Z","sessionId":"bbbbbbbb-0000","message":{"role":"user","content":[{"type":"text","text":"<chat>"},{"type":"text","text":"Compaction: merge lines 1+1 and 2+1, adjacent"}]}}
+{"type":"api-request-shape","sessionId":"bbbbbbbb-0000","shape":{"system":[{"type":"text","text":"You are mugen, an AI agent"}],"tools":[]}}
+{"type":"assistant","timestamp":"2026-12-06T20:10:01.000Z","sessionId":"bbbbbbbb-0000","message":{"id":"msg_6","model":"claude-haiku-5-5","content":[{"type":"text","text":"1+2|a line"}],"usage":{"input_tokens":2,"cache_read_input_tokens":18366,"cache_creation_input_tokens":656,"output_tokens":272}}}

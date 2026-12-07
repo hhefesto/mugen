@@ -7,6 +7,7 @@ import ./Api.bend as A
 import ./Hub.bend as H
 import ./Tools.bend as L
 import ./Code.bend as C
+import ./Usage.bend as Us
 
 # mugen: one chat with an AI that never ends, in the terminal (UniiChat, in
 # Bend). It runs on Claude Code's CLI (`claude -p`, the login of a Claude
@@ -90,10 +91,10 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.34.0"
+  "0.35.0"
 
 def mn.usage() -> String:
-  "usage: mugen [--api | login | logout | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only)\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen --version  says mugen's version"
+  "usage: mugen [--api | login | logout | cache [DAYS] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only)\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen --version  says mugen's version"
 
 # a wire's flag (w) after what came before (v): w, unless another came
 # before it (the usage)
@@ -102,13 +103,17 @@ def mn.wire.flag(+v: U32, +w: U32) -> U32:
 
 # what the arguments ask: 0 Claude Code, 1 the API (--api), 2 the usage
 # (anything else), 3 a sign-in (login, alone), 4 the version (--version or
-# -V, alone), 5 a sign-out (logout, alone). (--agy and --agy-key, till
+# -V, alone), 5 a sign-out (logout, alone), 1000 and the days the prompt
+# cache's page (cache, alone or with how many days: 1007 with none said).
+# (--agy and --agy-key, till
 # 0.29.0, are gone: a Gemini model runs on its key by /model)
 def mn.flag(+v: U32, +x: String) -> U32:
+  Bool.pick(U32, U32.is_ge(v, 1000), Bool.pick(U32, Bool.and(U32.is_eq(v, 1007), Maybe.is_some(&2, Nat, Nat.read(x))), (1000 + U32.from_nat(Us.us.span(x)) : U32), 2),
+  Bool.pick(U32, String.eq(x, "cache"), Bool.pick(U32, U32.is_eq(v, 0), 1007, 2),
   Bool.pick(U32, String.eq(x, "--api"), mn.wire.flag(v, 1),
     Bool.pick(U32, String.eq(x, "login"), Bool.pick(U32, U32.is_eq(v, 0), 3, 2),
       Bool.pick(U32, String.eq(x, "logout"), Bool.pick(U32, U32.is_eq(v, 0), 5, 2),
-        Bool.pick(U32, Bool.or(String.eq(x, "--version"), String.eq(x, "-V")), Bool.pick(U32, U32.is_eq(v, 0), 4, 2), 2))))
+        Bool.pick(U32, Bool.or(String.eq(x, "--version"), String.eq(x, "-V")), Bool.pick(U32, U32.is_eq(v, 0), 4, 2), 2))))))
 
 def mn.flags(xs: List<String>, +v: U32) -> U32:
   match xs:
@@ -226,11 +231,20 @@ def mn.logout(+prog: String) -> IO(Unit):
     e : U32 <- S.mu.exec("env", ["-u", "ANTHROPIC_API_KEY", "-u", "ANTHROPIC_AUTH_TOKEN", prog, "auth", "logout"])
     IO.die(Unit, 1, "mugen: cannot run " ++ prog ++ " (MUGEN_CLAUDE), error " ++ U32.show(e))
 
+# `mugen cache [DAYS]`: the prompt cache's page (/cache's, Usage.bend),
+# read from the chat's run/usage; it takes no lock, so it runs beside mugen
+def mn.cache(+home: String, +days: Nat) -> IO(Unit):
+  do IO<Unit>:
+    dir : String <- S.mu.env("MUGEN_DIR", home ++ "/.mugen")
+    text : String <- Us.us.report(dir ++ "/run", days)
+    IO.print(text)
+
 def mn.go(+v: U32, +home: String, +wire: String, +prog: String) -> IO(Unit):
+  Bool.pick(IO(Unit), U32.is_ge(v, 1000), mn.cache(home, U32.to_nat((v - 1000 : U32))),
   Bool.pick(IO(Unit), U32.is_eq(v, 2), IO.print(mn.usage()),
     Bool.pick(IO(Unit), U32.is_eq(v, 4), IO.print("mugen " ++ mn.version()),
     Bool.pick(IO(Unit), U32.is_eq(v, 3), mn.login(prog),
-    Bool.pick(IO(Unit), U32.is_eq(v, 5), mn.logout(prog), mn.run(home, mn.wire(v, wire))))))
+    Bool.pick(IO(Unit), U32.is_eq(v, 5), mn.logout(prog), mn.run(home, mn.wire(v, wire)))))))
 
 def main() -> IO(Unit):
   do IO<Unit>:

@@ -1,0 +1,2 @@
+{"type":"user","timestamp":"2026-12-07T06:32:00.000Z","sessionId":"dddddddd-0000","message":{"role":"user","content":[{"type":"text","text":"<chat>"},{"type":"text","text":"your task"}]}}
+{"type":"assistant","timestamp":"2026-12-07T06:32:01.000Z","sessionId":"dddddddd-0000","message":{"id":"msg_8","model":"claude-opus-5-5","content":[{"type":"text","text":"on it"}],"usage":{"input_tokens":2,"cache_read_input_tokens":0,"cache_creation_input_tokens":78253,"output_tokens":9}}}

@@ -1,0 +1,8 @@
+== 2026-12-06.cc.jsonl
+{"date":"2026-12-06T20:00:02.000Z","who":"main","kind":"turn","call":"aaaaaaaa","model":"claude-opus-5-5","first":true,"in":2,"read":4658,"made":49770}
+{"date":"2026-12-06T20:00:05.000Z","who":"main","kind":"turn","call":"aaaaaaaa","model":"claude-opus-5-5","first":false,"in":2,"read":54428,"made":2608}
+{"date":"2026-12-06T20:01:02.000Z","who":"main","kind":"turn","call":"aaaaaaaa","model":"claude-opus-5-5","first":true,"in":2,"read":57036,"made":1000}
+{"date":"2026-12-06T20:10:01.000Z","who":"main","kind":"sum","call":"bbbbbbbb","model":"claude-haiku-5-5","first":true,"in":2,"read":18366,"made":656}
+== 2026-12-07.cc.jsonl
+{"date":"2026-12-07T06:31:01.000Z","who":"main","kind":"check","call":"cccccccc","model":"claude-opus-5-5","first":true,"in":2,"read":0,"made":60000}
+{"date":"2026-12-07T06:32:01.000Z","who":"RoughJay","kind":"agent","call":"dddddddd","model":"claude-opus-5-5","first":true,"in":2,"read":0,"made":78253}

@@ -7,6 +7,7 @@ import ./Clock.bend as K
 import ./View.bend as V
 import ./Pic.bend as Pc
 import ./Agy.bend as Y
+import ./Usage.bend as Us
 
 # Code: the calls on Claude Code's CLI (`claude -p`), the default wire: a
 # Claude plan's login runs it, where the Messages API wants a key (Api.bend,
@@ -372,16 +373,6 @@ def cc.other.stop(+id: String, +m: String) -> String:
 def cc.blocks(+j: J.Json) -> List<&2, J.Json>:
   J.js.arr(cc.message(j), "content")
 
-# n tokens, as 14.2k
-def cc.k(+n: Nat) -> String:
-  +u = U32.from_nat(n)
-  Bool.pick(String, U32.is_lt(u, 1000), U32.show(u), U32.show(U32.div(u, 1000)) ++ "." ++ U32.show(U32.div(U32.mod(u, 1000), 100)) ++ "k")
-
-# a result's tokens: read from the cache, written to it, sent anew, written out
-def cc.usage(+u: J.Json) -> String:
-  "cache: " ++ cc.k(cc.n(u, "cache_read_input_tokens")) ++ " read, " ++ cc.k(cc.n(u, "cache_creation_input_tokens")) ++ " written, "
-    ++ cc.k(cc.n(u, "input_tokens")) ++ " new in, " ++ cc.k(cc.n(u, "output_tokens")) ++ " out"
-
 # What a run said, its result's: whether one came, it succeeded, the API's
 # status of an error (0 none), its stop reason, its errors' words
 type cc.Res is Data:
@@ -559,8 +550,13 @@ def cc.once.wire(agy: Bool, +c: cc.Cfg, +id: String, +effort: String, +fast: Boo
     case False{}:
       cc.once.cc(c, id, effort, fast, system, blocks, ctl)
 
+# (its requests kept, for /cache: Usage.bend; a summary's, or with a ctl
+# that is no summary's a goal check's)
 def cc.once(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
-  cc.once.wire(cc.agy(c), c, id, effort, fast, system, blocks, ctl)
+  do IO<S.mu.Out>:
+    +o : S.mu.Out <- cc.once.wire(cc.agy(c), c, id, effort, fast, system, blocks, ctl)
+    Unit <- Us.us.keep.out(cc.cfg.run(c), "main", Us.us.once.kind(ctl), id, cc.out.text(o))
+    return o
 
 # Claude Code at work -----------------------------------------------------------
 #

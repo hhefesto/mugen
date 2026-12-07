@@ -103,7 +103,8 @@ def hl.modes() -> String:
     "- `Shift-Tab` goes round the speed, the effort staying: at `xhigh`, `xhigh slow`, `xhigh fast`, then `xhigh slow` again. A line under the chat says what it is now and what comes next. The effort changes by `/effort` (till 0.25.0 `Shift-Tab` went round the effort).",
     "- The status line says the model, then its effort and its speed (`opus-5.5 · xhigh slow`): the speed is `MUGEN_PICK`'s third part, `slow` or `fast` (the API's fast mode; on Claude Code its `--fast-mode`) at first, then what `Shift-Tab` or `/speed` made it.",
     "- `/goal TEXT` and `/halt`: `/help working`.",
-    "- `/status`: the account, the plan's limits, the chat and its view, the model and the mode, the summaries and the agents."])
+    "- `/status`: the account, the plan's limits, the chat and its view, the model and the mode, the summaries and the agents.",
+    "- `/cache`: the prompt cache, as each request found it (`/help cache`)."])
 
 def hl.agents() -> String:
   hl.lines([
@@ -134,6 +135,7 @@ def hl.commands() -> String:
     "- `/speed slow|fast`: the chat's speed (`/speed next`, or `Shift-Tab`, the other one)",
     "- `/plan`, `/auto`: plan mode, auto mode; `M-m`",
     "- `/status`: the account, limits, view, model, mode, summaries and agents",
+    "- `/cache [DAYS]`: the prompt cache: what the last turn, the turns before it and each day read from it (`/help cache`)",
     "- `/login`: sign Claude Code in again, to switch accounts; `/login CODE` gives it the code its page shows (`/help setup`)",
     "- `/tree`: the memory tree as a page; `/export`: the memory as `./mugen-memory.json`",
     "- `/mouse`: the mouse to the terminal (and back)",
@@ -178,6 +180,14 @@ def hl.remind() -> String:
     "- mugen sets its own with its tool `remind` (to come back to a thing later: a limit that resets, a build, a name to retry), and sees yours there too.",
     "- They live in `$MUGEN_DIR/reminders.json`, so a restart keeps them; one whose time passed while mugen was down comes as soon as it starts."])
 
+def hl.cache() -> String:
+  hl.lines([
+    "## The prompt cache",
+    "- Each request sends the whole chat as mugen holds it (the view, then the turn's messages); what the API has cached of it is read there instead of sent anew. The cache keeps what a request wrote for an hour (mugen asks for hour-long marks).",
+    "- When a turn ends, a dim line says how it went: `cache 98% read: 3.5M of 3.6M in \u{b7} start cold 6% \u{b7} 72.9k written, 40 new \u{b7} 11.0k out`. The share read is of all the turn's requests (one a tool call); `start` is its first request, the one that finds the cache warm (half or more of it read) or cold.",
+    "- `/cache` shows the last 7 days (`/cache 30`: thirty): the chat's last turn, whole and its start, as bars; the eight turns before it; then a row a day: the share read of all requests, of the chat's turns, how many of them began warm, the summaries' and goal checks' share, the agents'. From a shell, `mugen cache [DAYS]` prints the same, whether a mugen runs or not.",
+    "- mugen keeps each request's tokens as it is made, in `$MUGEN_DIR/run/usage/DAY.jsonl`. The requests made before mugen kept them (before 0.35.0) come from Claude Code's own transcripts, which it keeps 30 days: `nix run github:hhefesto/mugen#usage-import` reads them into `DAY.cc.jsonl`, and can be run again at any time."])
+
 def hl.topics() -> List<&2, hl.Topic>:
   [hl.Topic{"writing", "the input: new lines, pastes, emacs keys, history, Tab", hl.writing()},
    hl.Topic{"working", "while mugen works: waiting messages, `↑`, `C-s`, `C-g`, goals", hl.working()},
@@ -188,6 +198,7 @@ def hl.topics() -> List<&2, hl.Topic>:
    hl.Topic{"agents", "the agents' tabs", hl.agents()},
    hl.Topic{"shell", "`!COMMAND`, your own shell commands", hl.shell()},
    hl.Topic{"remind", "reminders: `/remind WHEN TEXT`, mugen's own", hl.remind()},
+   hl.Topic{"cache", "the prompt cache: `/cache`, the line after a turn", hl.cache()},
    hl.Topic{"commands", "every command, in a list", hl.commands()},
    hl.Topic{"setup", "`MUGEN_DIR`, `MUGEN_PLAIN`, tmux, the phone", hl.setup()}]
 

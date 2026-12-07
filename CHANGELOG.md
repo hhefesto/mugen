@@ -2,6 +2,30 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.35.0 (2026-12-06)
+
+- The prompt cache, seen (the user, 12-06: "work on showing in mugen the
+  cache hit. (I want a simple way to visualize if I'm getting and have
+  been getting cache hits and how much)"). mugen keeps each request's
+  tokens as it is made (sent anew, read from the cache, written to it),
+  a line of `$MUGEN_DIR/run/usage/DAY.jsonl`: a turn's and an agent's
+  from Claude Code's outputs (a message once, the first of its turn
+  marked), a summary's and a goal check's from its run, a step's on
+  `--api`, a result's on agy. The line after a turn says the share read
+  and how the turn began: `cache 98% read: 3.5M of 3.6M in · start cold
+  6% · 72.9k written, 40 new · 11.0k out` (it was `cache: 3.5M read,
+  72.9k written, 40 new in, 11.0k out`). `/cache [DAYS]` (and `mugen
+  cache [DAYS]` from a shell) shows the last turn, whole and its start,
+  as bars, the eight turns before it, and a row a day (how many of the
+  chat's turns began warm, the share read by all requests, the chat's
+  turns, the summaries and goal checks, the agents), 42 columns wide so
+  mugen-app's card shows it on a phone. `nix run .#usage-import` reads
+  the requests made before (Claude Code's transcripts, 30 days) into
+  `DAY.cc.jsonl`. `bend/Cache.bend` (pure, `ca.`) with its laws proved
+  (`bend/LAWS.bend`, `bend/PROOF.bend`, the check `laws` with
+  `--verdict`), `bend/Usage.bend` (`us.`), `bend/tools/UsageImport.bend`;
+  checks `usage`, `usage-import`, `laws`; `/help cache`.
+
 ## 0.34.0 (2026-12-05)
 
 - mugen's questions quoted into the input, as mugen-app does (the user,

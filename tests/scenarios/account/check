@@ -13,7 +13,7 @@ exit 0
 mugen: signing Claude Code out (CLAUDE auth logout). `mugen login` signs it in again, with any account.
 fake logout
 exit 0
-usage: mugen [--api | login | logout | --version]
+usage: mugen [--api | login | logout | cache [DAYS] | --version]
 exit 0
 END
 test ! -d "$1/main"

@@ -24,6 +24,7 @@ import ./Screen.bend as Sc
 import ./Pretty.bend as Pp
 import ./Emacs.bend as Em
 import ./Remind.bend as Rd
+import ./Usage.bend as Us
 
 # Hub: the chat (UniiChat's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -2042,7 +2043,7 @@ def hb.cmd.code(+w: String) -> Nat:
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
         Bool.pick(Nat, String.eq(w, "/tree"), 11n, Bool.pick(Nat, String.eq(w, "/plan"), 12n, Bool.pick(Nat, String.eq(w, "/auto"), 13n, Bool.pick(Nat, String.eq(w, "/now"), 14n,
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
-            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))
+            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))))
 
 # whose model a pick names: Gemini's (on agy, with the Gemini API key) or
 # Claude's (on the API or Claude Code); said in the pick kept (till 0.29.0
@@ -2956,6 +2957,11 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
       hb.rd.cmd(s, rest)
     case 23n:
       Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/fresh needs one: /fresh <task>."), hb.fresh.cmd(s, rest))
+    case 24n:
+      do IO<hb.S>:
+        text : String <- Us.us.report(hb.dir(s) ++ "/run", Us.us.span(rest))
+        Unit <- hb.info(s, text)
+        return s
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 

@@ -18,8 +18,14 @@
     flake = false;
   };
 
+  # bend-frp's flake has the Bend whose `--verdict` works in a build: Bend
+  # 2.0.39 with BendTT's kernel built in the store (Lean v4.34.0). Only the
+  # check `laws` uses it (bend/PROOF.bend, the prompt cache's arithmetic);
+  # mugen itself is built by bend2 above.
+  inputs.bend-frp.url = "github:hhefesto/bend-frp";
+
   outputs =
-    { self, nixpkgs, bend2, uniichat }:
+    { self, nixpkgs, bend2, uniichat, bend-frp }:
     let
       systems = [
         "x86_64-linux"
@@ -153,6 +159,26 @@
           agycheck = bendBinary pkgs "agycheck" "tests/AgyCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
           askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
+          usagecheck = bendBinary pkgs "usagecheck" "tests/UsageCheck.bend";
+          # the requests mugen's calls made before mugen kept them (0.35.0),
+          # from Claude Code's transcripts, for /cache: `nix run
+          # .#usage-import` (tools/usage-import.sh: jq takes each line's
+          # fields, bend/tools/UsageImport.bend does the rest)
+          usageimport = bendBinary pkgs "usageimport" "tools/UsageImport.bend";
+          usage-import = pkgs.writeShellApplication {
+            name = "usage-import";
+            runtimeInputs = [
+              pkgs.jq
+              pkgs.findutils
+              pkgs.coreutils
+              pkgs.gnused
+              pkgs.gnugrep
+              self.packages.${system}.usageimport
+            ];
+            text = ''
+              USAGE_JQ=${./tools/usage-import.jq} exec bash ${./tools/usage-import.sh} "$@"
+            '';
+          };
           # the tools around the sources, in Bend (bend/tools): Prompts.bend
           # from the pinned UniiChat, defs put before their callers, `+`
           # marks where the checker asks (with the pinned bend on its PATH)
@@ -324,6 +350,31 @@
           remind = pkgs.runCommand "remind" { } ''
             ${self.packages.${system}.remindcheck}/bin/remindcheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # the prompt cache (bend/tests/UsageCheck.bend): the share read, a
+          # turn's start warm or cold, a request's line, a day's sums, the
+          # chat's turns, /cache's page, the import's fields as requests
+          usage = pkgs.runCommand "usage" { } ''
+            ${self.packages.${system}.usagecheck}/bin/usagecheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # usage-import on transcripts of its own (tests/usage-import): jq's
+          # fields, the day files, an import done again, a transcript gone
+          usage-import = pkgs.runCommand "usage-import" { nativeBuildInputs = [ pkgs.diffutils ]; } ''
+            USAGE_IMPORT=${self.packages.${system}.usage-import}/bin/usage-import bash ${./tests/usage-import}/run.sh $TMPDIR/w | tee result
+            grep -qx "PASS: usage-import" result
+            touch $out
+          '';
+          # the laws of the prompt cache's arithmetic (bend/LAWS.bend),
+          # proved (bend/PROOF.bend): Bend's checker, then BendTT's kernel
+          laws = pkgs.runCommand "laws" { nativeBuildInputs = [ bend-frp.packages.${system}.bend ]; } ''
+            export HOME=$TMPDIR
+            cp -r ${bendSrc}/bend src
+            chmod -R u+w src
+            bend src/PROOF.bend --verdict 2>&1 | tee result
+            grep -qx "ALL PROOFS CHECK" result
             touch $out
           '';
           # agy's wire (bend/tests/AgyCheck.bend): its events read as Claude

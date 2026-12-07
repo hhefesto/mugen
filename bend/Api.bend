@@ -6,6 +6,7 @@ import ./Json.bend as J
 import ./View.bend as V
 import ./Pic.bend as Pc
 import ./Code.bend as C
+import ./Usage.bend as Us
 
 # Api: the Messages API by curl, as UniiChat's Anthropic.ts and Agent.ts
 # shape and read it, but not streamed (v1): a request is one Process.run of
@@ -607,13 +608,23 @@ def ap.ask.blocks(a: ap.Ask) -> List<&2, V.vw.B>:
     case ap.Ask{p, sy, b, t, se, pa}:
       b
 
+def ap.res.body(r: ap.Res) -> String:
+  match r:
+    case ap.Res{exit, code, after, should, body, err}:
+      body
+
 # one try: the body by curl, or the ask (its one message) by Claude Code
+# (by curl, its request kept, for /cache: Usage.bend; the first of its
+# call's if the body has no output of the model's yet)
 def ap.try.on(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Bool, +ctl: String, +body: String) -> IO(ap.Step):
   match on:
     case True{}:
       IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(C.cc.agy(ap.cfg.cc(cfg)), id, o)))
     case False{}:
-      IO.bind(ap.Res, ap.Step, ap.send(cfg, id, fast, ctl, body), r => IO.pure(ap.Step, ap.read(r)))
+      do IO<ap.Step>:
+        +r : ap.Res <- ap.send(cfg, id, fast, ctl, body)
+        Unit <- Us.us.keep.api(C.cc.cfg.run(ap.cfg.cc(cfg)), ctl, id, Bool.not(String.contains(body, "\"role\":\"assistant\"")), ap.res.body(r))
+        return ap.read(r)
 
 # One step: the request sent, asked again while busy, TRIES in all, each
 # wait told as a thought on `notes` (Agent.step); a stop (ctl) ends it at the

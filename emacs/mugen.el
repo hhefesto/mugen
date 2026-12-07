@@ -2,7 +2,7 @@
 
 ;; Copyright 2026 hhefesto
 ;; Author: hhefesto
-;; Version: 0.34.0
+;; Version: 0.35.0
 ;; Package-Requires: ((emacs "28.1"))
 ;; Keywords: tools, convenience
 ;; URL: https://github.com/hhefesto/mugen
@@ -108,7 +108,7 @@ mugen's /words and M-a keep the same file."
 
 (defconst mugen-commands
   '("/status" "/help" "/goal " "/halt" "/model" "/effort " "/speed " "/plan" "/auto"
-    "/now" "/stop" "/version" "/tree" "/export" "/login" "/restart" "/remind " "/fresh ")
+    "/now" "/stop" "/version" "/tree" "/export" "/login" "/restart" "/remind " "/fresh " "/cache")
   "mugen's commands, for \\[mugen-command].")
 
 ;;;; Finding mugen

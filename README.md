@@ -98,6 +98,49 @@ turn reads the previous turn's prefix from the cache. On Claude Code the
 marks last an hour. Claude Code's own context (CLAUDE.md, memory, git status)
 is kept out of the prompt, so the prefix stays the same from call to call.
 
+**The cache, seen.** When a turn ends, a dim line says what it read from
+the cache: `cache 98% read: 3.5M of 3.6M in · start cold 6% · 72.9k
+written, 40 new · 11.0k out`. The share is of all the turn's requests
+(each tool call is one, and reads what the request before it wrote);
+`start` is its first request, the one that finds the cache warm (half or
+more of its input read) or cold. `/cache` (or `mugen cache` from a shell,
+whether a mugen runs or not) shows how it has been: the last turn, whole
+and its start, as bars; the eight turns before it; and a row a day, with
+how many of the chat's turns began warm and the share read by all
+requests, the chat's turns, the summaries and goal checks, the agents
+(`/cache 30`: thirty days; 7 if none is said):
+
+```
+now    last turn 12-06 19:49, 12 requests
+ start █████████░ 98% warm: 231k of 235k
+ whole █████████░ 99% 2.9M of 2.9M
+
+ turns        start      whole reqs  input
+ 12-06 19:49   98% warm    99%   12   2.9M
+ 12-06 19:30   90% warm    96%   35   5.8M
+ 12-06 19:25    9% cold    89%   10   763k
+ 12-06 10:44    6% cold    98%   85  15.9M
+
+days  began warm       all chat sums agent
+12-06 ██░░░░     9/22  96%  98%  89%   98%
+12-05 ███░░░    39/59  96%  97%  90%   98%
+```
+
+mugen keeps each request's tokens as it is made, a line of
+`~/.mugen/run/usage/DAY.jsonl` (`{"date", "who": main or an agent,
+"kind": turn, agent, sum or check, "call", "model", "first", "in",
+"read", "made"}`: the tokens sent anew, read from the cache, written to
+it). The requests made before it kept them (before 0.35.0) are in Claude
+Code's own transcripts, which Claude Code keeps 30 days: `nix run
+github:hhefesto/mugen#usage-import` reads them into `DAY.cc.jsonl` (jq
+takes each line's fields, Bend does the rest), and can be run again at
+any time: a request is never counted twice, and a day an earlier import
+had more of stays as it was. The arithmetic (`bend/Cache.bend`) has its
+laws proved (`bend/LAWS.bend`, `bend/PROOF.bend`): a share is never past
+100 percent, the three counts are the whole input, and sums add up in
+any grouping and order, so the days are summed side by side. No prices
+are in mugen, so the page says tokens, not money.
+
 **Transcripts.** On Claude Code, a turn's, an agent's and a goal check's call
 are each saved as a Claude Code session (`~/.claude/projects/`), and your
 user-level hooks run on them. With `MUGEN_DEBUG_DIR` set, each such call also
@@ -314,6 +357,8 @@ Commands:
 - `/ana TASK`: ana, the model you train, works on the task in this directory.
   `ana-mugen` (from ana's flake, on your PATH) runs like a `!` command, her
   session comes back as its output, and `/stop !` cuts it.
+- `/cache [DAYS]`: the prompt cache, as each request found it (above, The
+  cache, seen).
 - `/status`, `/mouse`, `/tree`, `/export`, `/quit`.
 
 **Fresh agents.** A subagent sees the view (the chat's summaries) and
@@ -342,8 +387,9 @@ browser) and Emacs, mugen writes its state beside the log, in
 `~/.mugen/run/`: `state.json` (mode, model, effort, speed, room left,
 goal, agents, the messages waiting, account, limits; `"emacs": 1`),
 `said.jsonl` (what it shows only on its screen: commands' replies,
-`/status`, `/help`), `thoughts.jsonl` (its thoughts), and `term.json`
-while a `!` command runs in a window of its own.
+`/status`, `/help`, `/cache`), `thoughts.jsonl` (its thoughts), `term.json`
+while a `!` command runs in a window of its own, and `usage/DAY.jsonl`
+(each request's tokens, for `/cache`).
 
 **From Emacs.** `emacs/mugen.el` (the flake's `packages.emacs-mugen`)
 gives Emacs `M-x mugen`: a buffer to write mugen's messages in, beside its

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+# each turn's request kept, for /cache (bend/Usage.bend): two of the chat's
+# turns, a request each (its thought and its reply one message, kept once),
+# the first one its turn's first
+f=$(ls "$1"/run/usage/*.jsonl)
+jq -s -e 'length == 2 and all(.[]; .who == "main" and .kind == "turn" and .in == 1 and .read == 0 and .made == 0) and .[0].first == true' $f > /dev/null
