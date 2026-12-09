@@ -96,3 +96,33 @@ on. The flake's `emacs-mugen` runs mugen's own hunspell (with `en_US`);
 elsewhere `mugen-spell-program` names one, `mugen-spell-dictionary` and
 `mugen-spell-words` the dictionary and the words, and `mugen-spell` nil
 keeps it off.
+
+### Using it, step by step (Spacemacs, `emacs` editing style)
+
+1. Open `*mugen*` (`C-c m`). The spellcheck is already on: nothing to
+   start. A word hunspell doesn't know is underlined once you have typed
+   past it (the word under the cursor waits until you leave it). Words in
+   `~/.hunspell_en_US` (yours, shared with mugen's own `/words`) are never
+   underlined.
+2. Fix a word: put the cursor on it (or just after it) and press
+   `C-c C-w`. A `*Choices*` window lists hunspell's guesses, each with a
+   digit or letter before it; press that key to put the guess in. Other
+   keys there: `i` keeps the word as it is and adds it to your words for
+   good; `a` accepts it until Emacs closes; `r` lets you type the fix
+   yourself; `SPC` leaves it; `C-g` gets out.
+3. Keep a word without the menu: `C-c C-a` on it adds it to your words
+   (mugen's `M-a` does the same, into the same file).
+4. Go through the mistakes: `C-,` goes to the next underlined word, `C-.`
+   puts in the first guess for the word at point (press it again for the
+   next guess). Spacemacs' `spell-checking` layer works here too, under
+   the leader `M-m S`: `M-m S n` next mistake, `M-m S s` fix the word at
+   point from a list you can narrow, `M-m S a g` add the word to your
+   words, `M-m S b` check the whole buffer again (after pasting a long
+   text, say).
+5. `C-c C-t` turns the spellcheck off (and on again). Your setting stays
+   for that buffer only; `mugen-spell` nil keeps it off from the start.
+
+Nothing underlined, even on a word like `speling`? Look at the echo area
+as `*mugen*` opens: `mugen: no spellcheck: hunspell isn't here` means
+Emacs can't find hunspell (set `mugen-spell-program` to its path, or run
+the flake's `emacs-mugen`); otherwise `C-c C-t` twice starts it again.
