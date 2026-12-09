@@ -2,7 +2,7 @@ import Base
 
 # Json: JSON values, read and written as JavaScript's JSON.parse and
 # JSON.stringify do (every log record, view.json and API body goes through
-# these, so the bytes match UniiChat's). Numbers stay as their text: Bend's
+# these, so the bytes match the original's). Numbers stay as their text: Bend's
 # numbers are U32 and Nat, and a number is only ever passed on or read as
 # one of those.
 #
@@ -296,7 +296,7 @@ def js.hex4(+s: String) -> U32:
 
 # A \u escape: the scalar it makes and how many chars past the backslash
 # it eats: 5 (\uXXXX), or 11 for a surrogate pair (\uD8xx\uDCxx). A lone
-# surrogate reads as U+FFFD (Bend's strings hold scalars only; UniiChat
+# surrogate reads as U+FFFD (Bend's strings hold scalars only; the original
 # makes every message well-formed anyway: toWellFormed).
 type js.U is Data:
   js.U{c: U32, eat: Nat}

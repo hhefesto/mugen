@@ -5,7 +5,7 @@ import ./Json.bend as J
 import ./View.bend as V
 import ./Text.bend as T
 
-# Pic: images, for the model to see (UniiChat's Img). An image the user
+# Pic: images, for the model to see (the original's Img). An image the user
 # attaches (/image, Screen.bend) is kept in the mugen dir's docs/images/ by
 # its hash, NAME a 16 hex digits and its kind, and its message says so on a
 # line of its own: "[image docs/images/NAME]". A turn's call takes the

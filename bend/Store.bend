@@ -5,13 +5,13 @@ import ./Text.bend as T
 import ./Json.bend as J
 import ./Clock.bend as C
 
-# Store: the chat on disk, as UniiChat keeps it (Memory.ts), so either can
+# Store: the chat on disk, as the original keeps it (Memory.ts), so either can
 # open the other's: main/ (the messages) and tree/ (the nodes), JSON lines in
 # a file per local day, appended and flushed. Every line has a slot in its
 # log's index: main.idx by message, tree.idx by node (Tree.bend tr.slot), 16
 # bytes of four u32 each: where the line starts in its day's file, the day
 # (days since 1970; 0 is no line), its length, and a word of meta (a
-# message's size, bit 31 when more pages follow; a node's size). UniiChat's
+# message's size, bit 31 when more pages follow; a node's size). The original's
 # own index (main.index, f64 offsets) it rebuilds when view.json says
 # "main": [0, 0]; mugen keeps how far its indexes go in idx.json.
 #

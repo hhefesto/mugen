@@ -10,6 +10,6 @@ echo: Reminders:
 #3 @TIME@ (@LEFT@, mugen's): check the hub again
 tool: remind {"at":"tomorrow","text":"x"}
 echo: error: No time in "tomorrow": give +90m, 2h, 1d, 30s (from now), HH:MM (the next one), or YYYY-MM-DD HH:MM, MM-DD HH:MM (local time).
-unii: Set one for myself.
+mugen: Set one for myself.
 user: (mugen, not the user) Reminder #3, for @TIME@, set @TIME@ by mugen: check the hub again
-unii: Checked the hub.
+mugen: Checked the hub.

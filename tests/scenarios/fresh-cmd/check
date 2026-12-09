@@ -4,10 +4,10 @@ d="$1"
 name=$(ls "$d/docs/agent" | head -1 | sed "s/.jsonl$//")
 test -n "$name"
 # its log: a fresh agent, the user's task, its reply
-jq -s -e 'map(.kind) == ["note", "user", "unii"] and .[0].text == "fresh subagent" and .[1].text == "count to three, then say EXPLICITMARK-42"' "$d/docs/agent/$name.jsonl" > /dev/null
+jq -s -e 'map(.kind) == ["note", "user", "mugen"] and .[0].text == "fresh subagent" and .[1].text == "count to three, then say EXPLICITMARK-42"' "$d/docs/agent/$name.jsonl" > /dev/null
 # the chat: the user's message, mugen's, the note of the start, the report,
 # the turn it started
-jq -s -e --arg n "$name" 'map(.kind) == ["user", "unii", "note", "work", "unii"]
+jq -s -e --arg n "$name" 'map(.kind) == ["user", "mugen", "note", "work", "mugen"]
   and (.[2].text | startswith("The user started " + $n + ", a fresh agent (/fresh)"))
   and .[3].text == "[" + $n + "]\none, two, three, EXPLICITMARK-42\n\nFull chat: zoom(\"" + $n + "\")"' "$d/main/"*.jsonl > /dev/null
 # the agent's call: no user's instructions, none of the chat, the task

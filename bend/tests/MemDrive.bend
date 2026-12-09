@@ -9,10 +9,10 @@ import ../View.bend as V
 import ../Store.bend as St
 import ../Memory.bend as M
 
-# The Bend side of the differential test (tools/memdiff): Memory.bend runs
+# The memory's step-for-step test (tools/memdiff): Memory.bend runs
 # steps [FROM, TO) of a stream (bend/tests/MemGen.bend) on DIR, printing the
-# trace tools/memdiff/harness.ts prints running UniiChat's own Memory.ts,
-# line for line (that file says what each line means):
+# trace recorded in tests/reference/memory (the original Memory.ts printed it),
+# line for line:
 #
 #   memdrive DIR STREAM_DIR FROM TO > trace
 #

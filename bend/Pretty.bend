@@ -1064,7 +1064,7 @@ def pp.tool(+who: String, +text: String, +res: String, +open: Bool, +run: Bool, 
 # own text (SGR kept), 11 a page of mugen's (/help, /words: markdown,
 # wrapped), 0 any other
 def pp.kind(+kind: String) -> Nat:
-  Bool.pick(Nat, String.eq(kind, "user"), 1n, Bool.pick(Nat, String.eq(kind, "unii"), 2n, Bool.pick(Nat, String.eq(kind, "mind"), 3n,
+  Bool.pick(Nat, String.eq(kind, "user"), 1n, Bool.pick(Nat, String.eq(kind, "mugen"), 2n, Bool.pick(Nat, String.eq(kind, "mind"), 3n,
     Bool.pick(Nat, String.eq(kind, "tool"), 4n, Bool.pick(Nat, String.eq(kind, "echo"), 5n, Bool.pick(Nat, String.eq(kind, "note"), 6n,
       Bool.pick(Nat, String.eq(kind, "work"), 7n, Bool.pick(Nat, String.eq(kind, "usage"), 8n, Bool.pick(Nat, String.eq(kind, "say"), 9n,
         Bool.pick(Nat, String.eq(kind, "info"), 10n, Bool.pick(Nat, String.eq(kind, "help"), 11n, 0n)))))))))))

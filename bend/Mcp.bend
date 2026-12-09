@@ -3,7 +3,7 @@ import Base
 import ./Json.bend as J
 import ./Pic.bend as Pc
 
-# Mcp: our tools as an MCP server, for Claude Code's calls (UniiChat's
+# Mcp: our tools as an MCP server, for Claude Code's calls (the original's
 # Tools.answer): JSON-RPC, a message a line, read and answered by the call
 # that runs them (Agent.bend ag.cc), through the relay Claude Code starts
 # (Code.bend cc.mcp). A notification gets no answer; a tool's result is its
@@ -67,6 +67,6 @@ def mc.input(+m: J.Json) -> J.Json:
   Maybe.default(&2, J.Json, J.js.field(mc.params(m), "arguments"), J.JObj{[]})
 
 # a tool's name as Claude Code calls it, its server's prefix dropped
-# (UniiChat's Call.ts MCP)
+# (the original's Call.ts MCP)
 def mc.bare(+name: String) -> String:
   Bool.pick(String, String.starts_with(name, "mcp__mugen__"), String.drop(name, 12n), name)

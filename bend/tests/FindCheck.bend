@@ -24,7 +24,7 @@ def idx(m: Maybe<&2, Nat>) -> String:
 
 # a block of plain text, a line a row, at a width that wraps none of these
 def blk(+id: U32, +text: String) -> Sc.sc.Blk:
-  Sc.sc.blk.new(id, "", "unii", text, False{}, 0n, 200, "/home/x")
+  Sc.sc.blk.new(id, "", "mugen", text, False{}, 0n, 200, "/home/x")
 
 # the rows from the end of the first row whose plain text holds s: what a walk
 # must give for it (rows bottom up), 0 none

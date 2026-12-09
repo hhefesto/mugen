@@ -62,7 +62,7 @@ LONG=$(printf 'x%.0s' $(seq 600))
 # thinking summarized, the effort; no fallback to another model (no
 # fallbacks field, no beta of it), Opus's as any model's
 scenario body "$STEP" '[{}]' '
-  .got.stop == 0 and .got.entries == [["mind", "fake thought", ""], ["unii", "S: <chat> a line </chat> Turn: hi", ""]]
+  .got.stop == 0 and .got.entries == [["mind", "fake thought", ""], ["mugen", "S: <chat> a line </chat> Turn: hi", ""]]
   and (.sent | length) == 1
   and .sent[0].body.system == [{type: "text", text: "sys", cache_control: {type: "ephemeral"}}]
   and .sent[0].body.thinking == {type: "adaptive", display: "summarized"}
@@ -114,10 +114,10 @@ scenario pause "$STEP" "[{\"body\": $(msg pause_turn '[{"type": "server_tool_use
   .got.stop == 2 and .got.entries == [["tool", "web_search {\"query\":\"q\"}", "s1"]]'
 # tools: the calls; a run of text blocks one reply; empty text dropped
 scenario tools "$STEP" "[{\"body\": $(msg tool_use '[{"type": "text", "text": "a "}, {"type": "text", "text": "b"}, {"type": "text", "text": ""}, {"type": "tool_use", "id": "t1", "name": "shell", "input": {"cmd": "ls"}}]')}]" '
-  .got.stop == 1 and .got.entries == [["unii", "a b", ""], ["tool", "shell {\"cmd\":\"ls\"}", "t1"]] and (.got.out | length) == 3'
+  .got.stop == 1 and .got.entries == [["mugen", "a b", ""], ["tool", "shell {\"cmd\":\"ls\"}", "t1"]] and (.got.out | length) == 3'
 # a server tool'"'"'s result shown as titles and urls
 scenario search "$STEP" "[{\"body\": $(msg end_turn '[{"type": "web_search_tool_result", "tool_use_id": "s1", "content": [{"type": "web_search_result", "title": "T", "url": "https://u"}]}, {"type": "text", "text": "done"}]')}]" '
-  .got.entries == [["echo", "T https://u", "s1"], ["unii", "done", ""]]'
+  .got.entries == [["echo", "T https://u", "s1"], ["mugen", "done", ""]]'
 # a patient call: down, then a minute later answered
 scenario patient "$CALL" "[$(for k in 1 2 3 4 5 6 7 8; do printf '{"code": 529, "body": %s},' "$(err overloaded_error O)"; done){\"body\": $(msg end_turn "$TEXT")}]" '
   .got == {ok: true, text: "fine", stop: 0} and (.sent | length) == 9'

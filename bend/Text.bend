@@ -1,9 +1,9 @@
 import Base
 
-# Text: the string semantics UniiChat's TypeScript has, written from their
+# Text: the string semantics the original's TypeScript has, written from their
 # definitions, since every byte a model reads is built from these. A Bend
 # String is a list of Unicode scalars; JavaScript's are UTF-16 units, so
-# lengths UniiChat measures in .length (Clip.ts) are counted here in UTF-16
+# lengths the original measures in .length (Clip.ts) are counted here in UTF-16
 # units, and byte sizes (Memory.bytes) in UTF-8.
 #
 # Bend has no mutual recursion and matches only parameters, so a loop that

@@ -26,4 +26,4 @@ tool: fly {"to":"moon"}
 echo: error: No tool fly.
 tool: shell "not an object"
 echo: error: The input is not a JSON object.
-unii: Done.
+mugen: Done.

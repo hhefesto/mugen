@@ -1,7 +1,7 @@
 
 import Base
 
-# Clock: dates as UniiChat writes them. A message's date is
+# Clock: dates as the original writes them. A message's date is
 # toISOString() ("2026-10-20T21:40:00.000Z"); a log's day file is named by
 # the local date (toLocaleDateString("sv-SE")), and the date tool answers
 # local time (toLocaleString("sv-SE"): "2026-10-20 15:40:00"). Times are

@@ -13,13 +13,13 @@ import ./Pic.bend as Pc
 import ./Agy.bend as Y
 import ./Usage.bend as Us
 
-# Agent: a call in mugen's own loop (UniiChat's Agent.ts), for mugen's turn or
+# Agent: a call in mugen's own loop (the original's Agent.ts), for mugen's turn or
 # an agent: each step sends every item and reads one output; its tool calls
 # run in order; messages sent meanwhile (the hub's ev.Text on `says`) follow
 # the next results; the call ends at a step with no tools and nothing sent.
 # What it says goes to the hub as it comes: thoughts and busy notes shown
 # (Show), replies, tool calls and their results logged (Entry), a call just
-# before its result (as UniiChat logs them), those left without one at the
+# before its result (as the original logs them), those left without one at the
 # end. The tools the hub owns (zoom, date, spawn, tell) it asks of the hub; the
 # rest run here (Tools.bend). Its end goes to the hub (End), with how many
 # messages sent to it it never took.
@@ -233,7 +233,7 @@ def ag.replies(es: List<&2, A.ap.Entry>) -> List<&2, String>:
     case []:
       []
     case A.ap.Entry{+k, t, o} <> rest:
-      List.append(&2, String, Bool.pick(List<&2, String>, String.eq(k, "unii"), [t], []), ag.replies(rest))
+      List.append(&2, String, Bool.pick(List<&2, String>, String.eq(k, "mugen"), [t], []), ag.replies(rest))
 
 # after a step: its end (down, a stop, a failure), again (pause_turn), or its
 # tools to run

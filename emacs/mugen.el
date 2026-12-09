@@ -2,7 +2,7 @@
 
 ;; Copyright 2026 hhefesto
 ;; Author: hhefesto
-;; Version: 0.35.0
+;; Version: 0.36.0
 ;; Package-Requires: ((emacs "28.1"))
 ;; Keywords: tools, convenience
 ;; URL: https://github.com/hhefesto/mugen
@@ -456,7 +456,7 @@ Each is (KIND DATE TEXT)."
       (let ((got nil))
         (dolist (line (mugen--log-lines (car files) 2000000))
           ;; (a record's first key is its kind: only these are parsed)
-          (when (string-match-p "\\`{\"kind\":\"\\(?:user\\|unii\\|work\\)\"" line)
+          (when (string-match-p "\\`{\"kind\":\"\\(?:user\\|mugen\\|work\\)\"" line)
             (let ((j (ignore-errors (json-parse-string line :object-type 'alist))))
               (when j
                 (push (list (alist-get 'kind j) (alist-get 'date j) (alist-get 'text j)) got)))))
@@ -468,7 +468,7 @@ Each is (KIND DATE TEXT)."
   "Insert ENTRIES as the chat."
   (dolist (e entries)
     (pcase-let ((`(,kind ,date ,text) e))
-      (insert (propertize (pcase kind ("user" "❯ you") ("unii" "● mugen") (_ "■ report"))
+      (insert (propertize (pcase kind ("user" "❯ you") ("mugen" "● mugen") (_ "■ report"))
                           'face (if (equal kind "user") 'mugen-you 'mugen-mugen))
               (propertize (concat "  " (if (stringp date) (substring date 0 (min 16 (length date))) ""))
                           'face 'mugen-dim)

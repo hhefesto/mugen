@@ -3,6 +3,6 @@ user: are you there
 tool: shell {"device":"@HOST@","command":"sleep 2; echo ok"}
 echo: ok
 (exit 0 in T s)
-unii: Done.
+mugen: Done.
 mind: Claude Code took no message after its turn's end: the call ends, and what it never took goes again as the next turn.
-unii: Here.
+mugen: Here.

@@ -860,7 +860,7 @@ def sc.blk.rows(b: sc.Blk) -> List<&2, String>:
 
 # whether a block of who's of this kind shows its time
 def sc.stampable(+who: String, +kind: String) -> Bool:
-  Bool.and(String.is_empty(who), Bool.or(String.eq(kind, "user"), String.eq(kind, "unii")))
+  Bool.and(String.is_empty(who), Bool.or(String.eq(kind, "user"), String.eq(kind, "mugen")))
 
 # a time's local day, plus 1 (0: no time)
 def sc.stamp.day(+at: Nat) -> Nat:
@@ -2073,13 +2073,13 @@ def sc.to.pin(+s: sc.S) -> sc.S:
 # Answers: M-Up and M-Down (or M-p and M-n, or M-{ and M-}, as Emacs's
 # previous and next, paragraph back and forward) go from one of mugen's answers to
 # the one before or after it, past its thoughts, its tools and what they
-# said. An answer is a "unii" block of mugen's (on an agent's tab, the
+# said. An answer is a "mugen" block of mugen's (on an agent's tab, the
 # agent's). The one gone to is put on the chat's second row: the first is
 # the pinned prompt's, the message it answers.
 
 def sc.ans.is(+b: sc.Blk, +focus: String) -> Bool:
   +who = sc.blk.who(b)
-  Bool.and(String.eq(sc.blk.kind(b), "unii"), Bool.pick(Bool, Bool.or(String.is_empty(focus), String.eq(focus, "mugen")), String.is_empty(who), String.eq(who, focus)))
+  Bool.and(String.eq(sc.blk.kind(b), "mugen"), Bool.pick(Bool, Bool.or(String.is_empty(focus), String.eq(focus, "mugen")), String.is_empty(who), String.eq(who, focus)))
 
 # a block's rows on the chat shown (0 where it is another's tab's)
 def sc.ans.n(+b: sc.Blk, +focus: String) -> U32:
@@ -2622,7 +2622,7 @@ def sc.keep.one(on: Bool, b: sc.Blk, rest: List<&2, sc.Blk>) -> List<&2, sc.Blk>
 
 def sc.keep.is(+b: sc.Blk) -> Bool:
   +k = sc.blk.kind(b)
-  Bool.and(String.is_empty(sc.blk.who(b)), Bool.or(String.eq(k, "user"), Bool.or(String.eq(k, "unii"), String.eq(k, "work"))))
+  Bool.and(String.is_empty(sc.blk.who(b)), Bool.or(String.eq(k, "user"), Bool.or(String.eq(k, "mugen"), String.eq(k, "work"))))
 
 def sc.keep.old(bs: List<&2, sc.Blk>) -> List<&2, sc.Blk>:
   match bs:
@@ -3435,7 +3435,7 @@ def sc.ak.ans(m: Maybe<&2, sc.Blk>) -> Bool:
     case None{}:
       False{}
     case Some{b}:
-      String.eq(sc.blk.kind(b), "unii")
+      String.eq(sc.blk.kind(b), "mugen")
 
 # a row's wrap (sc.wrap.go): 0 a line of its own, else it goes on the row before
 def sc.ak.wk(r: String) -> Nat:

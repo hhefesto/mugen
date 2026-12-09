@@ -1,5 +1,5 @@
 {
-  description = "mugen: Victor Taelin's UniiChat (one chat that never ends, its memory a binary summary tree) in Bend 2, as a terminal app";
+  description = "mugen: one chat with an AI that never ends, its memory a binary summary tree, in Bend 2, as a terminal app";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # Bend 2, upstream's (bendlang/bend; its `default` package is the release
@@ -10,14 +10,6 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  # UniiChat itself, the reference: its prompt.txt is ours word for word, and
-  # its Memory.ts drives the differential test (tools/memdiff).  Bumping it
-  # is deliberate, and gated by that test.
-  inputs.uniichat = {
-    url = "github:VictorTaelin/uniichat";
-    flake = false;
-  };
-
   # bend-frp's flake has the Bend whose `--verdict` works in a build: Bend
   # 2.0.39 with BendTT's kernel built in the store (Lean v4.34.0). Only the
   # check `laws` uses it (bend/PROOF.bend, the prompt cache's arithmetic);
@@ -25,7 +17,7 @@
   inputs.bend-frp.url = "github:hhefesto/bend-frp";
 
   outputs =
-    { self, nixpkgs, bend2, uniichat, bend-frp }:
+    { self, nixpkgs, bend2, bend-frp }:
     let
       systems = [
         "x86_64-linux"
@@ -179,10 +171,9 @@
               USAGE_JQ=${./tools/usage-import.jq} exec bash ${./tools/usage-import.sh} "$@"
             '';
           };
-          # the tools around the sources, in Bend (bend/tools): Prompts.bend
-          # from the pinned UniiChat, defs put before their callers, `+`
-          # marks where the checker asks (with the pinned bend on its PATH)
-          promptsgen = bendBinary pkgs "promptsgen" "tools/PromptsGen.bend";
+          # the tools around the sources, in Bend (bend/tools): defs put
+          # before their callers, `+` marks where the checker asks (with the
+          # pinned bend on its PATH)
           order = bendBinary pkgs "order" "tools/Order.bend";
           plus =
             pkgs.runCommand "plus" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
@@ -198,21 +189,21 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          # Memory.bend against UniiChat's own Memory.ts, step for step
+          # Memory.bend against the recorded memory, step for step
+          # (tests/reference/memory)
           memdiff =
             pkgs.runCommand "memdiff"
               {
                 nativeBuildInputs = [
-                  pkgs.bun
                   pkgs.jq
                   pkgs.diffutils
                 ];
               }
               ''
                 export HOME=$TMPDIR
-                UNIICHAT=${uniichat} MEMDRIVE=${self.packages.${system}.memdrive}/bin/memdrive \
+                REF=${./tests/reference/memory} MEMDRIVE=${self.packages.${system}.memdrive}/bin/memdrive \
                   MEMGEN=${self.packages.${system}.memgen}/bin/memgen \
-                  MEMDIFF_DIR=$TMPDIR/memdiff bash ${./tools/memdiff}/run.sh 5000 1
+                  MEMDIFF_DIR=$TMPDIR/memdiff bash ${./tools/memdiff}/run.sh
                 touch $out
               '';
           # Api.bend and Compact.bend against a stand-in for curl
@@ -256,48 +247,45 @@
                 done
                 touch $out
               '';
-          # Tools.bend (shell, read, write, edit) against UniiChat's own Machine.ts;
-          # Diff.bend, Text.bend and Json.bend against its text_diff, Clip.ts and JSON
+          # Tools.bend (shell, read, write, edit) against the recorded tools;
+          # Diff.bend, Text.bend and Json.bend against the recorded text_diff,
+          # Clip.ts and JSON (tests/reference: text.jsonl.xz, tools.jsonl)
           goldens =
             pkgs.runCommand "goldens"
               {
                 nativeBuildInputs = [
-                  pkgs.bun
+                  pkgs.xz
                   pkgs.util-linux
                 ];
               }
               ''
-                export HOME=$TMPDIR UNII_DIR=$TMPDIR/unii
-                bun ${./tools/golden}/gen.ts ${uniichat} > cases.jsonl
-                bun ${./tools/golden}/diff.ts ${uniichat} >> cases.jsonl
+                export HOME=$TMPDIR
+                xz -dc ${./tests/reference/text.jsonl.xz} > cases.jsonl
                 ${self.packages.${system}.golden}/bin/golden cases.jsonl | tee result
                 tail -1 result | grep -q "^PASS: \([0-9]*\) / \1$"
-                bun ${./tools/golden}/tools.ts ${uniichat} > tools.jsonl
                 mkdir work
-                ${self.packages.${system}.toolcheck}/bin/toolcheck tools.jsonl $(realpath work) 2> /dev/null | tee result2
+                ${self.packages.${system}.toolcheck}/bin/toolcheck ${./tests/reference/tools.jsonl} $(realpath work) 2> /dev/null | tee result2
                 tail -1 result2 | grep -q "^PASS: \([0-9]*\) / \1$"
                 touch $out
               '';
-          # Prompts.bend is UniiChat's own prompts, word for word
-          # (bend/tools/PromptsGen.bend makes it anew from the pinned UniiChat)
-          prompts = pkgs.runCommand "prompts" { nativeBuildInputs = [ pkgs.diffutils ]; } ''
-            ${self.packages.${system}.promptsgen}/bin/promptsgen ${uniichat} > Prompts.bend
-            diff -u ${./bend/Prompts.bend} Prompts.bend
+          # the name: no file but README.md (its credit) names the program
+          # mugen was ported from
+          name = pkgs.runCommand "name" { } ''
+            cd ${self}
+            if grep -rIil 'u[n]ii' . | grep -vx './README.md'; then
+              echo "name: the files above name the program mugen was ported from; only README.md may" >&2
+              exit 1
+            fi
             touch $out
           '';
-          # View.merge against Memory.merge on random views of any shape
-          merge =
-            pkgs.runCommand "merge"
-              {
-                nativeBuildInputs = [ pkgs.bun ];
-              }
-              ''
-                export HOME=$TMPDIR
-                bun ${./tools/memdiff}/merge.ts ${uniichat} 1 300 > cases.jsonl
-                ${self.packages.${system}.mergecheck}/bin/mergecheck cases.jsonl | tee result
-                grep -qx 'PASS: 300 / 300' result
-                touch $out
-              '';
+          # View.merge against the recorded merges of random views of any
+          # shape (tests/reference/merge.jsonl)
+          merge = pkgs.runCommand "merge" { } ''
+            export HOME=$TMPDIR
+            ${self.packages.${system}.mergecheck}/bin/mergecheck ${./tests/reference/merge.jsonl} | tee result
+            grep -qx 'PASS: 300 / 300' result
+            touch $out
+          '';
           # the spellcheck (Spell.bend: words, hunspell's answer, the fixes,
           # the underline, your words), the keys it, Shift-Tab and Home take,
           # and the real hunspell asked about a few words (with a words file
@@ -442,11 +430,6 @@
           program = "${self.packages.${system}.plus}/bin/plus";
           meta.description = "plus FILE: + marks put where the checker asks";
         };
-        promptsgen = {
-          type = "app";
-          program = "${self.packages.${system}.promptsgen}/bin/promptsgen";
-          meta.description = "promptsgen UNIICHAT_DIR > bend/Prompts.bend";
-        };
       });
 
       devShells = forAllSystems (
@@ -455,11 +438,9 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          # bend, plus what the tools around it use: bun runs UniiChat's own
-          # TypeScript for the differential tests and the goldens
+          # bend, plus what the tools around it use: bun runs the stand-ins
+          # of the scenarios (tools/fakeapi.ts, tools/fakeclaude.ts)
           default = pkgs.mkShell {
-            # UniiChat's source, for tools/memdiff and tools/golden
-            UNIICHAT = "${uniichat}";
             packages = [
               (bendFor pkgs)
               (hunspellFor pkgs)

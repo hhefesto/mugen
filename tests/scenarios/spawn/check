@@ -4,7 +4,7 @@ d="$1"
 name=$(ls "$d/docs/agent" | head -1 | sed "s/.jsonl$//")
 test -n "$name"
 # its log: what it is, its task, its reply
-jq -s -e 'map(.kind) == ["note","user","unii"] and .[0].text == "subagent" and .[1].text == "count to three"' "$d/docs/agent/$name.jsonl" > /dev/null
+jq -s -e 'map(.kind) == ["note","user","mugen"] and .[0].text == "subagent" and .[1].text == "count to three"' "$d/docs/agent/$name.jsonl" > /dev/null
 # its report in the chat, then the turn it started
 grep -q "\"kind\":\"work\",\"text\":\"\[$name\]\\\\none, two, three" "$d/main/"*.jsonl
 grep -q "The helper counted." "$d/main/"*.jsonl

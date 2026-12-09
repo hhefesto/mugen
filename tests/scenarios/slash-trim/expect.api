@@ -3,5 +3,5 @@ user: /goal say done
 tool: shell {"device":"@HOST@","command":"sleep 2; echo ok"}
 echo: ok
 (exit 0 in T s)
-unii: Done.
+mugen: Done.
 note: Goal met.

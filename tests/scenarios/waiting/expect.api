@@ -8,6 +8,6 @@ echo: one
 tool: shell {"device":"@HOST@","command":"sleep 2; echo two"}
 echo: two
 (exit 0 in T s)
-unii: Done.
+mugen: Done.
 user: and this
-unii: Here.
+mugen: Here.
