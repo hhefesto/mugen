@@ -2,6 +2,39 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.35.2 (2026-12-10)
+
+- Metamorphism Design, `/meta [laws|build] [MODEL] PATH [AIMS]` (the
+  user, 12-10: "the workflow we did for telomare-laws for any given
+  codebase. First step is to distill the codebase’s definitions into bend
+  laws, and then give those laws to a blind agent to do the
+  implementation of those laws ... I also want to be able to choose the
+  model (opus, fable)"). Two fresh agents on MODEL (`opus`, `fable`, or
+  any label of `/model`'s list; else the chat's). Step 1, the
+  catamorphism: an agent reads PATH and writes the laws into a new dir
+  beside it, `PATH-laws` (`Spec.bend`, `LAWS.bend`, `README.md` with its
+  section for the implementer, `flake.nix`), PATH left as it is; `/meta`
+  refuses when `PATH-laws` is there already, or PATH isn't. Step 2, the
+  anamorphism: when step 1's report ends with `LAWS READY` and
+  `PATH-laws` has `LAWS.bend` and `README.md`, the hub starts a blind
+  agent on the same model, told to read `PATH-laws` alone (an
+  instruction, not a sandbox), which builds `impl/` and `PROOF.bend`
+  there; step 1's report ends with a line that says step 2 started, or
+  why not (stopped, failed, no `LAWS READY`, a file missing), and a later
+  report of the same agent tries again. `/meta laws` runs step 1 alone,
+  `/meta build [MODEL] LAWSDIR` step 2 alone. The words after PATH are the
+  user's aims, handed to both. Each step's run is kept in
+  `run/meta/NAME` (step, next, model, path, laws, aims, by). The tasks
+  are in `bend/MetaPrompts.bend`, the words and verdicts in `bend/Meta.bend`
+  (pure; the flake check `meta`), `/help meta`, Tab completes `/meta`,
+  `/meta laws`, `/meta build`, and Emacs's `mugen-command` offers it. The
+  scenario `meta` runs both steps end to end on the fakes.
+- 0.35.2 is 0.38.0's change (on master) on the 0.35 line, the branch
+  `live`, as 0.35.1 is 0.37.0's: replies stay kind "unii" in the
+  scenario `meta`, and the two tasks are in `bend/MetaPrompts.bend`
+  (here `bend/Prompts.bend` is UniiChat's own, generated, and the
+  check `prompts` compares it).
+
 ## 0.35.1 (2026-12-10)
 
 - An agent on a model of its own, and blind agents in a colour of their

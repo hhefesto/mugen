@@ -331,7 +331,7 @@ Commands:
   `/words rm`'s).
 - `/help`: the whole help: the keys used most, then every topic in full
   (`writing`, `working`, `reading`, `spell`, `modes`, `emacs`, `agents`,
-  `shell`, `remind`, `commands`, `setup`); `/help TOPIC` one of them alone (`Tab` completes
+  `meta`, `shell`, `remind`, `cache`, `commands`, `setup`); `/help TOPIC` one of them alone (`Tab` completes
   it); `M-?` opens it. It shows as a block wrapped to the screen, from its
   head when it is longer than the screen, which a click or `M-o` folds.
 - `/version`: which mugen this is, as `mugen --version` says.
@@ -354,6 +354,7 @@ Commands:
 - `/restart`: leave, and start mugen again at once in the same terminal
   with the same chat (after a rebuild, the new mugen).
 - `/fresh [MODEL] TASK`: a fresh agent on the task, at once, on MODEL if given (below, Fresh agents).
+- `/meta [laws|build] [MODEL] PATH [AIMS]`: Metamorphism Design, a codebase built again from its laws (below).
 - `/ana TASK`: ana, the model you train, works on the task in this directory.
   `ana-mugen` (from ana's flake, on your PATH) runs like a `!` command, her
   session comes back as its output, and `/stop !` cuts it.
@@ -393,6 +394,27 @@ too. A fresh agent is blind to the chat, and shows so: on the screen its
 name, its report and its tab are magenta where a subagent's are cyan;
 `run/state.json` names the fresh agents mugen knows (`blind`), and
 mugen-app shows them in violet.
+
+**Metamorphism Design.** `/meta [MODEL] PATH [AIMS]` builds the code at
+PATH again from its laws, in two steps, each a fresh agent on MODEL
+(`opus`, `fable`, or any label of `/model`'s list; else the chat's
+model). Step 1, the catamorphism: an agent reads PATH and distills what
+it defines into Bend laws, in a new directory beside it, `PATH-laws`:
+`Spec.bend` (the words), `LAWS.bend` (the laws, over the names an
+implementation must give), `README.md` (for the implementer: what to
+deliver, the rules) and `flake.nix` (the Bend they are checked with);
+PATH stays as it is, and `/meta` won't start when `PATH-laws` is there
+already. Step 2, the anamorphism: when step 1's report ends with `LAWS
+READY` and `PATH-laws` has `LAWS.bend` and `README.md`, mugen starts a
+blind agent on the same model, told to read `PATH-laws` alone, which
+builds the implementation there (`impl/`, and `PROOF.bend`: `bend
+PROOF.bend --verdict` is the gate); the end of step 1's report says that
+step 2 started, or why not. `/meta laws ...` runs step 1 alone, `/meta
+build [MODEL] LAWSDIR [AIMS]` step 2 alone. AIMS, the words after PATH,
+go to both agents as yours. Blind is an instruction, not a sandbox: the
+agent sees nothing of the chat, but its shell runs as you. Each step's
+run is kept in `~/.mugen/run/meta/NAME` (`bend/Meta.bend`, the tasks in
+`bend/MetaPrompts.bend`; `/help meta`).
 
 For [mugen-web](https://github.com/hhefesto/mugen-web) (the chat in a
 browser) and Emacs, mugen writes its state beside the log, in

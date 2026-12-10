@@ -1,0 +1,59 @@
+#!/bin/sh
+set -e
+d="$1"
+# the agents, in the order they were made: step 1's, then step 2's
+one=$(ls -tr "$d/docs/agent" | sed -n 1p | sed "s/.jsonl$//")
+two=$(ls -tr "$d/docs/agent" | sed -n 2p | sed "s/.jsonl$//")
+test -n "$one" && test -n "$two"
+test "$(ls "$d/docs/agent" | wc -l)" -eq 2
+# both fresh, on the model the short name named; step 1's task names the
+# codebase and the laws' dir; step 2's names the laws' dir, never the
+# codebase (the laws' dir taken out, the codebase's path is nowhere)
+jq -s -e --arg code "$d/code" --arg laws "$d/code-laws" 'map(.kind) == ["note", "user", "tool", "echo", "tool", "echo", "unii"]
+  and .[0].text == "fresh subagent on fable-5.2"
+  and (.[1].text | startswith("Metamorphism Design, step 1 of 2: the catamorphism."))
+  and (.[1].text | contains("The codebase: " + $code + "."))
+  and (.[1].text | contains("The laws go in " + $laws + ", a new directory"))
+  and (.[1].text | contains("The user'"'"'s aims, in their words: keep the names"))' "$d/docs/agent/$one.jsonl" > /dev/null
+jq -s -e --arg code "$d/code" --arg laws "$d/code-laws" 'map(.kind) == ["note", "user", "unii"]
+  and .[0].text == "fresh subagent on fable-5.2"
+  and (.[1].text | startswith("Metamorphism Design, step 2 of 2: the anamorphism."))
+  and (.[1].text | contains("The laws: " + $laws + "."))
+  and (.[1].text | split($laws) | join("") | contains($code) | not)
+  and .[2].text == "Built from the laws alone: BUILTMARK-2718"' "$d/docs/agent/$two.jsonl" > /dev/null
+# the chat: the note of the start, step 1's report with step 2's start at
+# its end, the turn it started, step 2's report, its turn; the five /meta
+# that could not start left nothing
+jq -s -e --arg one "$one" --arg two "$two" 'map(.kind) == ["note", "work", "unii", "work", "unii"]
+  and (.[0].text | startswith("The user started " + $one + ", step 1 of Metamorphism Design (/meta), a fresh agent on fable-5.2: "))
+  and (.[1].text | startswith("[" + $one + "]\nOne law: double.\n\nLAWS READY\n\nFull chat: zoom(\"" + $one + "\")\n\nMetamorphism Design: step 1 is ready"))
+  and (.[1].text | contains("so step 2 started: " + $two + ", a blind agent on fable-5.2"))
+  and .[3].text == "[" + $two + "]\nBuilt from the laws alone: BUILTMARK-2718\n\nFull chat: zoom(\"" + $two + "\")"' "$d/main/"*.jsonl > /dev/null
+# the runs: step 1's, followed by step 2's, which nothing follows
+jq -e --arg d "$d" --arg two "$two" '. == {"step": "laws", "next": "", "model": "fable-5.2", "path": ($d + "/code"), "laws": ($d + "/code-laws"), "aims": "keep the names", "by": $two}' "$d/run/meta/$one" > /dev/null
+jq -e --arg d "$d" '. == {"step": "build", "next": "", "model": "fable-5.2", "path": ($d + "/code"), "laws": ($d + "/code-laws"), "aims": "keep the names", "by": ""}' "$d/run/meta/$two" > /dev/null
+test "$(ls "$d/run/meta" | wc -l)" -eq 2
+# the codebase as it was; the laws' dir as step 1 wrote it; the old laws'
+# dir and the old codebase untouched
+test "$(ls "$d/code")" = "Main.hs"
+test "$(cat "$d/code/Main.hs")" = "double n = n + n -- CODEMARK-3141"
+test "$(ls "$d/code-laws" | tr '\n' ' ')" = "LAWS.bend README.md "
+test -z "$(ls -A "$d/old")" && test -z "$(ls -A "$d/old-laws")"
+# every call of both agents ran on fable-5.2 (three: step 1's two, step
+# 2's one), and none of step 2's carries the codebase
+n=0
+for a in $(grep -l "You are a subagent of mugen, started fresh" log/*.json); do
+  jq -e '.body.model == "claude-fable-5-2"' "$a" > /dev/null
+  n=$((n + 1))
+done
+test "$n" -eq 3
+b=$(grep -l "Metamorphism Design, step 2 of 2" log/*.json)
+test "$(echo "$b" | wc -l)" -eq 1
+if grep -q -e "CODEMARK" -e "Main.hs" "$b"; then
+  echo "step 2's call carries the codebase" >&2
+  exit 1
+fi
+# the chat's own calls stay on the chat's model
+for c in $(grep -l "You are mugen" log/*.json); do
+  jq -e '.body.model != "claude-fable-5-2"' "$c" > /dev/null
+done

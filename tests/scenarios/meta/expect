@@ -1,0 +1,71 @@
+[/meta needs a path: /meta [laws|build] [MODEL] PATH [AIMS] (/help meta).]
+[/meta needs a path: /meta [laws|build] [MODEL] PATH [AIMS] (/help meta).]
+[/meta: there is no @DIR@/nothing.]
+[/meta: @DIR@/old-laws is there already, and step 1 writes a new one, never over one: move it away, or build on it with /meta build @DIR@/old-laws.]
+[/meta build: @DIR@/code has no LAWS.bend (step 2 builds on a laws' dir; step 1 makes one: /meta laws PATH).]
+[@AGENT1@] note: fresh subagent on fable-5.2
+[@AGENT1@] user: Metamorphism Design, step 1 of 2: the catamorphism. You distill a codebase into laws, in Bend 2, from which an implementer who never sees the codebase can build it again.
+
+The codebase: @DIR@/code. Read as much of it as you need, and change nothing there: write, move and delete nothing under it.
+
+The laws go in @DIR@/code-laws, a new directory: make it, and write nowhere else but your own work dir. Put in it:
+
+1. `Spec.bend`: the words the laws are said in. The codebase's data as Bend types, and what its definitions mean as plain Bend functions: pure (`import Base` alone: no effects, no `@unsafe`, no foreign code), as simple as the meaning allows, never fast. They are words, not an implementation.
+2. `LAWS.bend`: the laws. It imports `./Spec.bend` and the implementation (`import ./impl/NAME.bend as I`, NAME yours to pick), and states each law (`law NAME:`, its `for` binders, its claim) over the names the implementation must give. A comment at its top names each of them and what it is (as `I.run(p, d)   the run of p on d`); above each law, a comment says in words what it says. A law says what the codebase's definitions do, for every input, in Spec.bend's words: what holds, not how it is done. Cover what the codebase is for, every case that matters, the edges too.
+3. `README.md`: what the code is, in a few lines; a table of the laws (the law, what it says); what Bend can't state (speed, effects, the outside world), as measured laws, each with how a judge measures it; what the laws leave open, for the implementer to design; and a section `## For the implementer`, which says what to deliver (under `impl/`, the names `LAWS.bend` imports; at the root, `PROOF.bend`, which imports `LAWS.bend` and proves each law with a def of its name, `bend PROOF.bend --verdict` the gate; how it is built and run, `impl/build.sh` if it needs one) and the rules: work only in `impl/` and `PROOF.bend`; read nothing outside this directory but Bend's own guide and library (`bend guide`, `bend base`); `Spec.bend`, `LAWS.bend`, `README.md` and `flake.nix` are the human's and stay as they are (a law found false is reported, not reworded); no `@unsafe` and no foreign code behind anything a law names; shell only as a thin shim, the logic in Bend; no network, no push, no rented machines, nothing deleted outside `impl/`; report what is proved, what is only tested and what failed, as it is.
+4. `flake.nix`: the Bend the laws are checked with, pinned to a commit (`inputs.bend.url = "github:bendlang/bend/<commit>"`, with `packages.<system>.bend` and an app), so the implementer checks against the same one.
+
+The implementer sees @DIR@/code-laws and nothing else: not @DIR@/code, not this task, not you. So all they need is there, and nothing of the codebase's own code is: say what it does, never how it is written (no code copied, no file names or line numbers of the codebase, no path outside @DIR@/code-laws). Leave no `impl/` and no `PROOF.bend` in @DIR@/code-laws.
+
+Read `bend guide` before you write Bend. Check that `Spec.bend` and `LAWS.bend` parse and type-check: copy @DIR@/code-laws to a scratch dir in your work dir, put a stub implementation there (its defs may be `?TODO`), and run `bend LAWS.bend --check-only` in it (open laws are expected there, errors are not); @DIR@/code-laws keeps no stub.
+
+The user's aims, in their words: keep the names
+
+Your final reply is your report: each law in a line; what you left to the measured laws or open, and why. When @DIR@/code-laws has `Spec.bend`, `LAWS.bend`, `README.md` and `flake.nix`, and they check, end your report with a line that says only:
+
+LAWS READY
+
+The user's mugen then starts step 2, a blind agent that builds an implementation from @DIR@/code-laws alone. If anything is missing or doesn't check, say what, and don't write that line.
+note: The user started @AGENT1@, step 1 of Metamorphism Design (/meta), a fresh agent on fable-5.2: it distills @DIR@/code into Bend laws in @DIR@/code-laws, and leaves @DIR@/code as it is. When its report ends with LAWS READY and @DIR@/code-laws has LAWS.bend and README.md, mugen starts step 2: a blind agent on fable-5.2 that builds an implementation from @DIR@/code-laws alone.
+
+The user's aims: keep the names
+[@AGENT1@] tool: write {"device":"@HOST@","path":"../../code-laws/LAWS.bend","content":"law double: for n: Nat\n"}
+[@AGENT1@] echo: --- ../../code-laws/LAWS.bend
++++ ../../code-laws/LAWS.bend
+@@ -0,0 +1,1 @@
++law double: for n: Nat
+[@AGENT1@] tool: write {"device":"@HOST@","path":"../../code-laws/README.md","content":"## For the implementer\n"}
+[@AGENT1@] echo: --- ../../code-laws/README.md
++++ ../../code-laws/README.md
+@@ -0,0 +1,1 @@
++## For the implementer
+[@AGENT1@] unii: One law: double.
+
+LAWS READY
+[@AGENT2@] note: fresh subagent on fable-5.2
+[@AGENT2@] user: Metamorphism Design, step 2 of 2: the anamorphism. You build an implementation from its laws alone.
+
+The laws: @DIR@/code-laws. Read its `README.md` first (its section `For the implementer` says what to deliver, and the rules), then `Spec.bend` and `LAWS.bend`. They are all you are given, on purpose: you are blind to where they came from. Read nothing outside @DIR@/code-laws but Bend's own guide and library (`bend guide`, `bend base`); don't look for the code the laws were distilled from, nor for the chat, the logs or the work dirs of the mugen that started you. Nothing but this task stops you: keep to it.
+
+`Spec.bend`, `LAWS.bend`, `README.md` and `flake.nix` are the human's: change none of them. A law you find false is reported, with why, not reworded.
+
+Build it in Bend 2, under @DIR@/code-laws/impl/, with the names `LAWS.bend` imports, and write @DIR@/code-laws/PROOF.bend: it imports `LAWS.bend` and proves each law with a def of its name. `bend PROOF.bend --verdict`, with the Bend that `flake.nix` pins, is the gate: ALL PROOFS CHECK. A law you can't prove stays open: say which, and what you tested instead. No `@unsafe` and no foreign code behind anything a law names; shell only as a thin shim, the logic in Bend; make it fast where the README asks for speed, on every core where the work splits. No network, no push, no rented machines, nothing deleted outside `impl/`. Read `bend guide` before you write Bend.
+
+The user's aims, in their words: keep the names
+
+Your final reply is your report: what is proved (with what `--verdict` printed), what is only tested, and what failed, as it is.
+work: [@AGENT1@]
+One law: double.
+
+LAWS READY
+
+Full chat: zoom("@AGENT1@")
+
+Metamorphism Design: step 1 is ready (LAWS READY, and @DIR@/code-laws has LAWS.bend and README.md), so step 2 started: @AGENT2@, a blind agent on fable-5.2 that builds an implementation from @DIR@/code-laws alone.
+unii: Step 1 is done; step 2 builds.
+[@AGENT2@] unii: Built from the laws alone: BUILTMARK-2718
+work: [@AGENT2@]
+Built from the laws alone: BUILTMARK-2718
+
+Full chat: zoom("@AGENT2@")
+unii: Step 2 is done.

@@ -117,6 +117,17 @@ def hl.agents() -> String:
     "- A fresh agent is blind to the chat, and shows so: its name on its blocks, its report and its tab are magenta, where a subagent's are cyan.",
     "- `/stop NAME` stops one agent; `C-g` stops them all with the turn."])
 
+def hl.meta() -> String:
+  hl.lines([
+    "## Metamorphism Design",
+    "- `/meta [MODEL] PATH [AIMS]` builds the code at PATH again from its laws, in two steps, each a fresh agent on MODEL: `opus`, `fable`, or any label of `/model`'s list (`fable-5.2`); without one, the chat's model. PATH is absolute, `~/...`, or from the directory you started mugen in.",
+    "- Step 1, the catamorphism: a fresh agent reads PATH and distills what it defines into Bend laws, in a new directory beside it, `PATH-laws`: `Spec.bend` (the words the laws use), `LAWS.bend` (the laws, over the names an implementation must give), `README.md` (with what the implementer delivers, and their rules) and `flake.nix` (the Bend they are checked with). PATH stays as it is. `/meta` won't start when `PATH-laws` is there already: it never writes over one.",
+    "- Step 2, the anamorphism: when step 1's report ends with `LAWS READY` and `PATH-laws` has `LAWS.bend` and `README.md`, mugen starts a blind agent on the same model, which reads only `PATH-laws` and builds the implementation there (`impl/`, and `PROOF.bend`, whose `bend PROOF.bend --verdict` is the gate). Step 1's report, at its end, says that step 2 started, or why not; each step's report comes back to the chat as any agent's does.",
+    "- `/meta laws [MODEL] PATH [AIMS]` runs step 1 alone; `/meta build [MODEL] LAWSDIR [AIMS]` runs step 2 alone, on a laws' dir that has its `LAWS.bend` (one step 1 made, or one you wrote).",
+    "- AIMS, any words after PATH, go to the agents as yours: what to keep, what to leave out, what must be fast.",
+    "- Blind is an instruction, not a sandbox: the agent is told to read nothing outside its laws' dir but Bend's own guide and library, and it sees nothing of the chat, but its shell runs as yours, so only its task keeps it there.",
+    "- A word after `/meta` (or after `laws`, `build`) that names a model is the model: a directory named like one is `./fable`. Each step's run is kept in `$MUGEN_DIR/run/meta/NAME`, NAME its agent's."])
+
 def hl.shell() -> String:
   hl.lines([
     "## Your own shell commands",
@@ -147,6 +158,7 @@ def hl.commands() -> String:
     "- `/version`: which mugen this is, as `mugen --version` says",
     "- `/remind WHEN TEXT`: a reminder: TEXT comes back at WHEN as mugen's own message, which starts a turn; `/remind` alone lists them, `/remind cancel N` drops one (`/help remind`)",
     "- `/fresh [MODEL] TASK`: a fresh agent on TASK (on MODEL, as `fable-5.2`, else the chat's), which sees nothing of the chat, only TASK; its report comes back to the chat (`/help agents`)",
+    "- `/meta [laws|build] [MODEL] PATH [AIMS]`: Metamorphism Design: a fresh agent distills the code at PATH into Bend laws in `PATH-laws`, then a blind agent builds it again from those laws alone; `laws` or `build` runs one step (`/help meta`)",
     "- `/ana TASK`: your own model, ana, works on the task in this directory: `ana-mugen` runs like a `!` command, her session is its output, `/stop !` cuts it",
     "- `/restart`: leave, and start mugen again at once (after a rebuild, the new one), in the same place, with the same chat",
     "- `/quit`: leave; `Esc Esc`, `C-d`, or `C-c` on an empty input",
@@ -197,6 +209,7 @@ def hl.topics() -> List<&2, hl.Topic>:
    hl.Topic{"modes", "plan and auto (`M-m`), the speed (`Shift-Tab`), the model, the effort", hl.modes()},
    hl.Topic{"emacs", "writing from Emacs (`M-x mugen`), emacs mode (`M-e`)", hl.emacs()},
    hl.Topic{"agents", "the agents' tabs", hl.agents()},
+   hl.Topic{"meta", "Metamorphism Design: `/meta`, a codebase's laws, then a blind build from them", hl.meta()},
    hl.Topic{"shell", "`!COMMAND`, your own shell commands", hl.shell()},
    hl.Topic{"remind", "reminders: `/remind WHEN TEXT`, mugen's own", hl.remind()},
    hl.Topic{"cache", "the prompt cache: `/cache`, the line after a turn", hl.cache()},
