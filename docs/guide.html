@@ -293,7 +293,7 @@ footer { color: var(--ink-2); font-size: var(--s-small); border-top: 1px solid v
     <header class="hero">
       <div class="kanji" aria-hidden="true">無限</div>
       <h1>How mugen works <span>end to end</span></h1>
-      <p>mugen is an AI agent in one chat that never ends. It is UniiChat written in Bend 2. It runs in your terminal, full screen, and remembers everything. By default it runs on your Claude plan (Pro or Max) through the official <code>claude</code> command.</p>
+      <p>mugen is an AI agent in one chat that never ends. It is written in Bend 2. It runs in your terminal, full screen, and remembers everything. By default it runs on your Claude plan (Pro or Max) through the official <code>claude</code> command.</p>
     </header>
 
     <section id="start">
@@ -455,7 +455,7 @@ mugen --api</pre>
       <h2>Log, tree and view</h2>
       <p>The chat never ends, so it can't all fit into one request. mugen keeps three things:</p>
       <ul>
-        <li><strong>The log.</strong> Every message as it was, forever. The kinds are <code>user</code>, <code>unii</code> (mugen's replies), <code>tool</code> and <code>echo</code> (a tool call and its result), <code>work</code> (a subagent's report) and <code>note</code>.</li>
+        <li><strong>The log.</strong> Every message as it was, forever. The kinds are <code>user</code>, <code>mugen</code> (its replies), <code>tool</code> and <code>echo</code> (a tool call and its result), <code>work</code> (a subagent's report) and <code>note</code>.</li>
         <li><strong>The tree.</strong> A binary tree of lines of at most 512 bytes. Each message has a leaf: a short message is its own line, and a longer one gets a summary from Haiku. Above that, every pair of neighbors is merged into one line, and so on up.</li>
         <li><strong>The view.</strong> What each turn sees: 64 to 128 KB of lines from the tree that cover the whole chat. Recent messages appear one line each. Older stretches appear as one line for many messages.</li>
       </ul>
@@ -473,10 +473,10 @@ mugen --api</pre>
           </div>
         </div>
         <p class="tree-note">Eight messages and their tree. <code>id+n</code> means the n messages starting at message id. The highlighted lines form a view: one line for the oldest four messages, one for the next two, and the last two on their own. Together they cover every message once.</p>
-        <div class="viewline"><span class="id">0+4</span>|user asked how mugen caches; unii explained the view and the marks …
-<span class="id">4+2</span>|user ran echo mugen-live; unii reported the output …
+        <div class="viewline"><span class="id">0+4</span>|user asked how mugen caches; mugen explained the view and the marks …
+<span class="id">4+2</span>|user ran echo mugen-live; mugen reported the output …
 <span class="id">6+1</span>|user: what did I ask you to run, and what did it print?
-<span class="id">7+1</span>|unii: You asked me to run `echo mugen-live`, and it printed `mugen-live`.</div>
+<span class="id">7+1</span>|mugen: You asked me to run `echo mugen-live`, and it printed `mugen-live`.</div>
       </div>
       <p>When mugen needs detail, it calls <code>zoom</code> on a line. <code>zoom({"id": 0, "n": 4})</code> opens <code>0+4</code> into its two halves, and <code>n = 1</code> gives one message whole. That's how an old conversation comes back without sitting in every request.</p>
       <p>The view grows only at its end. Once it passes 128 KB, a batch merges its oldest lines until it is back near 64 KB. Between batches, everything already in the view stays exactly the same, and that is what makes caching work.</p>
@@ -506,7 +506,7 @@ mugen --api</pre>
           <div class="how">mugen --api</div>
           <ul>
             <li>Calls the API with curl. <code>ANTHROPIC_API_KEY</code> is read from the environment and never appears in a command line.</li>
-            <li>mugen runs the tool loop itself, exactly as UniiChat does.</li>
+            <li>mugen runs the tool loop itself.</li>
             <li>Up to 48 summaries at a time.</li>
             <li>Billed per token to your API account.</li>
             <li>Cache marks last five minutes, the API's default.</li>
@@ -607,7 +607,7 @@ mugen --api</pre>
     thoughts.jsonl          <span class="c">its thoughts (✻), by where they sit in the log</span>
     term.json  term/        <span class="c">a <code>!</code> command running in a window of its own; its output and exit</span>
   lock                      <span class="c">one mugen per data dir: its pid and tmux pane</span></pre>
-      <p>The log and tree use UniiChat's own format, so UniiChat can open mugen's chat and the other way around.</p>
+      <p>The log and the tree are JSON lines, a file per day, so any tool can read them.</p>
     </section>
 
     <section id="settings">

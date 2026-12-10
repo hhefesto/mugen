@@ -5,7 +5,7 @@ import ../IMap.bend as I
 import ../Tree.bend as R
 import ../View.bend as V
 
-# The cases of tools/memdiff/merge.ts (random views merged by UniiChat's own
+# The recorded cases (tests/reference/merge.jsonl: random views merged by the original
 # Memory.merge), each merged by View.bend and compared as JSON text:
 # `mergecheck CASES.jsonl` prints every mismatch, then PASS: n / m.
 # Every def is prefixed `mc.`.

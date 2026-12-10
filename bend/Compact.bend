@@ -31,7 +31,7 @@ def cp.replies(es: List<&2, A.ap.Entry>) -> List<&2, String>:
     case []:
       []
     case A.ap.Entry{+k, t, o} <> rest:
-      List.append(&2, String, Bool.pick(List<&2, String>, String.eq(k, "unii"), [t], []), cp.replies(rest))
+      List.append(&2, String, Bool.pick(List<&2, String>, String.eq(k, "mugen"), [t], []), cp.replies(rest))
 
 def cp.end.of(s: A.ap.Step) -> cp.End:
   match s:

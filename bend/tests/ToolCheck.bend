@@ -6,7 +6,7 @@ import ../Json.bend as J
 import ../Ev.bend as E
 import ../Tools.bend as L
 
-# The goldens of tools/golden/tools.ts (UniiChat's own Machine.run on a
+# The recorded tools (tests/reference/tools.jsonl: the original Machine.run on a
 # sequence of jobs), run by Tools.bend on a work dir of their own and
 # compared, a shell's time and the work dir masked: `toolcheck CASES.jsonl
 # WORK` prints every mismatch, then PASS: n / m. Every def is prefixed `tc.`.

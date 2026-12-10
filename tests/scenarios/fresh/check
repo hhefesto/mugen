@@ -4,7 +4,7 @@ d="$1"
 name=$(ls "$d/docs/agent" | head -1 | sed "s/.jsonl$//")
 test -n "$name"
 # its log: a fresh agent, its task, then its reply
-jq -s -e '.[0].kind == "note" and .[0].text == "fresh subagent" and .[1].kind == "user" and .[1].text == "count to three, then say EXPLICITMARK-42" and .[-1].kind == "unii"' "$d/docs/agent/$name.jsonl" > /dev/null
+jq -s -e '.[0].kind == "note" and .[0].text == "fresh subagent" and .[1].kind == "user" and .[1].text == "count to three, then say EXPLICITMARK-42" and .[-1].kind == "mugen"' "$d/docs/agent/$name.jsonl" > /dev/null
 # the chat's call that spawned it had the secret in its view, and the
 # user's instructions in its system prompt
 p=$(grep -l '"fresh":true' log/*.json | head -1)

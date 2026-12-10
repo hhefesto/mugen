@@ -10,7 +10,7 @@ import ./View.bend as V
 import ./Store.bend as St
 
 # Memory: the chat, kept forever, and the views of it every call sees, as
-# UniiChat's Memory.ts keeps them, each function ported one to one (the
+# the original's Memory.ts keeps them, each function ported one to one (the
 # differential test, tools/memdiff, runs both side by side). Sizes are bytes
 # of UTF-8.
 #
@@ -22,7 +22,7 @@ import ./Store.bend as St
 # not built, past 32 KB. The memory holds only the views' nodes and those
 # built above them; any other line is read by its index (Store.bend).
 #
-# mugen keeps one side: UniiChat's imports (side 1) come later. Every def
+# mugen keeps one side: imported chats (side 1) come later. Every def
 # is prefixed `me.` (a program's defs share one namespace).
 
 def me.high() -> U32:
@@ -438,8 +438,8 @@ def me.end.json(e: St.st.End) -> J.Json:
     case St.st.End{d, a}:
       J.JArr{[J.js.u32(d), J.js.u32(a)]}
 
-# view.json as UniiChat writes it, but "main" and "tree" [0, 0]: mugen's
-# indexes are its own, so UniiChat makes its own anew on load
+# view.json as the original writes it, but "main" and "tree" [0, 0]: mugen's
+# indexes are its own, so the original makes its own anew on load
 def me.view.json(v: V.vw.V, s: V.vw.V, k: me.Kept) -> String:
   match v s k:
     case V.vw.V{vp, vs, vb, vh} V.vw.V{sp, ss, sb, sh} me.Kept{pick, goal, work}:

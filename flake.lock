@@ -97,24 +97,7 @@
       "inputs": {
         "bend-frp": "bend-frp",
         "bend2": "bend2_2",
-        "nixpkgs": "nixpkgs_2",
-        "uniichat": "uniichat"
-      }
-    },
-    "uniichat": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792428305,
-        "narHash": "sha256-soP/LpgPWKbf1aXdNxYYW15q3lRztL4mx/GnxmGe89A=",
-        "owner": "VictorTaelin",
-        "repo": "uniichat",
-        "rev": "0500bf6a8ea4bf0ce047488562022b1b6532cc30",
-        "type": "github"
-      },
-      "original": {
-        "owner": "VictorTaelin",
-        "repo": "uniichat",
-        "type": "github"
+        "nixpkgs": "nixpkgs_2"
       }
     }
   },

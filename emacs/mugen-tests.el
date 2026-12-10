@@ -288,10 +288,10 @@
                      (concat "{\"kind\":\"user\",\"text\":\"hi mugen\",\"i\":1,\"date\":\"2026-11-22T10:00:00.000Z\"}\n"
                              "{\"kind\":\"tool\",\"text\":\"shell {}\",\"i\":2,\"date\":\"2026-11-22T10:00:01.000Z\"}\n"
                              "{\"kind\":\"echo\",\"text\":\"ok\",\"i\":3,\"date\":\"2026-11-22T10:00:02.000Z\"}\n"
-                             "{\"kind\":\"unii\",\"text\":\"Hello **there**.\",\"i\":4,\"date\":\"2026-11-22T10:00:03.000Z\"}\n"
+                             "{\"kind\":\"mugen\",\"text\":\"Hello **there**.\",\"i\":4,\"date\":\"2026-11-22T10:00:03.000Z\"}\n"
                              "{\"kind\":\"work\",\"text\":\"[Agent] done\",\"i\":5,\"date\":\"2026-11-22T10:00:04.000Z\"}\n"))
-    (should (equal (mapcar #'car (mugen--chat-entries 10)) '("user" "user" "unii" "work")))
-    (should (equal (mapcar #'car (mugen--chat-entries 2)) '("unii" "work")))
+    (should (equal (mapcar #'car (mugen--chat-entries 10)) '("user" "user" "mugen" "work")))
+    (should (equal (mapcar #'car (mugen--chat-entries 2)) '("mugen" "work")))
     (mugen-chat)
     (with-current-buffer "*mugen chat*"
       (let ((text (buffer-string)))

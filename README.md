@@ -63,7 +63,7 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   sign-in outside the chat, as `mugen login` in another window: while a
   turn waits at a limit, mugen watches Claude Code's credentials file.
 - **API (`--api`, or `MUGEN_WIRE=api`).** mugen calls the Messages API with
-  curl and runs the tool loop itself, as UniiChat does.
+  curl and runs the tool loop itself.
 - **Gemini models, on agy with an API key.** `/model` opens a list of Claude
   and Gemini models (`opus-5.5`, `sonnet-5.5`, `haiku-5.5`,
   `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`,
@@ -517,14 +517,14 @@ tmux's history, not the chat.
 | `MUGEN_DEBUG_DIR` | | where each chat call's Claude Code debug log goes (none if unset) |
 | `MUGEN_PLAIN` | | `1`: not the full screen (lines as they come, a prompt) |
 
-The data dir is UniiChat's format (`users/<id>/` there), so either program
-can open the other's chat.
+The data dir holds the log and the tree as JSON lines, a file per local day
+(see AGENTS.md).
 
 ## Develop
 
 `nix develop`, then see [AGENTS.md](AGENTS.md) for the layout, the tests
-(`nix flake check` runs them all, including a step-for-step differential
-test against UniiChat's own `Memory.ts`), and the Bend 2 pitfalls that shaped
+(`nix flake check` runs them all, including a step-for-step
+test of the memory against recorded traces), and the Bend 2 pitfalls that shaped
 the code.
 
 The demo at the top is a real Claude session: `nix run nixpkgs#vhs -- docs/demo.tape`
@@ -537,6 +537,6 @@ nix run nixpkgs#gifsicle -- -b docs/demo.gif '#0--2' -d800 '#-1'
 
 ## License
 
-Apache 2.0, like UniiChat. mugen ports UniiChat's design and code to Bend 2
-and carries its prompts verbatim (`bend/Prompts.bend`, generated from
-UniiChat's `prompt.txt`).
+Apache 2.0, like UniiChat (Copyright 2026 Higher Order Company), whose
+design and code mugen ports to Bend 2. Its prompts began as UniiChat's
+`prompt.txt`, word for word; they are mugen's own now (`bend/Prompts.bend`).

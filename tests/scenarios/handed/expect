@@ -11,4 +11,4 @@ echo: two
 tool: shell {"device":"@HOST@","command":"sleep 4; echo three"}
 echo: three
 (exit 0 in T s)
-unii: Done.
+mugen: Done.

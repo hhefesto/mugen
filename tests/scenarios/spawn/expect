@@ -3,10 +3,10 @@ user: ask a helper
 [@AGENT1@] user: count to three
 tool: spawn {"tasks":["count to three"]}
 echo: Started @AGENT1@. Each one's report will reach you as a message when it finishes.
-[@AGENT1@] unii: one, two, three
+[@AGENT1@] mugen: one, two, three
 work: [@AGENT1@]
 one, two, three
 
 Full chat: zoom("@AGENT1@")
-unii: A helper is on it.
-unii: The helper counted.
+mugen: A helper is on it.
+mugen: The helper counted.

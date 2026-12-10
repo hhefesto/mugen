@@ -5,7 +5,7 @@ import ../Text.bend as T
 import ../Json.bend as J
 import ../Diff.bend as D
 
-# The goldens of tools/golden/gen.ts (UniiChat's own Clip.ts, Memory.flat,
+# The recorded cases (tests/reference/text.jsonl.xz: the original Clip.ts, Memory.flat,
 # cut and bytes, JSON.stringify and parse), each computed here and compared
 # as JSON text: `golden CASES.jsonl` prints every mismatch, then PASS: n / m.
 
@@ -40,7 +40,7 @@ def g.reparse(m: Maybe<&2, J.Json>) -> String:
       "PARSE FAILED"
 
 # a diff as what any shortest one shares: its lines dropped and added (the
-# lines kept, an LCS, may differ where several tie: UniiChat's is Myers'
+# lines kept, an LCS, may differ where several tie: the original's is Myers'
 # linear-space search, ours the greedy one)
 def g.changes.go(ls: List<&2, String>, +minus: Nat, +plus: Nat) -> String:
   match ls:

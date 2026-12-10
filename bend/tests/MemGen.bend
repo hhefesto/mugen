@@ -48,7 +48,7 @@ def mg.seps() -> List<&2, String>:
   [" ", " ", " ", " ", " ", " ", "  ", "\n", " \n ", "\n\n", "\t", " \t\n\t ", "\r\n", "\u{B}"]
 
 def mg.kinds() -> List<&2, String>:
-  ["user", "user", "unii", "unii", "unii", "tool", "tool", "echo", "echo", "work", "note"]
+  ["user", "user", "mugen", "mugen", "mugen", "tool", "tool", "echo", "echo", "work", "note"]
 
 # xs[r % len] (gen.ts's pick, given the list's length)
 def mg.pick(xs: List<&2, String>, +len: U32, +r: U32) -> String:

@@ -5,7 +5,7 @@ name=$(ls "$d/docs/agent" | head -1 | sed "s/.jsonl$//")
 test -n "$name"
 # a fresh agent told more when idle goes on fresh: its log, both its
 # replies, each in the chat
-jq -s -e 'map(.kind) == ["note", "user", "unii", "user", "unii"] and .[0].text == "fresh subagent" and .[3].text == "now backwards"' "$d/docs/agent/$name.jsonl" > /dev/null
+jq -s -e 'map(.kind) == ["note", "user", "mugen", "user", "mugen"] and .[0].text == "fresh subagent" and .[3].text == "now backwards"' "$d/docs/agent/$name.jsonl" > /dev/null
 test "$(grep -c "\"kind\":\"work\",\"text\":\"\[$name\]" "$d/main/"*.jsonl)" -eq 2
 # the chat's call that told it had the secret in its view
 t=$(grep -l '"now backwards"' log/*.json | xargs grep -l "You are mugen" | head -1)

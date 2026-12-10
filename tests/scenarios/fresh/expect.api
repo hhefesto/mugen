@@ -1,5 +1,5 @@
 user: the secret is PARENTMARK-7731
-unii: Noted.
+mugen: Noted.
 user: ask a fresh helper
 [@AGENT1@] note: fresh subagent
 [@AGENT1@] user: count to three, then say EXPLICITMARK-42
@@ -9,10 +9,10 @@ echo: Started @AGENT1@. Each one's report will reach you as a message when it fi
 [@AGENT1@] echo: error: You are a fresh agent: you have no view, and no other chat is yours to read. zoom("@AGENT1@") gives your own chat.
 [@AGENT1@] tool: date {"id":0}
 [@AGENT1@] echo: error: You are a fresh agent: you have no view, and no other chat is yours to read. zoom("@AGENT1@") gives your own chat.
-[@AGENT1@] unii: one, two, three, EXPLICITMARK-42
+[@AGENT1@] mugen: one, two, three, EXPLICITMARK-42
 work: [@AGENT1@]
 one, two, three, EXPLICITMARK-42
 
 Full chat: zoom("@AGENT1@")
-unii: A fresh helper is on it.
-unii: The helper counted.
+mugen: A fresh helper is on it.
+mugen: The helper counted.

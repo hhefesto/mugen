@@ -26,7 +26,7 @@ import ./Emacs.bend as Em
 import ./Remind.bend as Rd
 import ./Usage.bend as Us
 
-# Hub: the chat (UniiChat's Server.ts Chat, for one user in one process). One
+# Hub: the chat (the original's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
 # tells it what happened on its inbox (Ev.bend), and it answers, logs, prints
 # and starts what comes next, one event at a time.
@@ -489,37 +489,12 @@ def hb.ctl(+s: hb.S, +who: String) -> String:
 def hb.system(+s: hb.S, +head: String) -> String:
   head ++ "\n\n" ++ hb.cfg.rules(hb.cfg(s))
 
-# our name in UniiChat's prompts (Prompts.bend keeps them word for word):
-# "Unii" becomes "mugen", but not in "UniiChat"; so does the program in
-# "unii open" and "unii on". The kind `unii` stays: the files keep it.
-def hb.named.at(+s: String) -> Nat:
-  Bool.pick(Nat, Bool.and(String.starts_with(s, "Unii"), Bool.not(String.starts_with(s, "UniiChat"))), 1n,
-    Bool.pick(Nat, Bool.or(String.starts_with(s, "unii open"), String.starts_with(s, "unii on")), 1n, 0n))
-
-# skip: the letters of a "Unii" replaced, still to drop; k: hb.named.at(s)
-def hb.named.go(+s: String, skip: Nat, k: Nat, +acc: String) -> String:
-  match s:
-    case SNil{}:
-      String.reverse(acc)
-    case SCon{c, t}:
-      match skip:
-        case 0n:
-          match k:
-            case 0n:
-              hb.named.go(t, 0n, hb.named.at(t), SCon{c, acc})
-            case _:
-              hb.named.go(t, 3n, 0n, String.reverse("mugen") ++ acc)
-        case 1n+p:
-          hb.named.go(t, p, hb.named.at(t), acc)
-
-def hb.named(+s: String) -> String:
-  hb.named.go(s, 0n, hb.named.at(s), "")
-
+# the prompts, as Prompts.bend has them
 def hb.master() -> String:
-  hb.named(Pr.pr.master())
+  Pr.pr.master()
 
 def hb.sub() -> String:
-  hb.named(Pr.pr.sub.head() ++ "\n\n" ++ Pr.pr.view.doc() ++ "\n\n" ++ Pr.pr.devices())
+  Pr.pr.sub.head() ++ "\n\n" ++ Pr.pr.view.doc() ++ "\n\n" ++ Pr.pr.devices()
 
 # a fresh agent's system prompt (spawn's `fresh`, /fresh): a new mugen with
 # no chat behind it, its task all it is given; no view's doc (it has none),
@@ -527,7 +502,7 @@ def hb.sub() -> String:
 # them, its task says. Its first words are a subagent's, as the stand-ins
 # (tools/fakeapi.ts) tell an agent's call by them.
 def hb.fresh.head() -> String:
-  "You are a subagent of mugen, started fresh: a new mugen, an AI agent with\nno chat behind you. Another mugen, your parent, which works for one user\nin a single chat that never ends, gave you a task, and that task is all\nyou are given: you see nothing of the parent's chat, its memories or the\nuser's instructions, only what the task says and hands you (its text, and\nthe files and paths it names). Do the task yourself, with your tools,\nfrom what it gives you alone: don't look for the parent's chat or logs\n(mugen's data dir), as they are not yours to read.\n\nYour first message holds your chat with the parent so far, its lines as\n\"i|kind: text\": what you are (note), your task (user), and later all you\ndid and were told; zoom with your own name as id gives it whole. Your\nfinal reply is your report to the parent, and joins its chat. The parent\nmay send you more messages, even while you work: answer the last.\n\n" ++ hb.named(Pr.pr.devices())
+  "You are a subagent of mugen, started fresh: a new mugen, an AI agent with\nno chat behind you. Another mugen, your parent, which works for one user\nin a single chat that never ends, gave you a task, and that task is all\nyou are given: you see nothing of the parent's chat, its memories or the\nuser's instructions, only what the task says and hands you (its text, and\nthe files and paths it names). Do the task yourself, with your tools,\nfrom what it gives you alone: don't look for the parent's chat or logs\n(mugen's data dir), as they are not yours to read.\n\nYour first message holds your chat with the parent so far, its lines as\n\"i|kind: text\": what you are (note), your task (user), and later all you\ndid and were told; zoom with your own name as id gives it whole. Your\nfinal reply is your report to the parent, and joins its chat. The parent\nmay send you more messages, even while you work: answer the last.\n\n" ++ Pr.pr.devices()
 
 # Time ---------------------------------------------------------------------------
 
@@ -569,7 +544,7 @@ def hb.print.on(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S, +who: String, +kind: Str
   match m:
     case Some{+c}:
       Bool.pick(IO(Unit), Bool.and(String.eq(kind, "user"), String.is_empty(who)), IO.pure(Unit, Unit{}),
-        Bool.pick(IO(Unit), String.eq(kind, "unii"), hb.put.now(c, who, kind, text), Sc.sc.tell(c, Sc.sc.Put{who, kind, text})))
+        Bool.pick(IO(Unit), String.eq(kind, "mugen"), hb.put.now(c, who, kind, text), Sc.sc.tell(c, Sc.sc.Put{who, kind, text})))
     case None{}:
       Bool.pick(IO(Unit), Bool.or(String.eq(kind, "run"), Bool.and(hb.tty(s), Bool.and(String.eq(kind, "user"), String.is_empty(who)))), IO.pure(Unit, Unit{}),
         Bool.pick(IO(Unit), String.eq(kind, "usage"), Bool.pick(IO(Unit), hb.tty(s), IO.print(Tm.tm.status(True{}, Tm.tm.who(who) ++ text)), IO.pure(Unit, Unit{})),
@@ -1024,12 +999,6 @@ def hb.goal.run(+c: A.ap.Cfg, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +ctl: 
     s : A.ap.Step <- A.ap.step(c, a, [A.ap.User{A.ap.ask.blocks(a)}], junk, ctl)
     E.ev.send(inbox, hb.goal.ev(goal, P.cp.end.of(s)))
 
-# a goal check's system prompt: UniiChat's (Prompts.bend's pr.goal, which
-# answers yes or no) with a third answer, wait, mugen's own (not UniiChat's:
-# its prompts, word for word, are Prompts.bend's alone)
-def hb.goal.prompt() -> String:
-  "You check a goal. Below is a chat between a user and Unii, an AI agent: its older messages as summary lines (id+n|text), then its latest messages whole, then the goal the user set with /goal. Answer yes if the chat shows the goal fully satisfied now. Answer wait if it is not, but Unii can go no further without the user: the next step needs the user's answer, approval or action (a decision, a push, a deploy, a payment, a rent, a password), Unii has asked for it, and nothing else toward the goal is left to do meanwhile. Else answer no. Write that one word, nothing else."
-
 # the note of a goal that waits on the user (the check answered wait): no
 # nudge, so no turn asks the same questions again; the goal stays
 def hb.goal.wait.say() -> String:
@@ -1039,7 +1008,7 @@ def hb.check(+s: hb.S, +goal: String) -> IO(hb.S):
   do IO<hb.S>:
     +at : U32 <- M.me.whole(hb.mem(s), 0)
     tail : List<&2, String> <- hb.lines(U32.to_nat((M.me.count(hb.mem(s)) - at : U32)), s, at, [])
-    +a : A.ap.Ask = A.ap.Ask{hb.pick(s), hb.named(hb.goal.prompt()), List.append(&2, V.vw.B, hb.view(s, at), [V.vw.B{T.tx.concat(tail) ++ Pr.pr.goal.ask() ++ goal, True{}}]), [], 0, False{}}
+    +a : A.ap.Ask = A.ap.Ask{hb.pick(s), Pr.pr.goal(), List.append(&2, V.vw.B, hb.view(s, at), [V.vw.B{T.tx.concat(tail) ++ Pr.pr.goal.ask() ++ goal, True{}}]), [], 0, False{}}
     Unit <- hb.fresh(hb.ctl(s, ""))
     Unit <- IO.spawn(Unit, hb.goal.run(hb.cfg.api(hb.cfg(s)), hb.inbox(s), hb.junk(s), hb.ctl(s, ""), a, goal))
     return hb.with.turn(s, hb.Check{goal})
@@ -1098,7 +1067,7 @@ def hb.limit.got(r: Result<&1, &1, U32 & String, String>) -> Nat:
 def hb.limit.said(m: Maybe<&2, St.st.Root>) -> Bool:
   match m:
     case Some{+r}:
-      Bool.and(String.eq(St.st.root.kind(r), "unii"), String.starts_with(St.st.root.text(r), "You've hit your "))
+      Bool.and(String.eq(St.st.root.kind(r), "mugen"), String.starts_with(St.st.root.text(r), "You've hit your "))
     case None{}:
       False{}
 
@@ -1208,8 +1177,7 @@ def hb.failed(+s: hb.S, +text: String) -> IO(hb.S):
     +hit : Bool = Bool.and(Bool.not(hb.on.gem(s)), Bool.or(Nat.is_gt(at, now), Bool.and(Bool.not(U32.is_eq(n, 0)), hb.limit.said(m))))
     Bool.pick(IO(hb.S), hit, hb.limited(s, now, tz, at), hb.note(s, "No reply: " ++ hb.chop(text) ++ ". Send a message to try again."))
 
-# what mugen says for itself when the limit has reset (not UniiChat's: its
-# prompts, word for word, are Prompts.bend's alone)
+# what mugen says for itself when the limit has reset
 def hb.limit.say() -> String:
   "(mugen, not the user) The usage limit you stopped at has reset: go on with what you were doing."
 
@@ -1899,7 +1867,7 @@ def hb.stop.go(none: Bool, +s: hb.S, +what: List<&2, String>, +why: String, +tur
 # work stopped by the user (Chat.act stop): all, or the one named; the turn's
 # why noted as it ends, else at once
 def hb.stop(+s: hb.S, +name: String) -> IO(hb.S):
-  +what = hb.sel(hb.running(s), Bool.pick(String, Bool.or(String.eq(name, "turn"), Bool.or(String.eq(name, "Unii"), String.eq(name, "mugen"))), hb.turn.name(), name))
+  +what = hb.sel(hb.running(s), Bool.pick(String, Bool.or(String.eq(name, "turn"), String.eq(name, "mugen")), hb.turn.name(), name))
   +why = "Stopped by the user: " ++ T.tx.join(what, ", ") ++ "."
   +turn = hb.has(what, hb.turn.name())
   hb.stop.go(List.is_empty(&2, String, what), s, what, why, turn)
@@ -2796,8 +2764,7 @@ def hb.login.link(+s: hb.S, +out: String) -> IO(hb.S):
 # nothing). Whether the new account's limit is reached is known only by a
 # call: if it is, Claude Code answers the call with the limit before the
 # model reads anything, and mugen waits again (hb.failed), now till that
-# account's reset. So the model reads this only when it can go on. (Not
-# UniiChat's: its prompts, word for word, are Prompts.bend's alone.)
+# account's reset. So the model reads this only when it can go on.
 def hb.login.say(+acct: String) -> String:
   "(mugen, not the user) The user signed in to another account (" ++ acct ++ "), whose usage limit isn't reached yet: go on with what you were doing."
 
@@ -3022,7 +2989,7 @@ def hb.older.put(keep: Bool, +k: String, +t: String, +at: Nat, acc: List<&2, Sc.
 # agents' reports met on the way go to the screen (Sc.sc.Old, the oldest
 # first, with the message reading stopped at), at most 4000 read a time
 def hb.older.keep(+k: String) -> Bool:
-  Bool.or(String.eq(k, "user"), Bool.or(String.eq(k, "unii"), String.eq(k, "work")))
+  Bool.or(String.eq(k, "user"), Bool.or(String.eq(k, "mugen"), String.eq(k, "work")))
 
 def hb.older.text(m: Maybe<&2, St.st.Root>) -> String:
   match m:
@@ -3049,7 +3016,7 @@ def hb.older.go(n: Nat, stop: Bool, +dir: String, +before: U32, +i: U32, +want: 
         at : Nat <- hb.at.of(hb.older.date(m))
         +acc2 : List<&2, Sc.sc.OldM> = hb.older.put(hb.older.keep(k), k, hb.older.text(m), at, acc)
         +turn : Bool = Bool.or(String.eq(k, "user"), String.eq(k, "work"))
-        +want2 : U32 = Bool.pick(U32, String.eq(k, "unii"), (want - U32.min(want, 1) : U32), want)
+        +want2 : U32 = Bool.pick(U32, String.eq(k, "mugen"), (want - U32.min(want, 1) : U32), want)
         hb.older.go(f, Bool.or(U32.is_eq(j, 0), Bool.and(U32.is_eq(want, 0), turn)), dir, before, j, want2, acc2)
     case _ _:
       IO.pure(Sc.sc.In, Sc.sc.Old{before, i, acc})

@@ -2,6 +2,24 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.36.0 (2026-12-09)
+
+- mugen is mugen everywhere (the user, 12-09: the old name "shouldn't be in
+  my nix files nor in my bend files (in any file other than the README)",
+  and replies "should be tagged with mugen"). A reply's kind is `mugen`:
+  in the log (`main/`, `tree/`, the agents' logs), in the view, in a zoom,
+  in an agent's chat, in a pipe's lines, in Emacs and in mugen-app. The
+  prompts are mugen's own, written in `bend/Prompts.bend` (no longer
+  generated, no name swapped in when they are sent); the goal check's moved
+  there. Breaks the data dir: a log from before 0.36.0 needs its replies'
+  kind rewritten (and its indexes made anew) before 0.36.0 opens it.
+- The checks that ran the program mugen was ported from (`memdiff`,
+  `merge`, `goldens`, `prompts`) now check against what it did, recorded
+  once in `tests/reference` from the same streams and cases (all passing
+  there, both sides); its flake input is gone. `prompts` is gone with the
+  generator; a new check, `name`, fails if any file but README.md (its
+  credit) names that program.
+
 ## 0.35.0 (2026-12-06)
 
 - The prompt cache, seen (the user, 12-06: "work on showing in mugen the
@@ -370,7 +388,7 @@ A version changes when surface behavior does (AGENTS.md, Versions).
   scenario, `goal-clear`, sends both, during a turn and with no goal.
 - No change in behavior: the goal check's prompt with "wait" and the
   waiting goal's note (0.20.0) moved out of `Prompts.bend`, which is
-  UniiChat's prompts word for word, into `Hub.bend`. 0.20.0 had edited
+  then generated from another program's prompts, into `Hub.bend`. 0.20.0 had edited
   `Prompts.bend`, so the flake's `prompts` check failed.
 
 ## 0.20.0 (2026-11-16)

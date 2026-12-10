@@ -8,7 +8,7 @@ import ./Pic.bend as Pc
 import ./Code.bend as C
 import ./Usage.bend as Us
 
-# Api: the Messages API by curl, as UniiChat's Anthropic.ts and Agent.ts
+# Api: the Messages API by curl, as the original's Anthropic.ts and Agent.ts
 # shape and read it, but not streamed (v1): a request is one Process.run of
 # curl, its body on stdin, the key read by curl from the environment (never
 # in argv); or (the default wire) one call of Claude Code's CLI, a turn
@@ -336,7 +336,7 @@ def ap.nap(n: Nat, go: Bool, +left: U32, +ctl: String) -> IO(Unit):
 type ap.Use is Data:
   ap.Use{id: String, name: String, input: J.Json}
 
-# a message the output shows: a reply (unii), a thought (mind), a tool call
+# a message the output shows: a reply (mugen), a thought (mind), a tool call
 # (tool: "name {json}") or a server tool's result (echo); of: the call's id
 type ap.Entry is Data:
   ap.Entry{kind: String, text: String, of: String}
@@ -388,7 +388,7 @@ def ap.s(+b: J.Json, +k: String) -> String:
 
 def ap.entry(+b: J.Json) -> List<&2, ap.Entry>:
   +ty = ap.ty(b)
-  Bool.pick(List<&2, ap.Entry>, String.eq(ty, "text"), [ap.Entry{"unii", ap.s(b, "text"), ""}],
+  Bool.pick(List<&2, ap.Entry>, String.eq(ty, "text"), [ap.Entry{"mugen", ap.s(b, "text"), ""}],
     Bool.pick(List<&2, ap.Entry>, String.eq(ty, "thinking"), [ap.Entry{"mind", ap.s(b, "thinking"), ""}],
       Bool.pick(List<&2, ap.Entry>, Bool.or(String.eq(ty, "tool_use"), String.eq(ty, "server_tool_use")),
         [ap.Entry{"tool", ap.s(b, "name") ++ " " ++ J.js.write(Maybe.default(&2, J.Json, J.js.field(b, "input"), J.JObj{[]})), ap.s(b, "id")}],
@@ -406,7 +406,7 @@ def ap.join.go(es: List<&2, ap.Entry>, +top: Maybe<&2, ap.Entry>) -> List<&2, ap
     case ap.Entry{+k, +t, +o} <> rest None{}:
       ap.join.go(rest, Some{ap.Entry{k, t, o}})
     case ap.Entry{+k, +t, +o} <> rest Some{ap.Entry{+k0, +t0, +o0}}:
-      +same = Bool.and(String.eq(k, "unii"), String.eq(k0, "unii"))
+      +same = Bool.and(String.eq(k, "mugen"), String.eq(k0, "mugen"))
       List.append(&2, ap.Entry, Bool.pick(List<&2, ap.Entry>, same, [], ap.nonempty(ap.Entry{k0, t0, o0})),
         ap.join.go(rest, Some{Bool.pick(ap.Entry, same, ap.Entry{k0, t0 ++ t, o0}, ap.Entry{k, t, o})}))
 

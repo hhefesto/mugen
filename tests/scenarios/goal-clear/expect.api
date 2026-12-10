@@ -4,5 +4,5 @@ note: Goal halted by the user.
 tool: shell {"device":"@HOST@","command":"sleep 2; echo ok"}
 echo: ok
 (exit 0 in T s)
-unii: Done.
+mugen: Done.
 note: Goal halted by the user.
