@@ -29,7 +29,8 @@ owns.
 | `Help` | `/help`'s pages (markdown): the whole help, or one of its topics; the hub shows them |
 | `Emacs` | what an Emacs asks (`run/emacs/in/*.json`: a message, a stop, the velocity, emacs mode's drafts), read and deleted; the velocity's round (Shift-Tab); the hub's watch hands the asks to the screen (`sc.em.*`, emacs mode) |
 | `emacs/mugen.el` | Emacs's side (Emacs Lisp, the one place it must be): `M-x mugen`, its keys and manual; `emacs/mugen-tests.el` its ERT tests |
-| `Prompts` | every prompt mugen sends, word for word: a turn's and a compaction's system prompt, a subagent's, the view's doc, the devices, a turn's head, the goal check's, the agents' names; edit them here |
+| `Prompts` | every prompt mugen sends, word for word: a turn's and a compaction's system prompt, a subagent's, the view's doc, the devices, a turn's head, the goal check's, the agents' names, /meta's two tasks; edit them here |
+| `Meta` | Metamorphism Design (`/meta`, pure): a /meta's words (the steps, the model, the paths, the aims), why one can't start, when step 1 is ready (`LAWS READY` and the laws' files), the runs' records (`run/meta/NAME`) and the notes; the hub (`hb.meta.*`) starts the agents, step 2 from step 1's end (`hb.agent.next`) |
 | `tools/Order`, `tools/Plus` | the source's helpers (`nix run .#order`, `nix run .#plus`): defs before callers, `+` marks (the traps below) |
 | `tools/UsageImport` | `nix run .#usage-import`: the requests made before mugen kept them (0.35.0), from Claude Code's transcripts, into `run/usage/DAY.cc.jsonl` (what a transcript's lines mean; `tools/usage-import.sh` lists the transcripts and has jq take each line's fields, `tools/usage-import.jq`) |
 
@@ -60,6 +61,11 @@ owns.
   the screen draws it; their quotes; an answer put in, replaced, taken
   back. `copy` has the screen's side (a line's wrapped rows joined, the
   keys, M-p and M-n's walk).
+- `meta`: Metamorphism Design (`bend/tests/MetaCheck.bend`): what a
+  /meta's words ask (the steps, the model by its label or short name, the
+  paths, the aims, what is wrong), why one can't start, when step 1 is
+  ready, the runs' records read back as written, the tasks and the notes.
+  The scenario `meta` runs both steps (on the fakes) end to end.
 - `usage`: the prompt cache (`bend/tests/UsageCheck.bend`): the share
   read and its bounds, a turn's start warm or cold, tokens in few
   characters, the bar, a request's line read back as written, a date that

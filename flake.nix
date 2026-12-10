@@ -151,6 +151,7 @@
           agycheck = bendBinary pkgs "agycheck" "tests/AgyCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
           askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
+          metacheck = bendBinary pkgs "metacheck" "tests/MetaCheck.bend";
           usagecheck = bendBinary pkgs "usagecheck" "tests/UsageCheck.bend";
           # the requests mugen's calls made before mugen kept them (0.35.0),
           # from Claude Code's transcripts, for /cache: `nix run
@@ -384,6 +385,14 @@
           # an answer does to the input
           ask = pkgs.runCommand "ask" { } ''
             ${self.packages.${system}.askcheck}/bin/askcheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # Metamorphism Design's words and verdicts (bend/tests/MetaCheck.bend):
+          # what a /meta asks, why one can't start, when step 1 is ready, the
+          # runs' records, the tasks and the texts
+          meta = pkgs.runCommand "meta" { } ''
+            ${self.packages.${system}.metacheck}/bin/metacheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

@@ -1,0 +1,76 @@
+[
+  {
+    "body": {
+      "id": "m",
+      "type": "message",
+      "role": "assistant",
+      "model": "m",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "a",
+          "name": "write",
+          "input": {
+            "device": "@HOST@",
+            "path": "../../code-laws/LAWS.bend",
+            "content": "law double: for n: Nat\n"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "b",
+          "name": "write",
+          "input": {
+            "device": "@HOST@",
+            "path": "../../code-laws/README.md",
+            "content": "## For the implementer\n"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  },
+  {
+    "body": {
+      "id": "m",
+      "type": "message",
+      "role": "assistant",
+      "model": "m",
+      "content": [
+        {
+          "type": "text",
+          "text": "One law: double.\n\nLAWS READY"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  },
+  {
+    "sleep": 5,
+    "body": {
+      "id": "m",
+      "type": "message",
+      "role": "assistant",
+      "model": "m",
+      "content": [
+        {
+          "type": "text",
+          "text": "Built from the laws alone: BUILTMARK-2718"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  }
+]

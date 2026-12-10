@@ -1,0 +1,12 @@
+#!/bin/sh
+# /meta MODEL PATH AIMS: Metamorphism Design. A /meta that can't start says
+# why (no path, a model alone, no codebase, a laws' dir there already, a
+# build on no laws) and starts nothing. Step 1, a fresh agent on the model
+# (its short name, fable), distills PATH into PATH-laws, PATH untouched;
+# its report ends with LAWS READY and the laws' dir has LAWS.bend and
+# README.md, so the hub starts step 2, a blind agent on the same model,
+# told to read the laws alone, and says so at the end of step 1's report.
+# The runs are kept in run/meta/NAME (check)
+mkdir -p "$MUGEN_DIR/code" "$MUGEN_DIR/old" "$MUGEN_DIR/old-laws"
+printf 'double n = n + n -- CODEMARK-3141\n' > "$MUGEN_DIR/code/Main.hs"
+( echo "/meta"; echo "/meta fable"; echo "/meta d/nothing"; echo "/meta d/old"; echo "/meta build d/code"; echo "/meta fable d/code keep the names" ) | timeout 120 "$MUGEN"

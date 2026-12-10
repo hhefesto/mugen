@@ -25,6 +25,7 @@ import ./Pretty.bend as Pp
 import ./Emacs.bend as Em
 import ./Remind.bend as Rd
 import ./Usage.bend as Us
+import ./Meta.bend as Mt
 
 # Hub: the chat (the original's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -1544,6 +1545,70 @@ def hb.sn.names(x: hb.Sn) -> List<&2, String>:
     case hb.Sn{s, n}:
       n
 
+# Metamorphism Design (/meta, Meta.bend) ------------------------------------------------
+#
+# Each step's agent has its run in run/meta/NAME. When step 1's agent ends
+# (hb.agent.next) and its run asks for step 2, the hub starts it if step 1
+# is ready, and says so, or why not, at the end of step 1's report.
+
+def hb.meta.file(+s: hb.S, +name: String) -> String:
+  hb.dir(s) ++ "/run/meta/" ++ name
+
+# a path's stat: whether it is there
+def hb.meta.there(r: Result<&1, &1, U32 & String, Nat>) -> Bool:
+  match r:
+    case Done{x}:
+      True{}
+    case Fail{e}:
+      False{}
+
+# an agent's run kept (a failure to write it is not the chat's: the agent
+# works on, and step 2 waits for /meta build)
+def hb.meta.save(+s: hb.S, +name: String, +r: Mt.mt.Rec) -> IO(Unit):
+  do IO<Unit>:
+    a : Result<&1, &1, U32 & String, Unit> <- S.mu.mkdirs(hb.dir(s) ++ "/run/meta")
+    b : Result<&1, &1, U32 & String, Unit> <- S.mu.save(hb.meta.file(s, name), Mt.mt.rec.write(r), 0)
+    return Unit{}
+
+# step 1 ready (ok): step 2's blind agent started on the same model, both
+# runs kept; else why not, said
+def hb.meta.build(ok: Bool, +s: hb.S, +a: hb.Ag, +r: Mt.mt.Rec, +why: String) -> IO(hb.Sn):
+  match ok:
+    case False{}:
+      IO.pure(hb.Sn, hb.Sn{s, [Mt.mt.not.built(r, why)]})
+    case True{}:
+      do IO<hb.Sn>:
+        p : hb.P <- hb.agent.start(s, Mt.mt.rec.task(r), "", Mt.mt.rec.model(r), True{})
+        +s2 : hb.S = hb.p.s(p)
+        +name : String = hb.last.name(hb.agents(s2), "")
+        Unit <- hb.meta.save(s2, name, Mt.mt.rec.built(r))
+        Unit <- hb.meta.save(s2, hb.ag.name(a), Mt.mt.rec.with.by(r, name))
+        return hb.Sn{s2, [Mt.mt.built(r, name)]}
+
+# a run that asks for step 2 (go): is step 1 ready?
+def hb.meta.next(go: Bool, +s: hb.S, +a: hb.Ag, +r: Mt.mt.Rec) -> IO(hb.Sn):
+  match go:
+    case False{}:
+      IO.pure(hb.Sn, hb.Sn{s, []})
+    case True{}:
+      do IO<hb.Sn>:
+        l : Result<&1, &1, U32 & String, Nat> <- S.mu.size(Mt.mt.rec.laws(r) ++ "/LAWS.bend")
+        m : Result<&1, &1, U32 & String, Nat> <- S.mu.size(Mt.mt.rec.laws(r) ++ "/README.md")
+        +why : String = Mt.mt.why(hb.ag.stop(a), hb.ag.replies(a), hb.meta.there(l), hb.meta.there(m), Mt.mt.rec.laws(r))
+        hb.meta.build(String.is_empty(why), s, a, r, why)
+
+def hb.meta.rec(m: Maybe<&2, Mt.mt.Rec>, +s: hb.S, +a: hb.Ag) -> IO(hb.Sn):
+  match m:
+    case Some{+r}:
+      hb.meta.next(String.eq(Mt.mt.rec.next(r), "build"), s, a, r)
+    case None{}:
+      IO.pure(hb.Sn, hb.Sn{s, []})
+
+# an agent's end: if /meta started it and step 2 follows, step 2's start
+# (or why not), as words for the end of its report (none: no /meta's)
+def hb.meta.after(+s: hb.S, +a: hb.Ag) -> IO(hb.Sn):
+  IO.bind(Result<&1, &1, U32 & String, String>, hb.Sn, S.mu.read_file(hb.meta.file(s, hb.ag.name(a))), r => hb.meta.rec(Mt.mt.rec.got(r), s, a))
+
 # An agent known to the chat, or one of an earlier run taken back from its
 # log, idle (Tools.agent)
 def hb.agent.of(+name: String, log: Maybe<&2, List<&2, St.st.Root>>) -> Maybe<&2, hb.Ag>:
@@ -1619,7 +1684,8 @@ def hb.agent.next(more: Bool, +s1: hb.S, +a: hb.Ag) -> IO(hb.S):
       hb.agent.call(s1, a)
     case False{}:
       do IO<hb.S>:
-        p : hb.P <- hb.push(hb.with.agents(s1, hb.ag.set(hb.agents(s1), hb.ag.done(a))), "work", hb.report.text(hb.ag.name(a), T.tx.join(hb.ag.replies(a), "\n\n")))
+        +x : hb.Sn <- hb.meta.after(hb.with.agents(s1, hb.ag.set(hb.agents(s1), hb.ag.done(a))), a)
+        p : hb.P <- hb.push(hb.sn.s(x), "work", hb.report.text(hb.ag.name(a), T.tx.join(hb.ag.replies(a), "\n\n")) ++ T.tx.concat(hb.sn.names(x)))
         hb.reported(hb.ag.stop(a), p)
 
 # an agent's call ended: told what it never took, it goes on; else its report
@@ -2071,7 +2137,7 @@ def hb.cmd.code(+w: String) -> Nat:
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
         Bool.pick(Nat, String.eq(w, "/tree"), 11n, Bool.pick(Nat, String.eq(w, "/plan"), 12n, Bool.pick(Nat, String.eq(w, "/auto"), 13n, Bool.pick(Nat, String.eq(w, "/now"), 14n,
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
-            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))))
+            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))))
 
 # whose model a pick names: Gemini's (on agy, with the Gemini API key) or
 # Claude's (on the API or Claude Code); said in the pick kept (till 0.29.0
@@ -2923,6 +2989,35 @@ def hb.fresh.cmd(+s: hb.S, +rest: String) -> IO(hb.S):
     +s2 : hb.S = hb.p.s(p)
     hb.note(s2, hb.fresh.said(hb.last.name(hb.agents(s2), ""), model, task))
 
+# /meta's words checked (ok): its agent started, fresh (step 1's or step
+# 2's), its run kept, the chat's note; else why not, told the user
+def hb.meta.go(ok: Bool, +s: hb.S, +a: Mt.mt.Ask, +why: String) -> IO(hb.S):
+  match ok:
+    case False{}:
+      hb.tell.user(s, why)
+    case True{}:
+      do IO<hb.S>:
+        p : hb.P <- hb.agent.start(s, Mt.mt.task(a), "", Mt.mt.ask.model(a), True{})
+        +s2 : hb.S = hb.p.s(p)
+        +name : String = hb.last.name(hb.agents(s2), "")
+        Unit <- hb.meta.save(s2, name, Mt.mt.rec.of(a))
+        hb.note(s2, Mt.mt.started(name, a))
+
+# /meta [laws|build] [MODEL] PATH [AIMS]: Metamorphism Design (Meta.bend).
+# PATH is from home (~), as it is (/...), or from the directory mugen
+# started in. Step 1 needs PATH there and PATH-laws not; the build alone, a
+# laws' dir with its LAWS.bend.
+def hb.meta.cmd(+s: hb.S, +rest: String) -> IO(hb.S):
+  +home = hb.cfg.home(hb.cfg(s))
+  do IO<hb.S>:
+    +cwd : String <- S.mu.env("PWD", home)
+    +a : Mt.mt.Ask = Mt.mt.parse(Em.em.ids(), home, cwd, rest)
+    p : Result<&1, &1, U32 & String, Nat> <- S.mu.size(Mt.mt.ask.path(a))
+    l : Result<&1, &1, U32 & String, Nat> <- S.mu.size(Mt.mt.ask.laws(a))
+    b : Result<&1, &1, U32 & String, Nat> <- S.mu.size(Mt.mt.ask.laws(a) ++ "/LAWS.bend")
+    +why : String = Mt.mt.ask.why(a, hb.meta.there(p), hb.meta.there(l), hb.meta.there(b))
+    hb.meta.go(String.is_empty(why), s, a, why)
+
 def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
   match k:
     case 0n:
@@ -3002,6 +3097,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
         text : String <- Us.us.report(hb.dir(s) ++ "/run", Us.us.span(rest))
         Unit <- hb.info(s, text)
         return s
+    case 25n:
+      hb.meta.cmd(s, rest)
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 

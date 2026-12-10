@@ -132,7 +132,7 @@ def cases() -> List<&2, T>:
     [T{"/help alone: all of it, the keys first", Bool.pick(String, Bool.and(String.eq(H.hl.page("  "), H.hl.all()), String.starts_with(H.hl.page("  "), H.hl.index())), "yes", "no"), "yes"},
      T{"/help all: the same", Bool.pick(String, String.eq(H.hl.page("all"), H.hl.page("")), "yes", "no"), "yes"},
      T{"/help of no topic", Bool.pick(String, String.starts_with(H.hl.page("nope"), "No help topic `nope`"), "yes", "no"), "yes"},
-     T{"twelve topics", Nat.show(List.length(&2, H.hl.Topic, H.hl.topics())), "12"}]])
+     T{"thirteen topics", Nat.show(List.length(&2, H.hl.Topic, H.hl.topics())), "13"}]])
 
 def run(ts: List<&2, T>, +pass: Nat, +n: Nat) -> IO(Unit):
   match ts:
