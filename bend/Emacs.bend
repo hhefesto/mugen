@@ -231,7 +231,8 @@ def em.models() -> List<&2, em.Md>:
    em.Md{"gemini-4-hydrogen", "Gemini 4 Hydrogen \u{b7} fast & sharp \u{b7} API key (low..xhigh)"},
    em.Md{"gemini-4-argon", "Gemini 4 Argon \u{b7} orchestrator \u{b7} API key (low..high)"},
    em.Md{"gemini-3.8-flash", "Gemini 3.8 Flash \u{b7} fast 3.8 \u{b7} API key (low..high)"},
-   em.Md{"gemini-3.1-pro", "Gemini 3.1 Pro \u{b7} 3.1 pro \u{b7} API key (low, high)"}]
+   em.Md{"gemini-3.1-pro", "Gemini 3.1 Pro \u{b7} 3.1 pro \u{b7} API key (low, high)"},
+   em.Md{"fable-5.2", "Claude Fable 5.2 \u{b7} toughest challenges \u{b7} usage credits (low..max)"}]
 
 # the efforts a model has: Claude's low..max; Gemini's as agy models lists
 # them (Agy.bend ay.efforts)
@@ -261,6 +262,17 @@ def em.under(es: List<&2, String>, +r: Nat, +best: String, +first: String) -> St
 def em.effort.fit(+model: String, +e: String) -> String:
   +r = em.rank(e)
   Bool.pick(String, Nat.is_eq(r, 0n), e, em.under(em.efforts.for(model), r, "", ""))
+
+def em.ids.of(ms: List<&2, em.Md>) -> List<&2, String>:
+  match ms:
+    case []:
+      []
+    case m <> rest:
+      em.md.id(m) <> em.ids.of(rest)
+
+# the labels of /model's list (spawn's `model` takes one of them)
+def em.ids() -> List<&2, String>:
+  em.ids.of(em.models())
 
 def em.md.id.of(m: Maybe<&2, em.Md>) -> Maybe<&2, String>:
   match m:

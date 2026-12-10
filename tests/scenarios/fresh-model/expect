@@ -1,0 +1,14 @@
+user: ask a blind helper on fable
+tool: spawn {"tasks":["count to three"],"model":"gpt-9","fresh":true}
+echo: error: No model gpt-9; one of opus-5.5, sonnet-5.5, haiku-5.5, gemini-4-carbon, gemini-4-neon, gemini-4-hydrogen, gemini-4-argon, gemini-3.8-flash, gemini-3.1-pro, fable-5.2.
+[@AGENT1@] note: fresh subagent on fable-5.2 at effort low
+[@AGENT1@] user: count to three
+tool: spawn {"tasks":["count to three"],"model":"fable-5.2","effort":"low","fresh":true}
+echo: Started @AGENT1@. Each one's report will reach you as a message when it finishes.
+[@AGENT1@] unii: one, two, three
+work: [@AGENT1@]
+one, two, three
+
+Full chat: zoom("@AGENT1@")
+unii: A blind helper is on it.
+unii: The helper counted.

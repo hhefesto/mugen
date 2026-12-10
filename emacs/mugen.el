@@ -2,7 +2,7 @@
 
 ;; Copyright 2026 hhefesto
 ;; Author: hhefesto
-;; Version: 0.35.0
+;; Version: 0.35.1
 ;; Package-Requires: ((emacs "28.1"))
 ;; Keywords: tools, convenience
 ;; URL: https://github.com/hhefesto/mugen
@@ -103,7 +103,7 @@ mugen's /words and M-a keep the same file."
 (defconst mugen-models
   '("opus-5.5" "sonnet-5.5" "haiku-5.5"
     "gemini-4-carbon" "gemini-4-neon" "gemini-4-hydrogen"
-    "gemini-4-argon" "gemini-3.8-flash" "gemini-3.1-pro")
+    "gemini-4-argon" "gemini-3.8-flash" "gemini-3.1-pro" "fable-5.2")
   "The models `mugen-model' and `/model' offer.")
 
 (defconst mugen-commands

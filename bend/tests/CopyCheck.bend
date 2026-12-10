@@ -38,8 +38,8 @@ def qids() -> List<&2, U32>:
   [5, 5, 5, 5, 5, 5, 6, 6]
 
 def qblks() -> List<&2, Sc.sc.Blk>:
-  [Sc.sc.Blk{6, "", "user", "goes on\nwhy not?", "", True{}, False{}, 0n, 0, [], 0, 0n, False{}},
-   Sc.sc.Blk{5, "", "unii", "Which name do you want?\n1. encaje\n2. plomada\n", "", True{}, False{}, 0n, 0, [], 0, 0n, False{}}]
+  [Sc.sc.Blk{6, "", "user", "goes on\nwhy not?", "", True{}, False{}, 0n, 0, [], 0, 0n, False{}, ""},
+   Sc.sc.Blk{5, "", "unii", "Which name do you want?\n1. encaje\n2. plomada\n", "", True{}, False{}, 0n, 0, [], 0, 0n, False{}, ""}]
 
 def hit.of(m: Maybe<&2, A.ak.Hit>) -> String:
   match m:

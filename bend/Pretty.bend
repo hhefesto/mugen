@@ -892,7 +892,7 @@ def pp.summary(+name: String, +j: J.Json, +home: String) -> String:
       Bool.pick(String, String.eq(name, "edit"), pp.edits.first(J.js.arr(j, "edits"), home),
         Bool.pick(String, String.eq(name, "zoom"), pp.val(j, "id") ++ Bool.pick(String, String.is_empty(pp.val(j, "n")), "", "+" ++ pp.val(j, "n")),
           Bool.pick(String, String.eq(name, "tell"), pp.val(j, "name") ++ ": " ++ pp.line1(pp.val(j, "message")),
-            Bool.pick(String, String.eq(name, "spawn"), Nat.show(List.length(&2, J.Json, J.js.arr(j, "tasks"))) ++ Bool.pick(String, String.eq(pp.val(j, "fresh"), "true"), " fresh", "") ++ " tasks",
+            Bool.pick(String, String.eq(name, "spawn"), Nat.show(List.length(&2, J.Json, J.js.arr(j, "tasks"))) ++ Bool.pick(String, String.eq(pp.val(j, "fresh"), "true"), " fresh", "") ++ " tasks" ++ Bool.pick(String, String.is_empty(pp.val(j, "model")), "", " on " ++ pp.val(j, "model")),
               pp.or.json(pp.val(j, "query") ++ pp.val(j, "url") ++ pp.val(j, "id"), j)))))))
 
 # how a call went: the badge on its header's right, and its arrow's style
@@ -1032,6 +1032,11 @@ def pp.body(k: Nat, +name: String, +j: J.Json, +res: String, +open: Bool, +w: U3
 def pp.who(+who: String) -> String:
   Bool.pick(String, String.is_empty(who), "", "[" ++ who ++ "] ")
 
+# the colour of an agent's name: its tint (a blind agent's, Screen.bend
+# sc.tint), else a subagent's cyan
+def pp.tint(+tn: String) -> String:
+  Bool.pick(String, String.is_empty(tn), "36", tn)
+
 def pp.bd.w.of(b: pp.Bd) -> U32:
   match b:
     case pp.Bd{t, w, s}:
@@ -1048,7 +1053,7 @@ def pp.bd.text.of(b: pp.Bd) -> String:
       t
 
 # a tool call and its result: the header, then the output
-def pp.tool(+who: String, +text: String, +res: String, +open: Bool, +run: Bool, +w: U32, +home: String) -> List<&2, String>:
+def pp.tool(+who: String, +tn: String, +text: String, +res: String, +open: Bool, +run: Bool, +w: U32, +home: String) -> List<&2, String>:
   +name = pp.tool.name(text)
   +j = pp.tool.input(text)
   +bd = pp.badge(pp.bd.k(name, res), res, run)
@@ -1056,7 +1061,7 @@ def pp.tool(+who: String, +text: String, +res: String, +open: Bool, +run: Bool, 
   +room = (w - U32.min(w, (left + (pp.bd.w.of(bd) + 2 : U32) : U32)) : U32)
   +sum = pp.fit(pp.clean(pp.summary(name, j, home)), room)
   +gap = (w - U32.min(w, (left + (pp.width(sum) + pp.bd.w.of(bd) : U32) : U32)) : U32)
-  +head = pp.paint(pp.bd.st.of(bd), Bool.pick(String, open, "\u{25be} ", "\u{25b8} ")) ++ pp.paint("36", pp.who(who)) ++ pp.paint("1", name) ++ "  " ++ sum ++ pp.spaces(gap) ++ pp.bd.text.of(bd)
+  +head = pp.paint(pp.bd.st.of(bd), Bool.pick(String, open, "\u{25be} ", "\u{25b8} ")) ++ pp.paint(pp.tint(tn), pp.who(who)) ++ pp.paint("1", name) ++ "  " ++ sum ++ pp.spaces(gap) ++ pp.bd.text.of(bd)
   head <> pp.body(pp.body.k(name, res), name, j, res, open, w, home)
 
 # 1 the user's, 2 a reply, 3 a thought, 4 a tool call, 5 a result alone, 6
@@ -1076,34 +1081,35 @@ def pp.info(ls: List<&2, String>, +w: U32) -> List<&2, String>:
     case l <> rest:
       pp.sgr.cut(l, w) <> pp.info(rest, w)
 
-# an agent's report: "[Name]", its reply, the zoom that opens its chat
-def pp.work(+text: String, +open: Bool, +w: U32) -> List<&2, String>:
+# an agent's report: "[Name]", its reply, the zoom that opens its chat; a
+# blind agent's in its tint
+def pp.work(+text: String, +tn: String, +open: Bool, +w: U32) -> List<&2, String>:
   +ls = pp.lines(pp.clean(text))
   +name = Maybe.default(&2, String, List.get(&2, String, ls, 0n), "")
-  (pp.paint("36", "\u{25c6} ") ++ pp.paint("1;36", name) ++ pp.paint("2", " reports")) <> pp.fold(pp.md(List.drop(&2, String, ls, 1n), False{}, "", "  ", w), open, 8n, "  ")
+  (pp.paint(pp.tint(tn), "\u{25c6} ") ++ pp.paint("1;" ++ pp.tint(tn), name) ++ pp.paint("2", " reports")) <> pp.fold(pp.md(List.drop(&2, String, ls, 1n), False{}, "", "  ", w), open, 8n, "  ")
 
 # the user's messages' background
 def pp.user.bg() -> String:
   "48;5;236"
 
-def pp.block.go(k: Nat, +who: String, +text: String, +res: String, +open: Bool, +run: Bool, +w: U32, +home: String) -> List<&2, String>:
+def pp.block.go(k: Nat, +who: String, +tn: String, +text: String, +res: String, +open: Bool, +run: Bool, +w: U32, +home: String) -> List<&2, String>:
   match k:
     case 1n:
       +rs = pp.para(pp.lines(pp.clean(pp.who(who) ++ text)), pp.paint("1;35", "\u{276f} "), "  ", 2, "1", True{}, w)
       "" <> pp.bg.rows(pp.fold(rs, open, 12n, "  "), pp.user.bg(), w)
     case 2n:
-      "" <> pp.md(pp.lines(pp.clean(text)), False{}, "", pp.paint("1", "\u{25cf} ") ++ pp.paint("36", pp.who(who)), w)
+      "" <> pp.md(pp.lines(pp.clean(text)), False{}, "", pp.paint("1", "\u{25cf} ") ++ pp.paint(pp.tint(tn), pp.who(who)), w)
     case 3n:
       +rs = pp.para(pp.lines(pp.clean(pp.who(who) ++ text)), pp.paint("2", "\u{273b} "), "  ", 2, "2;3", True{}, w)
       "" <> pp.fold(rs, open, 3n, "  ")
     case 4n:
-      pp.tool(who, text, res, open, run, w, home)
+      pp.tool(who, tn, text, res, open, run, w, home)
     case 5n:
       pp.para(pp.head(pp.lines(pp.clean(text)), open, 4n), pp.gut(), pp.gut(), 4, "", False{}, w)
     case 6n:
       "" <> pp.para(pp.lines(pp.clean(pp.who(who) ++ text)), pp.paint("33", "\u{203b} "), "  ", 2, "33", True{}, w)
     case 7n:
-      "" <> pp.work(text, open, w)
+      "" <> pp.work(text, tn, open, w)
     case 8n:
       [pp.paint("2", pp.fit("  \u{b7} " ++ pp.who(who) ++ text, w))]
     case 9n:
@@ -1119,7 +1125,11 @@ def pp.block.go(k: Nat, +who: String, +text: String, +res: String, +open: Bool, 
 # result ("" none yet) and whether it runs; open (unfolded); w columns;
 # home, said as ~ in paths
 def pp.block(+kind: String, +who: String, +text: String, +res: String, +open: Bool, +run: Bool, +w: U32, +home: String) -> List<&2, String>:
-  pp.block.go(pp.kind(kind), who, text, res, open, run, w, home)
+  pp.block.go(pp.kind(kind), who, "", text, res, open, run, w, home)
+
+# the same, the agent's name in tint tn ("" a subagent's cyan)
+def pp.block.tn(+kind: String, +who: String, +tn: String, +text: String, +res: String, +open: Bool, +run: Bool, +w: U32, +home: String) -> List<&2, String>:
+  pp.block.go(pp.kind(kind), who, tn, text, res, open, run, w, home)
 
 # whether a click can open or fold it
 def pp.foldable(+kind: String, +text: String, +res: String) -> Bool:

@@ -2,6 +2,31 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.35.1 (2026-12-10)
+
+- An agent on a model of its own, and blind agents in a colour of their
+  own (the user, 12-10: "Are we able to make a blind subagent that's fable
+  (and not opus as what the general chat is). If not, work on that. I also
+  want blind agents to show differently to regular subagents (a different
+  color could do)"). `spawn` takes `model`, a label of `/model`'s list:
+  `fable-5.2` (Claude Fable 5.2, on usage credits) is new there, last, so
+  the others keep their numbers. `/fresh MODEL TASK` starts a fresh agent
+  on it (`/fresh MODEL` alone asks for the task). The agent's first note
+  says it ("fresh subagent on fable-5.2", then " at effort E" if one was
+  given), and its calls run on that model whatever the chat's, after a
+  restart too (the note is read back), at an effort that model has. A
+  model not in the list is refused ("No model X; one of ..."). /model's
+  list numbers past 9 line up, and its prompt says how many there are.
+- A fresh agent (blind: it sees nothing of the chat) shows in magenta
+  where a subagent shows in cyan: its name on its blocks, its report and
+  its tab. The hub names them to the screen (a fresh agent's first note
+  does too, at once), `run/state.json` has `blind` (the fresh agents the
+  chat knows) for mugen-app, and an agent's tab of an earlier run reads
+  its log's first note.
+- 0.35.1 is 0.37.0's change (on master) on the 0.35 line, the branch
+  `live`: the data dir in use was written by 0.35.0, which 0.36.0 opens
+  only after its migration.
+
 ## 0.35.0 (2026-12-06)
 
 - The prompt cache, seen (the user, 12-06: "work on showing in mugen the

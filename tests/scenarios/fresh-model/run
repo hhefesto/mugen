@@ -1,0 +1,7 @@
+#!/bin/sh
+# spawn's `model`: a fresh agent on Claude Fable 5.2 while the chat stays on
+# its own model; a model not in /model's list is refused. Its first note
+# names its model and effort, every call of its runs on that model (check),
+# and run/state.json names it blind (for mugen-app's colour)
+mkdir -p "$MUGEN_DIR"
+( echo "ask a blind helper on fable" ) | timeout 120 "$MUGEN"
