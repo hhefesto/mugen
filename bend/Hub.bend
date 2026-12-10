@@ -808,6 +808,20 @@ def hb.working(as: List<&2, hb.Ag>) -> List<&2, String>:
     case +a <> rest:
       List.append(&2, String, Bool.pick(List<&2, String>, hb.ag.running(a), [hb.ag.name(a)], []), hb.working(rest))
 
+def hb.ag.clean(a: hb.Ag) -> Bool:
+  match a:
+    case hb.Ag{n, e, sa, st, r, v, k, cl}:
+      cl
+
+# the blind agents the chat knows (fresh ones: they see nothing of it), at
+# work or not: the screen and mugen-web show them in a colour of their own
+def hb.blind(as: List<&2, hb.Ag>) -> List<&2, String>:
+  match as:
+    case []:
+      []
+    case +a <> rest:
+      List.append(&2, String, Bool.pick(List<&2, String>, hb.ag.clean(a), [hb.ag.name(a)], []), hb.blind(rest))
+
 # what runs: mugen's turn, the agents at work (Chat.running)
 def hb.running(+s: hb.S) -> List<&2, String>:
   List.append(&2, String, Bool.pick(List<&2, String>, hb.busy(hb.turn(s)), [hb.turn.name()], []), hb.working(hb.agents(s)))
@@ -1363,11 +1377,6 @@ def hb.pick.effort(p: A.ap.Pick, +e: String) -> A.ap.Pick:
     case A.ap.Pick{m, +e0, sp}:
       A.ap.Pick{m, Bool.pick(String, String.is_empty(e), e0, e), sp}
 
-def hb.ag.clean(a: hb.Ag) -> Bool:
-  match a:
-    case hb.Ag{n, e, sa, st, r, v, k, cl}:
-      cl
-
 # fresh: no view kept either
 def hb.ag.with.clean(a: hb.Ag, cl2: Bool) -> hb.Ag:
   match a cl2:
@@ -1416,6 +1425,61 @@ def hb.agent.view(clean: Bool, +s: hb.S) -> List<&2, V.vw.B>:
 def hb.log.clean(+log: String) -> Bool:
   String.starts_with(log, "0|note: fresh subagent")
 
+# An agent's model: its first note's, "subagent on MODEL" (spawn's `model`,
+# /fresh MODEL TASK), else "" (the chat's own). The note is kept in its log,
+# so an agent of an earlier run goes on on its model too.
+
+# the note without "fresh ": "subagent", "subagent on M", "subagent at
+# effort E" or "subagent on M at effort E"
+def hb.note.sub(+text: String) -> String:
+  Bool.pick(String, String.starts_with(text, "fresh "), String.drop(text, 6n), text)
+
+def hb.word.go(s: String, +acc: String) -> String:
+  match s:
+    case SNil{}:
+      String.reverse(acc)
+    case SCon{Chr{32}, t}:
+      String.reverse(acc)
+    case SCon{c, t}:
+      hb.word.go(t, SCon{c, acc})
+
+def hb.note.model(+t: String) -> String:
+  Bool.pick(String, String.starts_with(t, "subagent on "), hb.word.go(String.drop(t, 12n), ""), "")
+
+# its effort ("" the chat's): what follows " at effort ", past the model
+def hb.note.effort(+t: String) -> String:
+  +m = hb.note.model(t)
+  +rest = String.drop(t, Bool.pick(Nat, String.is_empty(m), 8n, Nat.add(12n, String.length(m))))
+  Bool.pick(String, String.starts_with(rest, " at effort "), String.drop(rest, 11n), "")
+
+# whether a first note is an agent's: "subagent", then nothing, a model or
+# an effort
+def hb.note.is.sub(+t: String) -> Bool:
+  Bool.or(String.eq(t, "subagent"), Bool.or(String.starts_with(t, "subagent at effort "), String.starts_with(t, "subagent on ")))
+
+def hb.line.go(s: String, +acc: String) -> String:
+  match s:
+    case SNil{}:
+      String.reverse(acc)
+    case SCon{Chr{10}, t}:
+      String.reverse(acc)
+    case SCon{c, t}:
+      hb.line.go(t, SCon{c, acc})
+
+# the first note of a log shown ("0|note: TEXT\n...")
+def hb.log.note(+log: String) -> String:
+  hb.line.go(String.drop(log, 8n), "")
+
+def hb.log.model(+log: String) -> String:
+  Bool.pick(String, String.starts_with(log, "0|note: "), hb.note.model(hb.note.sub(hb.log.note(log))), "")
+
+# a call's pick on an agent's model ("" the chat's), its effort one that
+# model has
+def hb.pick.on(p: A.ap.Pick, +m: String) -> A.ap.Pick:
+  match p:
+    case A.ap.Pick{m0, +e, sp}:
+      A.ap.Pick{Bool.pick(String, String.is_empty(m), m0, m), Bool.pick(String, String.is_empty(m), e, Em.em.effort.fit(m, e)), sp}
+
 # an agent's call: the view it was given, the devices, its whole log (Tools.ask)
 def hb.agent.call(+s: hb.S, +a: hb.Ag) -> IO(hb.S):
   +name = hb.ag.name(a)
@@ -1423,24 +1487,26 @@ def hb.agent.call(+s: hb.S, +a: hb.Ag) -> IO(hb.S):
     +log : String <- M.me.agent.show(hb.dir(s), name)
     +clean : Bool = Bool.or(hb.ag.clean(a), hb.log.clean(log))
     +says : Chan(E.ev.Say) <- Chan.new(E.ev.Say, 256)
-    +ask : A.ap.Ask = A.ap.Ask{hb.pick.effort(hb.pick(s), hb.ag.effort(a)), hb.agent.system(clean, s),
+    +ask : A.ap.Ask = A.ap.Ask{hb.pick.on(hb.pick.effort(hb.pick(s), hb.ag.effort(a)), hb.log.model(log)), hb.agent.system(clean, s),
       hb.agent.blocks(clean, a, hb.devices(s), log), Bool.pick(List<&2, J.Json>, clean, L.tl.fresh(name), L.tl.sub(name)), hb.searches(), False{}}
     Unit <- hb.fresh(hb.ctl(s, name))
     Unit <- S.mu.must(Unit, "mkdir work", S.mu.mkdirs(hb.cfg.work(hb.cfg(s)) ++ "/" ++ name))
     Unit <- IO.spawn(Unit, G.ag.run(hb.env(s, name), ask, says))
     return hb.with.agents(s, hb.ag.set(hb.agents(s), hb.ag.with.says(hb.ag.with.clean(a, clean), Some{says})))
 
-# an agent's first note: what it is ("fresh " before a fresh one's)
-def hb.agent.note(+clean: Bool, +effort: String) -> String:
-  Bool.pick(String, clean, "fresh ", "") ++ "subagent" ++ Bool.pick(String, String.is_empty(effort), "", " at effort " ++ effort)
+# an agent's first note: what it is ("fresh " before a fresh one's), its
+# model ("" the chat's) and effort
+def hb.agent.note(+clean: Bool, +effort: String, +model: String) -> String:
+  Bool.pick(String, clean, "fresh ", "") ++ "subagent" ++ Bool.pick(String, String.is_empty(model), "", " on " ++ model) ++ Bool.pick(String, String.is_empty(effort), "", " at effort " ++ effort)
 
 # an agent started on a task, with the view as it is now (Tools.start); a
 # fresh one with none
-def hb.agent.start(+s: hb.S, +task: String, +effort: String, +clean: Bool) -> IO(hb.P):
+def hb.agent.start(+s: hb.S, +task: String, +effort: String, +model: String, +clean: Bool) -> IO(hb.P):
   do IO<hb.P>:
     +name : String <- hb.name.new(16n, True{}, s, "")
     +a : hb.Ag = hb.Ag{name, effort, None{}, False{}, [], hb.agent.view(clean, s), 0, clean}
-    +s1 : hb.S <- hb.alog(hb.with.agents(s, hb.ag.set(hb.agents(s), a)), a, "note", hb.agent.note(clean, effort))
+    +s0 : hb.S = hb.with.agents(s, hb.ag.set(hb.agents(s), a))
+    +s1 : hb.S <- hb.alog(s0, a, "note", hb.agent.note(clean, effort, model))
     +s2 : hb.S <- hb.alog.by(s1, hb.ag.find(hb.agents(s1), name), "user", task)
     +s3 : hb.S <- hb.agent.call(s2, Maybe.default(&2, hb.Ag, hb.ag.find(hb.agents(s2), name), a))
     return hb.P{s3, hb.Msg{0, 0, ""}}
@@ -1452,17 +1518,17 @@ def hb.last.name(as: List<&2, hb.Ag>, +d: String) -> String:
     case +a <> t:
       hb.last.name(t, hb.ag.name(a))
 
-def hb.spawn.go(ts: List<&2, J.Json>, +s: hb.S, +effort: String, +clean: Bool, names: List<&2, String>) -> IO(hb.Sn):
+def hb.spawn.go(ts: List<&2, J.Json>, +s: hb.S, +effort: String, +model: String, +clean: Bool, names: List<&2, String>) -> IO(hb.Sn):
   match ts:
     case []:
       IO.pure(hb.Sn, hb.Sn{s, List.reverse(&2, String, names)})
     case J.JStr{+task} <> rest:
       do IO<hb.Sn>:
-        p : hb.P <- hb.agent.start(s, task, effort, clean)
+        p : hb.P <- hb.agent.start(s, task, effort, model, clean)
         +s2 : hb.S = hb.p.s(p)
-        hb.spawn.go(rest, s2, effort, clean, hb.last.name(hb.agents(s2), "") <> names)
+        hb.spawn.go(rest, s2, effort, model, clean, hb.last.name(hb.agents(s2), "") <> names)
     case x <> rest:
-      hb.spawn.go(rest, s, effort, clean, names)
+      hb.spawn.go(rest, s, effort, model, clean, names)
 
 # the state and some names
 type hb.Sn is Data:
@@ -1484,9 +1550,9 @@ def hb.agent.of(+name: String, log: Maybe<&2, List<&2, St.st.Root>>) -> Maybe<&2
   match log:
     case Some{St.st.Root{i, +kind, +text, sz, d, l, m} <> +rest}:
       +clean = String.starts_with(text, "fresh subagent")
-      +t = Bool.pick(String, clean, String.drop(text, 6n), text)
-      +sub = Bool.and(String.eq(kind, "note"), Bool.or(String.eq(t, "subagent"), String.starts_with(t, "subagent at effort ")))
-      Bool.pick(Maybe<&2, hb.Ag>, sub, Some{hb.Ag{name, String.drop(t, 19n), None{}, False{}, [], [], U32.from_nat(1n+List.length(&2, St.st.Root, rest)), clean}}, None{})
+      +t = hb.note.sub(text)
+      +sub = Bool.and(String.eq(kind, "note"), hb.note.is.sub(t))
+      Bool.pick(Maybe<&2, hb.Ag>, sub, Some{hb.Ag{name, hb.note.effort(t), None{}, False{}, [], [], U32.from_nat(1n+List.length(&2, St.st.Root, rest)), clean}}, None{})
     case _:
       None{}
 
@@ -1627,13 +1693,16 @@ def hb.serve(+s: hb.S, +w: hb.W) -> IO(hb.S):
   match w:
     case hb.W{who, +name, +input, +reply}:
       +effort = Maybe.default(&2, String, J.js.str(input, "effort"), "")
+      +model = Maybe.default(&2, String, J.js.str(input, "model"), "")
       +tasks = J.js.arr(input, "tasks")
       +clean = hb.fresh.asked(input)
       Bool.pick(IO(hb.S), String.eq(name, "spawn"),
         Bool.pick(IO(hb.S), Bool.and(Bool.not(String.is_empty(effort)), Bool.not(hb.has(hb.efforts(), effort))),
           IO.bind(Unit, hb.S, hb.answer(reply, E.ev.Out{"No effort " ++ effort ++ "; one of " ++ T.tx.join(hb.efforts(), ", ") ++ ".", True{}}), u => IO.pure(hb.S, s)),
-          Bool.pick(IO(hb.S), List.is_empty(&2, J.Json, tasks), IO.bind(Unit, hb.S, hb.answer(reply, E.ev.Out{"No tasks.", False{}}), u => IO.pure(hb.S, s)),
-            IO.bind(hb.Sn, hb.S, hb.spawn.go(tasks, s, effort, clean, []), x => hb.sn.out(hb.spawned(x), reply, False{})))),
+          Bool.pick(IO(hb.S), Bool.and(Bool.not(String.is_empty(model)), Bool.not(hb.has(Em.em.ids(), model))),
+            IO.bind(Unit, hb.S, hb.answer(reply, E.ev.Out{"No model " ++ model ++ "; one of " ++ T.tx.join(Em.em.ids(), ", ") ++ ".", True{}}), u => IO.pure(hb.S, s)),
+            Bool.pick(IO(hb.S), List.is_empty(&2, J.Json, tasks), IO.bind(Unit, hb.S, hb.answer(reply, E.ev.Out{"No tasks.", False{}}), u => IO.pure(hb.S, s)),
+              IO.bind(hb.Sn, hb.S, hb.spawn.go(tasks, s, effort, model, clean, []), x => hb.sn.out(hb.spawned(x), reply, False{}))))),
         hb.tell.req(s, input, reply))
 
 def hb.serve.all(ws: List<&2, hb.W>, +s: hb.S) -> IO(hb.S):
@@ -1990,15 +2059,6 @@ def hb.now.on(+s: hb.S, +pid: U32) -> IO(hb.S):
 def hb.now(+s: hb.S) -> IO(hb.S):
   IO.bind(Result<&1, &1, U32 & String, String>, hb.S, S.mu.read_file(hb.ctl(s, "") ++ ".pid"), r => hb.now.on(s, hb.pid.of(r)))
 
-def hb.word.go(s: String, +acc: String) -> String:
-  match s:
-    case SNil{}:
-      String.reverse(acc)
-    case SCon{Chr{32}, t}:
-      String.reverse(acc)
-    case SCon{c, t}:
-      hb.word.go(t, SCon{c, acc})
-
 # `/goal clear` and `/goal off` drop the goal, as /halt does: no goal is
 # named "clear" or "off" (the user, 11-16, sent `/goal clear` to clear one,
 # and it became the goal "clear")
@@ -2240,14 +2300,14 @@ def hb.model.rows(ms: List<&2, Em.em.Md>, +cur: String, +i: Nat) -> List<&2, Str
       +id = Em.em.md.id(m)
       +pad = T.tx.repeat(" ", Nat.sub(19n, U32.to_nat(U32.min(18, U32.from_nat(String.length(id))))))
       +mark = Bool.pick(String, String.eq(id, cur), " \u{2713}", "")
-      ("  " ++ Nat.show(i) ++ ". " ++ id ++ pad ++ Em.em.md.desc(m) ++ mark) <> hb.model.rows(rest, cur, Nat.add(i, 1n))
+      (Bool.pick(String, Nat.is_lt(i, 10n), "  ", " ") ++ Nat.show(i) ++ ". " ++ id ++ pad ++ Em.em.md.desc(m) ++ mark) <> hb.model.rows(rest, cur, Nat.add(i, 1n))
 
 def hb.model.menu(+s: hb.S) -> String:
   +p = hb.pick(s)
   +cp = hb.compactor(s)
   "Choose a model (now " ++ hb.pick.label(p) ++ " \u{b7} summaries on " ++ hb.pick.model(cp) ++ "):\n"
     ++ T.tx.join(hb.model.rows(Em.em.models(), hb.pick.model(p), 1n), "\n")
-    ++ "\nType 1-9 (or /model NAME) to switch; anything else cancels."
+    ++ "\nType 1-" ++ Nat.show(List.length(&2, Em.em.Md, Em.em.models())) ++ " (or /model NAME) to switch; anything else cancels."
 
 def hb.model.prompt(+s: hb.S) -> IO(hb.S):
   +s1 = hb.with.pick.ask(s, True{})
@@ -2839,17 +2899,29 @@ def hb.ana.q(s: String, acc: String) -> String:
 def hb.ana.cmd(+task: String) -> String:
   "ana-mugen -- '" ++ hb.ana.q(task, "") ++ "'"
 
-def hb.fresh.said(+name: String, +task: String) -> String:
-  "The user started " ++ name ++ ", a fresh agent (/fresh): it sees nothing of this chat, only its task, which is:\n\n" ++ task
+def hb.fresh.said(+name: String, +model: String, +task: String) -> String:
+  "The user started " ++ name ++ ", a fresh agent (/fresh)" ++ Bool.pick(String, String.is_empty(model), "", " on " ++ model) ++ ": it sees nothing of this chat, only its task, which is:\n\n" ++ task
+
+# what /fresh says when it has no task ("" it has one): none, or a model alone
+def hb.fresh.none(+rest: String) -> String:
+  +w = hb.word.go(rest, "")
+  +alone = Bool.and(hb.has(Em.em.ids(), w), String.is_empty(T.tx.trim(String.drop(rest, String.length(w)))))
+  Bool.pick(String, String.is_empty(rest), "/fresh needs one: /fresh <task>.", Bool.pick(String, alone, "/fresh needs one: /fresh " ++ w ++ " <task>.", ""))
 
 # /fresh TASK: a fresh agent (spawn's `fresh`) on the user's own words, at
 # once; the chat notes it, and its report comes as any agent's does, a
-# message of its own that starts mugen's turn
-def hb.fresh.cmd(+s: hb.S, +task: String) -> IO(hb.S):
+# message of its own that starts mugen's turn. /fresh MODEL TASK: on that
+# model of /model's list (fable-5.2), when a task follows it
+def hb.fresh.cmd(+s: hb.S, +rest: String) -> IO(hb.S):
+  +w = hb.word.go(rest, "")
+  +after = T.tx.trim(String.drop(rest, String.length(w)))
+  +on = Bool.and(hb.has(Em.em.ids(), w), Bool.not(String.is_empty(after)))
+  +model = Bool.pick(String, on, w, "")
+  +task = Bool.pick(String, on, after, rest)
   do IO<hb.S>:
-    p : hb.P <- hb.agent.start(s, task, "", True{})
+    p : hb.P <- hb.agent.start(s, task, "", model, True{})
     +s2 : hb.S = hb.p.s(p)
-    hb.note(s2, hb.fresh.said(hb.last.name(hb.agents(s2), ""), task))
+    hb.note(s2, hb.fresh.said(hb.last.name(hb.agents(s2), ""), model, task))
 
 def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
   match k:
@@ -2923,7 +2995,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
     case 22n:
       hb.rd.cmd(s, rest)
     case 23n:
-      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/fresh needs one: /fresh <task>."), hb.fresh.cmd(s, rest))
+      +none = hb.fresh.none(rest)
+      Bool.pick(IO(hb.S), Bool.not(String.is_empty(none)), hb.tell.user(s, none), hb.fresh.cmd(s, rest))
     case 24n:
       do IO<hb.S>:
         text : String <- Us.us.report(hb.dir(s) ++ "/run", Us.us.span(rest))
@@ -3213,7 +3286,7 @@ def hb.state.send(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S) -> IO(Unit):
   match m:
     case Some{+c}:
       +what = hb.ui.what(hb.ui(s))
-      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s), hb.pick.model(hb.pick(s)), A.ap.pick.effort(hb.pick(s)), A.ap.pick.speed(hb.pick(s))}})
+      Sc.sc.tell(c, Sc.sc.State{Sc.sc.St{Bool.not(String.is_empty(what)), what, hb.ui.t0(hb.ui(s)), List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))), List.drop(&2, String, hb.peeks(hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))), hb.status.line(s), hb.working(hb.agents(s)), hb.plan(s), hb.pick.model(hb.pick(s)), A.ap.pick.effort(hb.pick(s)), A.ap.pick.speed(hb.pick(s)), hb.blind(hb.agents(s))}})
     case None{}:
       IO.pure(Unit, Unit{})
 
@@ -3244,7 +3317,7 @@ def hb.pub.state(+s: hb.S, +lim: String) -> String:
   J.js.write(J.JObj{[J.JKv{"plan", J.JBool{hb.plan(s)}}, J.JKv{"model", J.JStr{hb.pick.model(p)}}, J.JKv{"effort", J.JStr{A.ap.pick.effort(p)}}, J.JKv{"speed", J.JStr{A.ap.pick.speed(p)}},
     J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
     J.JKv{"left", J.js.u32(hb.left(s))}, J.JKv{"goal", J.JStr{Maybe.default(&2, String, hb.goal(s), "")}},
-    J.JKv{"agents", J.JArr{hb.pub.strs(hb.working(hb.agents(s)))}}, J.JKv{"busy", J.JBool{hb.working.now(s)}},
+    J.JKv{"agents", J.JArr{hb.pub.strs(hb.working(hb.agents(s)))}}, J.JKv{"blind", J.JArr{hb.pub.strs(hb.blind(hb.agents(s)))}}, J.JKv{"busy", J.JBool{hb.working.now(s)}},
     J.JKv{"held", J.JArr{hb.pub.strs(List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))))}},
     J.JKv{"account", J.JStr{hb.acct(s)}}, J.JKv{"limits", J.JStr{lim}}, J.JKv{"count", J.js.u32(M.me.count(hb.mem(s)))},
     J.JKv{"work", J.JStr{hb.workdir(s)}}, J.JKv{"version", J.JStr{hb.cfg.version(hb.cfg(s))}}, J.JKv{"emacs", J.js.u32(Em.em.version())}]}) ++ "\n"

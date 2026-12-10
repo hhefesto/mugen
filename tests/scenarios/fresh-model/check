@@ -1,0 +1,24 @@
+#!/bin/sh
+set -e
+d="$1"
+name=$(ls "$d/docs/agent" | head -1 | sed "s/.jsonl$//")
+test -n "$name"
+test "$(ls "$d/docs/agent" | wc -l)" -eq 1
+# its log: a fresh agent on fable-5.2 at effort low, its task, its reply
+jq -s -e '.[0].kind == "note" and .[0].text == "fresh subagent on fable-5.2 at effort low" and .[1].text == "count to three" and .[-1].kind == "mugen"' "$d/docs/agent/$name.jsonl" > /dev/null
+# every call of the fresh agent runs on Claude Fable 5.2, at effort low
+n=0
+for a in $(grep -l "You are a subagent of mugen, started fresh" log/*.json); do
+  n=$((n + 1))
+  jq -e '.body.model == "claude-fable-5-2" and .body.output_config.effort == "low"' "$a" > /dev/null
+done
+test "$n" -ge 1
+# the chat's calls stay on the chat's model
+m=0
+for c in $(grep -l "You are mugen" log/*.json); do
+  m=$((m + 1))
+  jq -e '.body.model != "claude-fable-5-2"' "$c" > /dev/null
+done
+test "$m" -ge 1
+# mugen-app learns it is blind
+jq -e --arg n "$name" '.blind == [$n]' "$d/run/state.json" > /dev/null

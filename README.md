@@ -353,7 +353,7 @@ Commands:
   gives it the code its page shows).
 - `/restart`: leave, and start mugen again at once in the same terminal
   with the same chat (after a rebuild, the new mugen).
-- `/fresh TASK`: a fresh agent on the task, at once (below, Fresh agents).
+- `/fresh [MODEL] TASK`: a fresh agent on the task, at once, on MODEL if given (below, Fresh agents).
 - `/ana TASK`: ana, the model you train, works on the task in this directory.
   `ana-mugen` (from ana's flake, on your PATH) runs like a `!` command, her
   session comes back as its output, and `/stop !` cuts it.
@@ -381,6 +381,18 @@ starts mugen's turn; `tell` reaches it as any agent, and it stays
 fresh after a restart (its log's first note says so). It is clean
 context, not a sandbox: its shell runs as you, so its task should name
 what it may read.
+
+**An agent's model, and blind agents' colour.** `spawn` takes `model`, a
+label of `/model`'s list, for agents on another model than the chat's
+(`{"tasks": [...], "fresh": true, "model": "fable-5.2"}`: Claude Fable
+5.2, on usage credits); `/fresh MODEL TASK` does the same for a fresh
+agent of yours (`/fresh fable-5.2 TASK`). The agent's first note names
+it (`0|note: fresh subagent on fable-5.2`, then ` at effort E` if one
+was given), and every call of its runs on that model, after a restart
+too. A fresh agent is blind to the chat, and shows so: on the screen its
+name, its report and its tab are magenta where a subagent's are cyan;
+`run/state.json` names the fresh agents mugen knows (`blind`), and
+mugen-app shows them in violet.
 
 For [mugen-web](https://github.com/hhefesto/mugen-web) (the chat in a
 browser) and Emacs, mugen writes its state beside the log, in

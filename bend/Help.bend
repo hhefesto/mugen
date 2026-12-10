@@ -97,7 +97,7 @@ def hl.modes() -> String:
   hl.lines([
     "## Modes and models",
     "- `/plan`: plan mode, mugen reads and proposes, changing nothing. `/auto`: auto mode, it runs its tools as it needs them. `M-m` switches between them; the status line shows which.",
-    "- `/model [LABEL]`: alone, opens a list of Claude and Gemini models to choose from (`↑`/`↓` or `1`–`9`, `Enter` picks, `Esc` cancels); or pass `opus-5.5`, `sonnet-5.5`, `haiku-5.5`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.1-pro` (or any model id, or `1`–`9`). A Gemini model runs on Google's Antigravity CLI (`agy`) with your Gemini API key only (`~/.config/mugen/gemini-api-key`, `chmod 600`, or `MUGEN_GEMINI_KEY`), never a Google sign-in, and summaries switch to `gemini-4-hydrogen` on the same key (unless `MUGEN_COMPACTOR` is set).",
+    "- `/model [LABEL]`: alone, opens a list of Claude and Gemini models to choose from (`↑`/`↓` or `1`–`9`, `Enter` picks, `Esc` cancels); or pass `opus-5.5`, `sonnet-5.5`, `haiku-5.5`, `fable-5.2` (Claude Fable 5.2, on usage credits), `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.1-pro` (or any model id, or its number in the list). A Gemini model runs on Google's Antigravity CLI (`agy`) with your Gemini API key only (`~/.config/mugen/gemini-api-key`, `chmod 600`, or `MUGEN_GEMINI_KEY`), never a Google sign-in, and summaries switch to `gemini-4-hydrogen` on the same key (unless `MUGEN_COMPACTOR` is set).",
     "- `/effort low|medium|high|xhigh|max`: how hard it thinks; `/effort next` the one after.",
     "- `/speed slow|fast`: how fast its answer comes (`fast` is the API's fast mode, each token costing more); `/speed next` the other one, `/speed` alone says which.",
     "- `Shift-Tab` goes round the speed, the effort staying: at `xhigh`, `xhigh slow`, `xhigh fast`, then `xhigh slow` again. A line under the chat says what it is now and what comes next. The effort changes by `/effort` (till 0.25.0 `Shift-Tab` went round the effort).",
@@ -113,7 +113,8 @@ def hl.agents() -> String:
     "- A click on a tab, or `M-←` and `M-→`, shows only that one's blocks; `all` shows the whole chat again.",
     "- An agent's tab shows its whole log, read as the tab opens, so `Home` there reaches its first message however long it ran.",
     "- Each agent's report comes back to the chat as a block of its own.",
-    "- `/fresh TASK` starts a fresh agent on TASK, at once: a new mugen with no chat behind it, which sees nothing of this chat (no view, no memories, not your instructions in `MUGEN_RULES`), only TASK and the devices; put in TASK all it needs (the text, the files and paths to use). The chat notes that you started it, its whole chat stays in its tab and log, and its report comes back as any agent's does, a message that starts mugen's turn. mugen starts such agents too (its tool `spawn` with `fresh`) when a task must not lean on the chat.",
+    "- `/fresh TASK` starts a fresh agent on TASK, at once (`/fresh MODEL TASK` on a model of `/model`'s list, as `/fresh fable-5.2 TASK`): a new mugen with no chat behind it, which sees nothing of this chat (no view, no memories, not your instructions in `MUGEN_RULES`), only TASK and the devices; put in TASK all it needs (the text, the files and paths to use). The chat notes that you started it, its whole chat stays in its tab and log, and its report comes back as any agent's does, a message that starts mugen's turn. mugen starts such agents too (its tool `spawn` with `fresh`, and `model` for another model than the chat's) when a task must not lean on the chat.",
+    "- A fresh agent is blind to the chat, and shows so: its name on its blocks, its report and its tab are magenta, where a subagent's are cyan.",
     "- `/stop NAME` stops one agent; `C-g` stops them all with the turn."])
 
 def hl.shell() -> String:
@@ -145,7 +146,7 @@ def hl.commands() -> String:
     "- `/help [TOPIC]`: this help, all of it, or one topic alone; `M-?`",
     "- `/version`: which mugen this is, as `mugen --version` says",
     "- `/remind WHEN TEXT`: a reminder: TEXT comes back at WHEN as mugen's own message, which starts a turn; `/remind` alone lists them, `/remind cancel N` drops one (`/help remind`)",
-    "- `/fresh TASK`: a fresh agent on TASK, which sees nothing of the chat, only TASK; its report comes back to the chat (`/help agents`)",
+    "- `/fresh [MODEL] TASK`: a fresh agent on TASK (on MODEL, as `fable-5.2`, else the chat's), which sees nothing of the chat, only TASK; its report comes back to the chat (`/help agents`)",
     "- `/ana TASK`: your own model, ana, works on the task in this directory: `ana-mugen` runs like a `!` command, her session is its output, `/stop !` cuts it",
     "- `/restart`: leave, and start mugen again at once (after a rebuild, the new one), in the same place, with the same chat",
     "- `/quit`: leave; `Esc Esc`, `C-d`, or `C-c` on an empty input",

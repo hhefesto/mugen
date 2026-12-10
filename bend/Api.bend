@@ -78,7 +78,8 @@ type ap.Pick is Data:
 def ap.id(+label: String) -> String:
   Bool.pick(String, String.eq(label, "opus-5.5"), "claude-opus-5-5",
     Bool.pick(String, String.eq(label, "sonnet-5.5"), "claude-sonnet-5-5",
-      Bool.pick(String, String.eq(label, "haiku-5.5"), "claude-haiku-5-5", label)))
+      Bool.pick(String, String.eq(label, "haiku-5.5"), "claude-haiku-5-5",
+        Bool.pick(String, String.eq(label, "fable-5.2"), "claude-fable-5-2", label))))
 
 # (no server-side refusal fallback, the fallbacks field: mugen takes answers
 # from the model it asked only, never an earlier one; Code.bend cc.env)

@@ -1,0 +1,5 @@
+#!/bin/sh
+# /fresh MODEL TASK: a fresh agent on that model of /model's list; a model
+# alone is no task. Its calls run on the model (check), the chat's on its own
+mkdir -p "$MUGEN_DIR"
+( echo "the secret is PARENTMARK-7731"; sleep 2; echo "/fresh fable-5.2"; echo "/fresh fable-5.2 count to three, then say EXPLICITMARK-42" ) | timeout 120 "$MUGEN"

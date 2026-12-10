@@ -62,14 +62,14 @@ def sc.back() -> String:
 # many they are; the local time it was logged at (ms since 1970 on the
 # local clock; 0: none shown, see Times) and whether its day shows too
 type sc.Blk is Data:
-  sc.Blk{id: U32, who: String, kind: String, text: String, res: String, open: Bool, run: Bool, t0: Nat, w: U32, rows: List<&2, String>, n: U32, at: Nat, dt: Bool}
+  sc.Blk{id: U32, who: String, kind: String, text: String, res: String, open: Bool, run: Bool, t0: Nat, w: U32, rows: List<&2, String>, n: U32, at: Nat, dt: Bool, tint: String}
 
 # How the hub is: whether mugen works and at what since when; the messages
 # waiting for it, and those handed to its running call (each a line);
 # the status line (SGR in it); the agents at work; plan mode; the model,
 # the effort and the speed
 type sc.St is Data:
-  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool, model: String, effort: String, speed: String}
+  sc.St{busy: Bool, what: String, since: Nat, wait: List<&2, String>, sent: List<&2, String>, line: String, agents: List<&2, String>, plan: Bool, model: String, effort: String, speed: String, blind: List<&2, String>}
 
 # what the screen hears: a key (and when, IO.now), an entry to show, the
 # hub's state, a tick (5 a second), stdin's end, and the hub leaving (the
@@ -174,7 +174,7 @@ type sc.S is Data:
   sc.S{cf: sc.Cf, ed: D.ed.Ed, tr: sc.Tr, tm: sc.Tm, st: sc.St, u: sc.U, z: sc.Sel, k: Sp.sp.Sp, em: sc.Em, cp: sc.Cp}
 
 def sc.idle() -> sc.St:
-  sc.St{False{}, "", 0n, [], [], "", [], False{}, "", "", ""}
+  sc.St{False{}, "", 0n, [], [], "", [], False{}, "", "", "", []}
 
 def sc.em.none() -> sc.Em:
   sc.Em{0, False{}, D.ed.new([]), "", 0n}
@@ -691,7 +691,7 @@ def sc.with.done(+s: sc.S) -> sc.S:
 
 def sc.blk.who(b: sc.Blk) -> String:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       who
 
 def sc.shows(+focus: String, +who: String) -> Bool:
@@ -722,16 +722,91 @@ def sc.tabs(+ags: List<&2, String>, +focus: String) -> List<&2, String>:
   +all = List.concat(&2, String, [["all", "mugen"], ags, extra])
   Bool.pick(List<&2, String>, Bool.and(List.is_empty(&2, String, ags), List.is_empty(&2, String, extra)), Bool.pick(List<&2, String>, String.is_empty(focus), [], all), all)
 
-def sc.tab.paint(+t: String, +on: Bool, +ags: List<&2, String>) -> String:
-  +dot = Bool.pick(String, sc.has(ags, t), " \u{25cf}", "")
-  Bool.pick(String, on, P.pp.paint("1;7", " " ++ t ++ dot ++ " "), P.pp.paint("2", " " ++ t ++ dot ++ " "))
+# Blind agents (fresh ones: they see nothing of the chat) show in a colour
+# of their own, magenta where a subagent is cyan: their name on their
+# blocks, their report, their tab (the user, 12-10: "I also want blind
+# agents to show differently to regular subagents (a different color could
+# do)"). The hub names them (sc.St's blind); an agent's tab of an earlier
+# run, its log's first note ("fresh subagent").
+def sc.blind.sgr() -> String:
+  "35"
 
-def sc.tabs.paint(ts: List<&2, String>, +focus: String, +ags: List<&2, String>) -> String:
+def sc.tint.of(+blind: Bool) -> String:
+  Bool.pick(String, blind, sc.blind.sgr(), "")
+
+def sc.line.go(s: String, +acc: String) -> String:
+  match s:
+    case SNil{}:
+      String.reverse(acc)
+    case SCon{Chr{10}, t}:
+      String.reverse(acc)
+    case SCon{c, t}:
+      sc.line.go(t, SCon{c, acc})
+
+# the agent a report names on its first line, "[Name]" ("" none)
+def sc.work.name(+text: String) -> String:
+  +l = sc.line.go(text, "")
+  +n = String.length(l)
+  Bool.pick(String, Bool.and(Nat.is_gt(n, 2n), Bool.and(String.starts_with(l, "["), String.ends_with(l, "]"))), String.drop(String.take(l, Nat.sub(n, 1n)), 1n), "")
+
+# whose a block is, for its colour: a report's agent, else its own
+def sc.tint.name(work: Bool, +who: String, +text: String) -> String:
+  match work:
+    case True{}:
+      sc.work.name(text)
+    case False{}:
+      who
+
+def sc.st.blind(t: sc.St) -> List<&2, String>:
+  match t:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
+      bl
+
+def sc.st.with.blind(t: sc.St, +bl2: List<&2, String>) -> sc.St:
+  match t:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
+      sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl2}
+
+# a blind agent's first note ("fresh subagent ...") names it blind at once,
+# before the hub's next state does
+def sc.blind.add(new: Bool, +s: sc.S, +who: String) -> sc.S:
+  match new:
+    case True{}:
+      +st = sc.st(s)
+      sc.with.st(s, sc.st.with.blind(st, who <> sc.st.blind(st)))
+    case False{}:
+      s
+
+def sc.blind.learn(+s: sc.S, +who: String, +kind: String, +text: String) -> sc.S:
+  +new = Bool.and(Bool.and(String.eq(kind, "note"), String.starts_with(text, "fresh subagent")), Bool.and(Bool.not(String.is_empty(who)), Bool.not(sc.has(sc.st.blind(sc.st(s)), who))))
+  sc.blind.add(new, s, who)
+
+# the colour of a block's agent ("" a subagent's cyan, or none)
+def sc.tint(+s: sc.S, +who: String, +kind: String, +text: String) -> String:
+  +name = sc.tint.name(String.eq(kind, "work"), who, text)
+  sc.tint.of(Bool.and(Bool.not(String.is_empty(name)), sc.has(sc.st.blind(sc.st(s)), name)))
+
+# an agent's tab read from its log: blind if the hub says so, or if its
+# first note does (an agent of an earlier run)
+def sc.tint.log(+s: sc.S, +name: String, rs: List<&2, St.st.Root>) -> String:
+  match rs:
+    case []:
+      sc.tint(s, name, "", "")
+    case +r <> rest:
+      sc.tint.of(Bool.or(sc.has(sc.st.blind(sc.st(s)), name), Bool.and(String.eq(St.st.root.kind(r), "note"), String.starts_with(St.st.root.text(r), "fresh subagent"))))
+
+# a tab: the one shown reversed, the others dim; a blind agent's in its colour
+def sc.tab.paint(+t: String, +on: Bool, +ags: List<&2, String>, +bl: List<&2, String>) -> String:
+  +dot = Bool.pick(String, sc.has(ags, t), " \u{25cf}", "")
+  +c = Bool.pick(String, sc.has(bl, t), ";" ++ sc.blind.sgr(), "")
+  Bool.pick(String, on, P.pp.paint("1;7" ++ c, " " ++ t ++ dot ++ " "), P.pp.paint("2" ++ c, " " ++ t ++ dot ++ " "))
+
+def sc.tabs.paint(ts: List<&2, String>, +focus: String, +ags: List<&2, String>, +bl: List<&2, String>) -> String:
   match ts:
     case []:
       ""
     case +t <> rest:
-      sc.tab.paint(t, String.eq(t, sc.tab.of(focus)), ags) ++ sc.tabs.paint(rest, focus, ags)
+      sc.tab.paint(t, String.eq(t, sc.tab.of(focus)), ags, bl) ++ sc.tabs.paint(rest, focus, ags, bl)
 
 # a tab's width on the screen
 def sc.tab.w(+t: String, +ags: List<&2, String>) -> U32:
@@ -761,92 +836,92 @@ def sc.with.focus(+s: sc.S, +t: String) -> sc.S:
 
 def sc.st.busy(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       b
 
 def sc.st.what(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       w
 
 def sc.st.since(t: sc.St) -> Nat:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       si
 
 def sc.st.wait(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       wa
 
 def sc.st.sent(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       se
 
 def sc.st.line(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       l
 
 def sc.st.agents(t: sc.St) -> List<&2, String>:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       a
 
 # whether mugen is in plan mode (Hub's /plan), else auto
 def sc.st.plan(t: sc.St) -> Bool:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       pl
 
 def sc.st.with.plan(t: sc.St, +p2: Bool) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
-      sc.St{b, w, si, wa, se, l, a, p2, mo, ef, sd}
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
+      sc.St{b, w, si, wa, se, l, a, p2, mo, ef, sd, bl}
 
 def sc.st.model(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       mo
 
 # the chat's effort (Hub's /effort)
 def sc.st.effort(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       ef
 
 def sc.st.with.effort(t: sc.St, +e2: String) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
-      sc.St{b, w, si, wa, se, l, a, pl, mo, e2, sd}
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
+      sc.St{b, w, si, wa, se, l, a, pl, mo, e2, sd, bl}
 
 # the chat's speed (Hub's /speed): what Shift-Tab goes round
 def sc.st.speed(t: sc.St) -> String:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
       sd
 
 def sc.st.with.speed(t: sc.St, +s2: String) -> sc.St:
   match t:
-    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd}:
-      sc.St{b, w, si, wa, se, l, a, pl, mo, ef, s2}
+    case sc.St{b, w, si, wa, se, l, a, pl, mo, ef, sd, bl}:
+      sc.St{b, w, si, wa, se, l, a, pl, mo, ef, s2, bl}
 
 # Blocks -------------------------------------------------------------------------
 
 def sc.blk.id(b: sc.Blk) -> U32:
   match b:
-    case sc.Blk{i, w, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, w, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       i
 
 def sc.blk.n(b: sc.Blk) -> U32:
   match b:
-    case sc.Blk{i, w, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, w, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       n
 
 def sc.blk.rows(b: sc.Blk) -> List<&2, String>:
   match b:
-    case sc.Blk{i, w, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, w, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       rs
 
 # Times ---------------------------------------------------------------------------
@@ -913,14 +988,14 @@ def sc.stamp.dt(+at: Nat, +prev: Nat) -> Bool:
 # its rows drawn anew at width w (bottom up)
 def sc.blk.draw(b: sc.Blk, +w: U32, +home: String) -> sc.Blk:
   match b:
-    case sc.Blk{i, +who, +k, +t, +r, +o, +ru, t0, bw, rs, n, +at, +dt}:
-      +rows = List.reverse(&2, String, sc.stamp.rows(Nat.is_gt(at, 0n), P.pp.block(k, who, t, r, o, ru, w, home), dt, at, w))
-      sc.Blk{i, who, k, t, r, o, ru, t0, w, rows, U32.from_nat(List.length(&2, String, rows)), at, dt}
+    case sc.Blk{i, +who, +k, +t, +r, +o, +ru, t0, bw, rs, n, +at, +dt, +tn}:
+      +rows = List.reverse(&2, String, sc.stamp.rows(Nat.is_gt(at, 0n), P.pp.block.tn(k, who, tn, t, r, o, ru, w, home), dt, at, w))
+      sc.Blk{i, who, k, t, r, o, ru, t0, w, rows, U32.from_nat(List.length(&2, String, rows)), at, dt, tn}
 
 # its time's day, plus 1 (0: none)
 def sc.blk.day(b: sc.Blk) -> Nat:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       sc.stamp.day(at)
 
 # the day (plus 1) of the newest stamped block (d: the one looked at's)
@@ -944,8 +1019,8 @@ def sc.stamp.dt.at(on: Bool, +at: Nat, bs: List<&2, sc.Blk>) -> Bool:
 # its day shown or not, drawn anew
 def sc.blk.with.dt(b: sc.Blk, +dt2: Bool, +w: U32, +home: String) -> sc.Blk:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
-      sc.blk.draw(sc.Blk{i, who, k, t, r, o, ru, t0, 0, [], 0, at, dt2}, w, home)
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
+      sc.blk.draw(sc.Blk{i, who, k, t, r, o, ru, t0, 0, [], 0, at, dt2, tn}, w, home)
 
 def sc.blks.day(bs: List<&2, sc.Blk>) -> Nat:
   match bs:
@@ -967,7 +1042,7 @@ def sc.restamp(bs: List<&2, sc.Blk>, v: Nat, +d: Nat, +w: U32, +home: String) ->
 
 def sc.blk.w(b: sc.Blk) -> U32:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       bw
 
 def sc.blk.redraw(same: Bool, +b: sc.Blk, +w: U32, +home: String) -> sc.Blk:
@@ -982,31 +1057,31 @@ def sc.blk.fresh(+b: sc.Blk, +w: U32, +home: String) -> sc.Blk:
   sc.blk.redraw(U32.is_eq(sc.blk.w(b), w), b, w, home)
 
 def sc.blk.new(+id: U32, +who: String, +kind: String, +text: String, +run: Bool, +now: Nat, +w: U32, +home: String) -> sc.Blk:
-  sc.blk.draw(sc.Blk{id, who, kind, text, "", True{}, run, now, 0, [], 0, 0n, False{}}, w, home)
+  sc.blk.draw(sc.Blk{id, who, kind, text, "", True{}, run, now, 0, [], 0, 0n, False{}, ""}, w, home)
 
 # the same, with its time (at, 0 none) and whether its day shows
-def sc.blk.new.at(+id: U32, +who: String, +kind: String, +text: String, +run: Bool, +now: Nat, +w: U32, +home: String, +at: Nat, +dt: Bool) -> sc.Blk:
-  sc.blk.draw(sc.Blk{id, who, kind, text, "", True{}, run, now, 0, [], 0, at, dt}, w, home)
+def sc.blk.new.at(+id: U32, +who: String, +kind: String, +text: String, +run: Bool, +now: Nat, +w: U32, +home: String, +at: Nat, +dt: Bool, +tn: String) -> sc.Blk:
+  sc.blk.draw(sc.Blk{id, who, kind, text, "", True{}, run, now, 0, [], 0, at, dt, tn}, w, home)
 
 def sc.blk.toggle(b: sc.Blk, +w: U32, +home: String) -> sc.Blk:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
-      sc.blk.draw(sc.Blk{i, who, k, t, r, Bool.not(o), ru, t0, 0, [], 0, at, dt}, w, home)
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
+      sc.blk.draw(sc.Blk{i, who, k, t, r, Bool.not(o), ru, t0, 0, [], 0, at, dt, tn}, w, home)
 
 def sc.blk.foldable(b: sc.Blk) -> Bool:
   match b:
-    case sc.Blk{i, who, +k, +t, +r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, +k, +t, +r, o, ru, t0, bw, rs, n, at, dt, tn}:
       P.pp.foldable(k, t, r)
 
 def sc.blk.is.open(b: sc.Blk) -> Bool:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       o
 
 def sc.blk.opened(b: sc.Blk, +o2: Bool, +w: U32, +home: String) -> sc.Blk:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
-      sc.blk.draw(sc.Blk{i, who, k, t, r, o2, ru, t0, 0, [], 0, at, dt}, w, home)
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
+      sc.blk.draw(sc.Blk{i, who, k, t, r, o2, ru, t0, 0, [], 0, at, dt, tn}, w, home)
 
 def sc.blk.set.go(change: Bool, +b: sc.Blk, +o2: Bool, +w: U32, +home: String) -> sc.Blk:
   match change:
@@ -1021,14 +1096,14 @@ def sc.blk.set.open(+b: sc.Blk, +o2: Bool, +w: U32, +home: String) -> sc.Blk:
 # a tool call waiting on its result: who's, and (if text is not "") this one
 def sc.blk.waits(b: sc.Blk, +who: String, +text: String) -> Bool:
   match b:
-    case sc.Blk{i, +w, +k, +t, +r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, +w, +k, +t, +r, o, ru, t0, bw, rs, n, at, dt, tn}:
       Bool.and(Bool.and(String.eq(k, "tool"), String.is_empty(r)), Bool.and(String.eq(w, who), Bool.or(String.is_empty(text), String.eq(t, text))))
 
 # its result in (or, res empty, its run over), drawn anew
 def sc.blk.result(b: sc.Blk, +res: String, +w: U32, +home: String) -> sc.Blk:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
-      sc.blk.draw(sc.Blk{i, who, k, t, res, o, False{}, t0, 0, [], 0, at, dt}, w, home)
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
+      sc.blk.draw(sc.Blk{i, who, k, t, res, o, False{}, t0, 0, [], 0, at, dt, tn}, w, home)
 
 def sc.attach.more(m: Maybe<&2, List<&2, sc.Blk>>, +b: sc.Blk) -> Maybe<&2, List<&2, sc.Blk>>:
   match m:
@@ -1057,7 +1132,7 @@ def sc.attach(bs: List<&2, sc.Blk>, hit: Bool, +who: String, +text: String, +res
 
 def sc.blk.runs(b: sc.Blk) -> Bool:
   match b:
-    case sc.Blk{i, +who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, +who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       Bool.and(ru, String.is_empty(who))
 
 # the newest running call of mugen's: its text and since when
@@ -1087,7 +1162,7 @@ def sc.toggle(bs: List<&2, sc.Blk>, hit: Bool, +id: U32, +w: U32, +home: String)
 
 def sc.blk.closed(b: sc.Blk) -> Bool:
   match b:
-    case sc.Blk{i, who, +k, +t, +r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, +k, +t, +r, o, ru, t0, bw, rs, n, at, dt, tn}:
       Bool.and(P.pp.foldable(k, t, r), Bool.not(o))
 
 def sc.any.closed(bs: List<&2, sc.Blk>) -> Bool:
@@ -1199,12 +1274,12 @@ def sc.ago(+ms: Nat) -> String:
 
 def sc.blk.text(b: sc.Blk) -> String:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       t
 
 def sc.blk.t0(b: sc.Blk) -> Nat:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       t0
 
 def sc.tool.now(m: Maybe<&2, sc.Blk>, +now: Nat, +home: String) -> String:
@@ -1442,7 +1517,7 @@ def sc.status(+s: sc.S) -> String:
   +ags = sc.st.agents(sc.st(s))
   +ts = sc.tabs(ags, sc.focus(s))
   sc.status.base(s) ++ Bool.pick(String, sc.emacs(s), P.pp.paint("2", " \u{b7} ") ++ P.pp.paint("1;36", "\u{270e} emacs"), "")
-    ++ Bool.pick(String, List.is_empty(&2, String, ts), "", P.pp.paint("2", " \u{b7} ") ++ sc.tabs.paint(ts, sc.focus(s), ags))
+    ++ Bool.pick(String, List.is_empty(&2, String, ts), "", P.pp.paint("2", " \u{b7} ") ++ sc.tabs.paint(ts, sc.focus(s), ags, sc.st.blind(sc.st(s))))
 
 # the input's first row starts with a lambda, or a pencil while an Emacs
 # writes it
@@ -2007,7 +2082,7 @@ def sc.with.drawn(+s: sc.S, +g: sc.G, +ids: List<&2, U32>, +off: U32, +an: sc.An
 
 def sc.blk.kind(b: sc.Blk) -> String:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
       k
 
 # the next block: 0 none, 1 the one pinned, 2 not it
@@ -2203,7 +2278,7 @@ def sc.old.blks(ms: List<&2, sc.OldM>, +id: U32, +now: Nat, +w: U32, +home: Stri
     case sc.OldM{+kind, +text, +at} <> +rest:
       +i = (id - U32.min(id, 1) : U32)
       +at2 = Bool.pick(Nat, sc.stampable("", kind), at, 0n)
-      sc.blk.new.at(i, "", kind, text, False{}, now, w, home, at2, sc.stamp.dt(at2, sc.old.prev(rest, 0n))) <> sc.old.blks(rest, i, now, w, home)
+      sc.blk.new.at(i, "", kind, text, False{}, now, w, home, at2, sc.stamp.dt(at2, sc.old.prev(rest, 0n)), "") <> sc.old.blks(rest, i, now, w, home)
 
 # older messages from the log (the oldest first), put before the chat's
 # oldest block, the chat's first message then `from` (its first time's day
@@ -2646,7 +2721,7 @@ def sc.tr.add(t: sc.Tr, +b: sc.Blk) -> sc.Tr:
 def sc.add.at(+s: sc.S, +who: String, +kind: String, +text: String, +run: Bool, +at: Nat) -> sc.S:
   +at2 = Bool.pick(Nat, sc.stampable(who, kind), at, 0n)
   +dt = sc.stamp.dt.at(Nat.is_gt(at2, 0n), at2, sc.blks(s))
-  +b = sc.blk.new.at(sc.tr.next(sc.tr(s)), who, kind, text, run, sc.now(s), sc.w(s), sc.home(s), at2, dt)
+  +b = sc.blk.new.at(sc.tr.next(sc.tr(s)), who, kind, text, run, sc.now(s), sc.w(s), sc.home(s), at2, dt, sc.tint(s, who, kind, text))
   sc.dirty(sc.with.tr(s, sc.tr.add(sc.tr(s), b)), 2)
 
 def sc.add(+s: sc.S, +who: String, +kind: String, +text: String, +run: Bool) -> sc.S:
@@ -2703,13 +2778,13 @@ def sc.put.chat(k: Nat, +s: sc.S, +who: String, +kind: String, +text: String, +a
 # ran (the chat keeps only its last 400 blocks).
 
 # a block not drawn yet
-def sc.blk.raw(+id: U32, +who: String, +kind: String, +text: String, +run: Bool, +now: Nat) -> sc.Blk:
-  sc.Blk{id, who, kind, text, "", True{}, run, now, 0, [], 0, 0n, False{}}
+def sc.blk.raw(+id: U32, +who: String, +kind: String, +text: String, +run: Bool, +now: Nat, +tn: String) -> sc.Blk:
+  sc.Blk{id, who, kind, text, "", True{}, run, now, 0, [], 0, 0n, False{}, tn}
 
 def sc.blk.got(b: sc.Blk, +res: String) -> sc.Blk:
   match b:
-    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt}:
-      sc.Blk{i, who, k, t, res, o, False{}, t0, 0, [], 0, at, dt}
+    case sc.Blk{i, who, k, t, r, o, ru, t0, bw, rs, n, at, dt, tn}:
+      sc.Blk{i, who, k, t, res, o, False{}, t0, 0, [], 0, at, dt, tn}
 
 # sc.attach, the block not drawn
 def sc.attach.raw(bs: List<&2, sc.Blk>, hit: Bool, +who: String, +text: String, +res: String) -> Maybe<&2, List<&2, sc.Blk>>:
@@ -2729,28 +2804,28 @@ def sc.ag.or(m: Maybe<&2, List<&2, sc.Blk>>, +b: sc.Blk, +bs: List<&2, sc.Blk>) 
       b <> bs
 
 # an entry of the agent's onto its blocks, as sc.put takes it (k: sc.put.k)
-def sc.ag.step(k: Nat, +bs: List<&2, sc.Blk>, +id: U32, +who: String, +kind: String, +text: String, +now: Nat) -> List<&2, sc.Blk>:
+def sc.ag.step(k: Nat, +bs: List<&2, sc.Blk>, +id: U32, +who: String, +kind: String, +text: String, +now: Nat, +tn: String) -> List<&2, sc.Blk>:
   match k:
     case 0n:
       bs
     case 1n:
-      sc.blk.raw(id, who, "tool", text, True{}, now) <> bs
+      sc.blk.raw(id, who, "tool", text, True{}, now, tn) <> bs
     case 2n:
-      sc.ag.or(sc.attach.raw(bs, sc.attach.v(bs, who, text), who, text, ""), sc.blk.raw(id, who, "tool", text, False{}, now), bs)
+      sc.ag.or(sc.attach.raw(bs, sc.attach.v(bs, who, text), who, text, ""), sc.blk.raw(id, who, "tool", text, False{}, now, tn), bs)
     case 3n:
-      sc.ag.or(sc.attach.raw(bs, sc.attach.v(bs, who, ""), who, "", text), sc.blk.raw(id, who, "echo", text, False{}, now), bs)
+      sc.ag.or(sc.attach.raw(bs, sc.attach.v(bs, who, ""), who, "", text), sc.blk.raw(id, who, "echo", text, False{}, now, tn), bs)
     case _:
-      sc.blk.raw(id, who, kind, text, False{}, now) <> bs
+      sc.blk.raw(id, who, kind, text, False{}, now, tn) <> bs
 
 # the log's entries (oldest first) onto blocks (newest first), their ids
 # from id on
-def sc.ag.blks(rs: List<&2, St.st.Root>, +who: String, +id: U32, +bs: List<&2, sc.Blk>) -> List<&2, sc.Blk>:
+def sc.ag.blks(rs: List<&2, St.st.Root>, +who: String, +tn: String, +id: U32, +bs: List<&2, sc.Blk>) -> List<&2, sc.Blk>:
   match rs:
     case []:
       bs
     case +r <> rest:
       +kind = St.st.root.kind(r)
-      sc.ag.blks(rest, who, (id + 1 : U32), sc.ag.step(sc.put.k(kind), bs, id, who, kind, St.st.root.text(r), 0n))
+      sc.ag.blks(rest, who, tn, (id + 1 : U32), sc.ag.step(sc.put.k(kind), bs, id, who, kind, St.st.root.text(r), 0n, tn))
 
 def sc.ag.most() -> Nat:
   20000n
@@ -2762,7 +2837,7 @@ def sc.ag.put(go: Bool, +k: Nat, +s: sc.S, +who: String, +kind: String, +text: S
       s
     case True{}:
       +t = sc.tr(s)
-      +bs = sc.ag.step(k, sc.tr.abs(t), sc.tr.next(t), who, kind, text, sc.now(s))
+      +bs = sc.ag.step(k, sc.tr.abs(t), sc.tr.next(t), who, kind, text, sc.now(s), sc.tint(s, who, kind, text))
       sc.dirty(sc.with.tr(s, sc.tr.took(sc.tr.with.ag(t, sc.tr.ag(t), List.take(&2, sc.Blk, bs, sc.ag.most())), 1)), 2)
 
 def sc.put.go(bell: Bool, +k: Nat, +s: sc.S, +who: String, +kind: String, +text: String, +at: Nat) -> IO(sc.S):
@@ -2776,7 +2851,7 @@ def sc.put.go(bell: Bool, +k: Nat, +s: sc.S, +who: String, +kind: String, +text:
 # an entry the hub shows (k: sc.put.k), with the local time it was logged
 # at (0: none)
 def sc.put(+k: Nat, +s: sc.S, +who: String, +kind: String, +text: String, +at: Nat) -> IO(sc.S):
-  sc.put.go(Nat.is_eq(k, 0n), k, s, who, kind, text, at)
+  sc.put.go(Nat.is_eq(k, 0n), k, sc.blind.learn(s, who, kind, text), who, kind, text, at)
 
 # what the agent's tab needs before a draw: 0 nothing, 1 the log of the
 # agent whose tab shows loaded (none or another's is), 2 the loaded one
@@ -2790,7 +2865,7 @@ def sc.ag.want(+s: sc.S) -> Nat:
 def sc.ag.got(m: Maybe<&2, List<&2, St.st.Root>>, +s: sc.S, +name: String) -> sc.S:
   +rs = Maybe.default(&2, List<&2, St.st.Root>, m, [])
   +t = sc.tr(s)
-  +bs = sc.ag.blks(rs, name, sc.tr.next(t), [])
+  +bs = sc.ag.blks(rs, name, sc.tint.log(s, name, rs), sc.tr.next(t), [])
   sc.dirty(sc.with.tr(s, sc.tr.took(sc.tr.with.ag(t, name, List.take(&2, sc.Blk, bs, sc.ag.most())), U32.from_nat(List.length(&2, St.st.Root, rs)))), 2)
 
 # the mugen dir (the history's file's)

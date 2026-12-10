@@ -6,6 +6,7 @@ import ./Json.bend as J
 import ./Diff.bend as D
 import ./Ev.bend as E
 import ./Pic.bend as Pc
+import ./Emacs.bend as Em
 
 # Tools: what mugen's calls may run, as the original's Tools.ts and Machine.ts
 # define them, word for word, but all on this computer: the device the
@@ -59,11 +60,16 @@ def tl.own() -> List<&2, J.Json>:
 def tl.fresh.info() -> String:
   "true: start each one fresh, as a new mugen with no chat behind it: it sees neither the view nor the user's instructions, only its task (and the devices), so put in the task all it needs (the text, the files and paths to use). Its report reaches you as any subagent's does."
 
+# spawn's `model`, as the model reads it
+def tl.model.info() -> String:
+  "The model they run on, by its label in /model's list (fable-5.2: Claude Fable 5.2); by default, the one you run on."
+
 # the master's (BOSS)
 def tl.boss() -> List<&2, J.Json>:
   [tl.spec("spawn", "Start one subagent per task, in parallel, and return their names at once. Each one's report reaches you as a message \"[Name] report\" when it finishes. A subagent sees the view and the user's instructions, but knows what you want only from its task.",
       [J.JKv{"tasks", J.JObj{[J.JKv{"type", J.JStr{"array"}}, J.JKv{"items", tl.ty("string")}]}},
         J.JKv{"effort", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(tl.efforts())}}, J.JKv{"description", J.JStr{"How hard they think; by default, as hard as you."}}]}},
+        J.JKv{"model", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(Em.em.ids())}}, J.JKv{"description", J.JStr{tl.model.info()}}]}},
         J.JKv{"fresh", J.JObj{[J.JKv{"type", J.JStr{"boolean"}}, J.JKv{"description", J.JStr{tl.fresh.info()}}]}}], ["tasks"]),
     tl.spec("tell", "Send a message to an agent (a subagent or a computer task), by name. One at work reads it between its tool calls, and its report answers it; an idle one goes on from its chat, and its reply reaches you as a message \"[Name] reply\".",
       [J.JKv{"name", tl.ty("string")}, J.JKv{"message", tl.ty("string")}], ["name", "message"]),
