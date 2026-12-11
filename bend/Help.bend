@@ -61,7 +61,7 @@ def hl.working() -> String:
     "- `\u{2192} handed to mugen` under the chat is a message mugen's running call has, to read after its running tool; it goes from there once the call reads it. One the call never reads (Claude Code took it for a command of its own, or left it) goes again as the next turn, 10 seconds at most after the turn's end (`MUGEN_UNTAKEN`), with the messages waiting: they never need `C-s`.",
     "- `C-g` (`/stop`) stops mugen's turn and its agents; `/stop NAME` one agent, `/stop !` your own `!` command.",
     "- `/goal TEXT`: mugen works toward it, turn after turn, until a check finds it met. When its next step needs your answer or approval, the check says so in a note and mugen waits for your next message, without being told to keep working. `/halt` (or `/goal clear`, `/goal off`) drops it.",
-    "- Under the chat: what runs and for how long, the messages waiting, the status line (the model, its effort and speed, the context left, the mode), then the input.",
+    "- Under the chat: what runs and for how long, the messages waiting, the status line (the model, its effort and speed, the model that writes the memory's summaries, the context left, the mode), then the input.",
     "- Whatever is running when you leave goes on at the next start."])
 
 def hl.reading() -> String:
@@ -101,7 +101,7 @@ def hl.modes() -> String:
     "- `/effort low|medium|high|xhigh|max`: how hard it thinks; `/effort next` the one after.",
     "- `/speed slow|fast`: how fast its answer comes (`fast` is the API's fast mode, each token costing more); `/speed next` the other one, `/speed` alone says which.",
     "- `Shift-Tab` goes round the speed, the effort staying: at `xhigh`, `xhigh slow`, `xhigh fast`, then `xhigh slow` again. A line under the chat says what it is now and what comes next. The effort changes by `/effort` (till 0.25.0 `Shift-Tab` went round the effort).",
-    "- The status line says the model, then its effort and its speed (`opus-5.5 · xhigh slow`): the speed is `MUGEN_PICK`'s third part, `slow` or `fast` (the API's fast mode; on Claude Code its `--fast-mode`) at first, then what `Shift-Tab` or `/speed` made it.",
+    "- The status line says the model, then its effort and its speed (`opus-5.5 · xhigh slow`): the speed is `MUGEN_PICK`'s third part, `slow` or `fast` (the API's fast mode; on Claude Code its `--fast-mode`) at first, then what `Shift-Tab` or `/speed` made it. After them, `summaries on haiku-5.5`: the model that writes the memory's summaries (`MUGEN_COMPACTOR`'s, else haiku-5.5 beside a Claude model and gemini-4-hydrogen beside a Gemini one), as `/status` and `/model` say it.",
     "- `/goal TEXT` and `/halt`: `/help working`.",
     "- `/status`: the account, the plan's limits, the chat and its view, the model and the mode, the summaries and the agents.",
     "- `/cache`: the prompt cache, as each request found it (`/help cache`)."])

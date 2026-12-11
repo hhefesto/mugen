@@ -3313,7 +3313,8 @@ def hb.alive(+s: hb.S) -> Bool:
 # The prompt -------------------------------------------------------------------------
 #
 # On a terminal, once the hub is idle and a prompt is due: a line of where
-# mugen works, the model, its effort, the context left (the room the view
+# mugen works, the model, its effort, the model that writes the memory's
+# summaries (the compactor in force), the context left (the room the view
 # has before mugen folds its oldest lines, at 128 KB) and the mode, then a
 # lambda to type after.
 
@@ -3324,14 +3325,21 @@ def hb.mode.text(plan: Bool) -> String:
     case False{}:
       Tm.tm.esc("32", "auto")
 
-# the model, its effort, the context left and the mode (the work dir is
-# always ~/.mugen/work/main, so only /status shows it)
+# the model, its effort, who summarizes, the context left and the mode (the
+# work dir is always ~/.mugen/work/main, so only /status shows it)
 def hb.status.term(+t: String, +dot: String) -> String:
   Bool.pick(String, String.is_empty(t), "", Tm.tm.esc("1;33", t) ++ dot)
+
+# the summaries' part: "summaries on" dim, the compactor's model as the
+# model's own is (the user, 12-11: the bar "should also include which model
+# is doing the summaries for mugen's memory")
+def hb.status.sum(+model: String) -> String:
+  Tm.tm.esc("2", "summaries on ") ++ Tm.tm.esc("36", model)
 
 def hb.status.line(+s: hb.S) -> String:
   +dot = Tm.tm.esc("2", " · ")
   hb.status.term(hb.ui.term(hb.ui(s)), dot) ++ Tm.tm.esc("36", hb.pick.model(hb.pick(s))) ++ dot ++ A.ap.pick.pace(hb.pick(s)) ++ dot
+    ++ hb.status.sum(hb.pick.model(hb.compactor(s))) ++ dot
     ++ U32.show(hb.left(s)) ++ "% left" ++ dot ++ hb.mode.text(hb.plan(s))
 
 def hb.prompt.text(+s: hb.S) -> String:
