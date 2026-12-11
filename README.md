@@ -167,7 +167,7 @@ agents) and the chat's last messages, so a restart shows where you were:
 ──────────────────────────────────────────────────────────────
 ⠼ mugen works · 12s · ▸ shell 9s  nix build .#mugen
 ⧗ 1 waiting: «and run the tests after» · C-s sends now
-opus-5.5 · medium slow · 87% left · auto
+opus-5.5 · medium slow · summaries on haiku-5.5 · 87% left · auto
 λ
 ```
 
@@ -191,8 +191,8 @@ what they said: the answer comes to the top, under the message it answers, and o
 through every answer of the chat (older ones read from its log). Under the chat:
 what runs and for how long (the tool too), the messages waiting for mugen,
 the status line (where mugen works, the model, its effort and speed, the
-context left before mugen folds its oldest lines at 128 KB, the mode), and
-the input.
+model that writes the memory's summaries, the context left before mugen
+folds its oldest lines at 128 KB, the mode), and the input.
 
 Keys:
 - `Enter` sends. While mugen works, the message waits, and says so, and

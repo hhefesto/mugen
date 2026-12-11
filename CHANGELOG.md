@@ -2,6 +2,17 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.38.2 (2026-12-11)
+
+- The status line says which model writes the memory's summaries (the
+  user, 12-11: the bar "should also include which model is doing the
+  summaries for mugen's memory"): `fable-5.2 · xhigh slow · summaries on
+  haiku-5.5 · 46% left · auto`. It is the compactor in force, as `/status`
+  and `/model` already said it: `MUGEN_COMPACTOR`'s, else haiku-5.5 beside
+  a Claude model and gemini-4-hydrogen beside a Gemini one, so it changes
+  with `/model` (Hub.bend `hb.status.sum`). mugen-web reads the same
+  model from `run/state.json`'s `compactor`, which was already there.
+
 ## 0.38.1 (2026-12-11)
 
 - An agent's tab opens at once, however long its log (the user, 12-11,
