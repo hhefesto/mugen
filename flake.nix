@@ -12,7 +12,8 @@
 
   # bend-frp's flake has the Bend whose `--verdict` works in a build: Bend
   # 2.0.39 with BendTT's kernel built in the store (Lean v4.34.0). Only the
-  # check `laws` uses it (bend/PROOF.bend, the prompt cache's arithmetic);
+  # check `laws` uses it (bend/PROOF.bend: the prompt cache's arithmetic,
+  # an agent's log read from its end);
   # mugen itself is built by bend2 above.
   inputs.bend-frp.url = "github:hhefesto/bend-frp";
 
@@ -152,6 +153,7 @@
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
           askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
           metacheck = bendBinary pkgs "metacheck" "tests/MetaCheck.bend";
+          tailcheck = bendBinary pkgs "tailcheck" "tests/TailCheck.bend";
           usagecheck = bendBinary pkgs "usagecheck" "tests/UsageCheck.bend";
           # the requests mugen's calls made before mugen kept them (0.35.0),
           # from Claude Code's transcripts, for /cache: `nix run
@@ -356,8 +358,9 @@
             grep -qx "PASS: usage-import" result
             touch $out
           '';
-          # the laws of the prompt cache's arithmetic (bend/LAWS.bend),
-          # proved (bend/PROOF.bend): Bend's checker, then BendTT's kernel
+          # the laws of the prompt cache's arithmetic and of an agent's log
+          # read from its end (bend/LAWS.bend), proved (bend/PROOF.bend):
+          # Bend's checker, then BendTT's kernel
           laws = pkgs.runCommand "laws" { nativeBuildInputs = [ bend-frp.packages.${system}.bend ]; } ''
             export HOME=$TMPDIR
             cp -r ${bendSrc}/bend src
@@ -393,6 +396,15 @@
           # runs' records, the tasks and the texts
           meta = pkgs.runCommand "meta" { } ''
             ${self.packages.${system}.metacheck}/bin/metacheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # an agent's tab read from its log's end (bend/tests/TailCheck.bend):
+          # the tail at every byte of a log and the rest, the whole log's
+          # entries; the tab's tail at once, its rest in the background, the
+          # whole log's blocks (the lines' part is proved: the check laws)
+          tail = pkgs.runCommand "tail" { } ''
+            ${self.packages.${system}.tailcheck}/bin/tailcheck $TMPDIR/w | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

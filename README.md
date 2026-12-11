@@ -283,9 +283,11 @@ Keys:
 - Agents: while subagents work, tabs follow the status line (`all`,
   `mugen`, each agent, `●` while it works). A click on one, or `M-←` /
   `M-→`, shows only that one's blocks (`all` is the whole chat again). An
-  agent's tab shows its whole log, read from `docs/agent/NAME.jsonl` as
-  the tab opens: `Home` there reaches its first message, however long it
-  ran (the chat itself keeps its last 400 blocks).
+  agent's tab shows its whole log, `docs/agent/NAME.jsonl`: as the tab
+  opens, its last 128 KiB at once, and the rest, read in the background,
+  before them when it comes (the view stays where it is): `Home` there
+  reaches its first message, however long it ran (the chat itself keeps
+  its last 400 blocks).
 
 Commands:
 - `!COMMAND`: run a shell command of your own, at once (mugen working or

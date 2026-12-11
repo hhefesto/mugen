@@ -20,6 +20,7 @@ owns.
 | `Api`, `Compact` | a call's step, by curl (`--api`) or Claude Code's CLI (one turn); compaction jobs |
 | `Code`, `Mcp` | Claude Code's CLI (`claude -p`, the default wire): argv, stream-json, the launch; our tools as an MCP server |
 | `Agy` | Google's Antigravity CLI (`agy`, for a Gemini model, `/model gemini-4-carbon`, on the Gemini API key only: Api.bend `ap.cfg.for`), run by Code as Claude Code is: the key's wrapper (`ay.sh`) and agy's own home, its argv, its workspace (the system prompt as a custom agent's, our MCP server), its messages, and its events read as Claude Code's (`ay.feed`; Agent.bend's relay `ag.ay.relay`, and `ag.cc.said.id` for the messages it takes) |
+| `Tail` | an agent's log read from its end (pure, on Base alone, with laws in `LAWS.bend`): where the tail starts, its whole lines, the rest's lines; Store's `st.agent.tail` and `st.agent.rest` read the files, Screen's agent's tab shows the tail at once and puts the rest, read in the background, before it |
 | `Cache`, `Usage` | the prompt cache: its arithmetic (pure, on Base alone: a request's tokens sent anew, read, written; the share read; sums), with laws (`LAWS.bend`, `PROOF.bend`); each request kept as a line of `run/usage/DAY.jsonl` as it is made (Code's one-turn calls, Agent's outputs, Api's steps), the days read side by side, `/cache`'s page and the line said after a turn |
 | `Ev`, `Tools`, `Diff`, `Agent` | events to the hub; local tools; unified diffs; the tool loop (`ag.api.run`), or Claude Code's call (`ag.cc.run`) |
 | `Hub`, `Term`, `Main` | the chat (Server.ts Chat); the terminal off the full screen (lines, pipes); settings from the environment |
@@ -77,7 +78,14 @@ owns.
   transcripts of its own (`tests/usage-import`: jq's fields, a line cut
   short, the day files, an import done again, a transcript gone). The
   scenario `basic` checks the lines a chat's turns leave.
-- `laws`: `bend/PROOF.bend --verdict`, the laws of Cache.bend (below, Laws).
+- `laws`: `bend/PROOF.bend --verdict`, the laws of Cache.bend and Tail.bend
+  (below, Laws).
+- `tail`: an agent's tab read from its log's end (`bend/tests/TailCheck.bend`):
+  the tail and the rest read at every byte of a log with wide characters,
+  never more than asked; a tab on a long log, its tail at once, the rest
+  from the background put before it with a call taken meanwhile, the tail's
+  ids kept; an answer of no load under way, two switches, a tab left
+  before its rest came; a short log whole at once.
 - `agy`: Agy.bend (`bend/tests/AgyCheck.bend`): agy's events read as
   Claude Code's (headless mode's own examples, our tools and agy's, errors
   and their status), a message as agy takes it, its arguments (the key's
@@ -117,15 +125,19 @@ a request's input is its three counts and what was read is never more
 than all of it; a share is never past 100 percent; counts and sums add up
 in any grouping and order, nothing added changes nothing, and the input
 of a sum is the sum of the inputs (so Usage.bend may sum the days side by
-side). `bend bend/PROOF.bend` checks the proofs (ALL PROOFS CHECK);
+side). And of an agent's log read from its end (`bend/Tail.bend`): the
+tail never starts past the log nor holds more than asked, a log no longer
+than that is read whole, the tail's lines are the whole log's last (its
+first, cut, dropped), and the rest's lines then the tail's are the whole
+log's. `bend bend/PROOF.bend` checks the proofs (ALL PROOFS CHECK);
 `--verdict` checks them again with BendTT's kernel, which upstream's bend
 builds with Lean: the check `laws` runs it with bend-frp's bend (the
 kernel built in the store), and by hand it is `nix run
 github:hhefesto/bend-frp#bend -- bend/PROOF.bend --verdict`. A law is
 proved only when that says ALL PROOFS CHECK; what a check or a scenario
 shows is tested, not proved. Laws go where a module is pure and imports
-no Sys (a foreign def is a promise the kernel refuses): Cache.bend so
-far.
+no Sys (a foreign def is a promise the kernel refuses): Cache.bend and
+Tail.bend so far.
 
 ## What is not Bend, and why
 
@@ -200,6 +212,13 @@ that can be written in bend"). What is not:
 - **`Bool.pick` again**: on the screen it is a render in an arm that costs
   (every block drawn anew at each key); a verdict parameter and a `match`
   (`pp.body.k`, `sc.attach`) keep the work to the arm taken.
+- **A def or a continuation takes at most 247 words** ("an arity over
+  247", naming neither). Records and sum types are unboxed into their
+  fields' words, and `sc.S` is near the limit: add no field to it (new
+  state goes in a field of a record of its own, as a list of one: `sc.Tr`'s
+  `ag`), keep one `sc.S` live in a `do` block (take what you need of it
+  before the next step consumes it: `tests/TailCheck.bend`), and change
+  a part in a def that takes that part alone (`sc.ag.merge.tr`).
 
 ## Claude Code's wire
 

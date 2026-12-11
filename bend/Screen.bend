@@ -9,6 +9,7 @@ import ./Pretty.bend as P
 import ./Pic.bend as Pc
 import ./Spell.bend as Sp
 import ./Store.bend as St
+import ./Tail.bend as Ta
 import ./Emacs.bend as Em
 import ./Clock.bend as C
 import ./Ask.bend as Ak
@@ -77,7 +78,9 @@ type sc.St is Data:
 # queue; hunspell's answer about the words asked (Spell.bend); the first of
 # the log's messages the chat opened with (Since), and older messages read
 # from the log for M-Up (Old: the user's, mugen's answers, the agents'
-# reports, the oldest first, from message `from` up to `before`)
+# reports, the oldest first, from message `from` up to `before`); the rest
+# of an agent's log, read in the background for its tab (AgRest: the
+# agent's, the load's number, the entries; The agent's tab)
 type sc.OldM is Data:
   sc.OldM{kind: String, text: String, at: Nat}
 
@@ -95,6 +98,7 @@ type sc.In is Data:
   sc.Since{from: U32}
   sc.Old{before: U32, from: U32, ms: List<&2, sc.OldM>}
   sc.Emacs{ask: Em.em.Ask}
+  sc.AgRest{name: String, gen: U32, rs: List<&2, St.st.Root>}
 
 # what never changes: the hub's inbox, our own, home (~ in paths), the
 # history's file, the data dir
@@ -109,14 +113,33 @@ type sc.Cf is Data:
 type sc.An is Data:
   sc.An{id: U32, row: U32, off: U32}
 
+# an entry the agent's tab took while its log's rest was read (sc.ag.step's
+# arguments but the agent's name), to be taken again after the rest
+type sc.AgE is Data:
+  sc.AgE{k: Nat, id: U32, kind: String, text: String, now: Nat, tn: String}
+
+# the agent whose log is loaded for its tab, and the load (The agent's
+# tab): its number (an answer of an earlier load is dropped); no agent's;
+# an agent's, whole; or an agent's whose tail shows and whose rest is to
+# come: the tail's entries (oldest first) and the first id they took, the
+# entries the tab took since (newest first). sc.Tr holds it in a list of
+# one: a node of its own, a word in sc.S as the name it took the place of
+# was (a def or a continuation takes at most 247 words, and sc.S, its
+# records and sums unboxed into their fields' words, is at that).
+type sc.Ld is Data:
+  sc.LdNone{gen: U32}
+  sc.LdAll{name: String, gen: U32}
+  sc.LdOn{name: String, gen: U32, tail: List<&2, St.st.Root>, tid: U32, since: List<&2, sc.AgE>}
+
 # the chat: its blocks (newest first; the last 400, and before them the
 # messages and answers only, sc.keep), the next id, the rows scrolled up
 # from its end, the ids of the blocks on its rows as drawn (top down), and
-# where its top row was; the agent whose tab shows ("" none) and its
-# blocks, all of its log's (Store.bend st.agent) and those since; the
-# first of the log's messages the chat has (0: all, or none sent)
+# where its top row was; the agent whose tab shows (none, or its name and
+# its log as it is read) and its blocks, its log's (its last bytes', then
+# all: The agent's tab) and those since; the first of the log's messages
+# the chat has (0: all, or none sent)
 type sc.Tr is Data:
-  sc.Tr{blks: List<&2, sc.Blk>, next: U32, off: U32, ids: List<&2, U32>, an: sc.An, ag: String, abs: List<&2, sc.Blk>, old: U32}
+  sc.Tr{blks: List<&2, sc.Blk>, next: U32, off: U32, ids: List<&2, U32>, an: sc.An, ag: List<&2, sc.Ld>, abs: List<&2, sc.Blk>, old: U32}
 
 # the terminal: its columns and rows, what to draw (0 nothing, 1 the lines
 # under the chat, 2 all), the mouse's reports on, the rows under the chat as
@@ -422,11 +445,6 @@ def sc.tr.an(t: sc.Tr) -> sc.An:
     case sc.Tr{b, n, o, i, a, g, x, d}:
       a
 
-def sc.tr.ag(t: sc.Tr) -> String:
-  match t:
-    case sc.Tr{b, n, o, i, a, g, x, d}:
-      g
-
 def sc.tr.abs(t: sc.Tr) -> List<&2, sc.Blk>:
   match t:
     case sc.Tr{b, n, o, i, a, g, x, d}:
@@ -442,17 +460,101 @@ def sc.tr.with.old(t: sc.Tr, +d2: U32) -> sc.Tr:
     case sc.Tr{b, n, o, i, a, g, x, d}:
       sc.Tr{b, n, o, i, a, g, x, d2}
 
-# the agent whose log is loaded, and its blocks
-def sc.tr.with.ag(t: sc.Tr, +g2: String, +x2: List<&2, sc.Blk>) -> sc.Tr:
+# the loaded agent's blocks
+def sc.tr.with.abs(t: sc.Tr, +x2: List<&2, sc.Blk>) -> sc.Tr:
   match t:
     case sc.Tr{b, n, o, i, a, g, x, d}:
-      sc.Tr{b, n, o, i, a, g2, x2, d}
+      sc.Tr{b, n, o, i, a, g, x2, d}
 
 # the next id, past k taken
 def sc.tr.took(t: sc.Tr, +k: U32) -> sc.Tr:
   match t:
     case sc.Tr{b, n, o, i, a, g, x, d}:
       sc.Tr{b, (n + k : U32), o, i, a, g, x, d}
+
+def sc.ld.of(g: List<&2, sc.Ld>) -> sc.Ld:
+  match g:
+    case []:
+      sc.LdNone{0}
+    case l <> rest:
+      l
+
+# the agent whose tab's log is loaded, and the load
+def sc.tr.ld(t: sc.Tr) -> sc.Ld:
+  match t:
+    case sc.Tr{b, n, o, i, a, g, x, d}:
+      sc.ld.of(g)
+
+# (the list of one that holds it)
+def sc.tr.lds(t: sc.Tr) -> List<&2, sc.Ld>:
+  match t:
+    case sc.Tr{b, n, o, i, a, g, x, d}:
+      g
+
+def sc.tr.with.ld(t: sc.Tr, +g2: sc.Ld) -> sc.Tr:
+  match t:
+    case sc.Tr{b, n, o, i, a, g, x, d}:
+      sc.Tr{b, n, o, i, a, [g2], x, d}
+
+def sc.ld.name(l: sc.Ld) -> String:
+  match l:
+    case sc.LdNone{g}:
+      ""
+    case sc.LdAll{m, g}:
+      m
+    case sc.LdOn{m, g, t, i, s}:
+      m
+
+def sc.ld.gen(l: sc.Ld) -> U32:
+  match l:
+    case sc.LdNone{g}:
+      g
+    case sc.LdAll{m, g}:
+      g
+    case sc.LdOn{m, g, t, i, s}:
+      g
+
+# whether a rest is to come
+def sc.ld.pend(l: sc.Ld) -> Bool:
+  match l:
+    case sc.LdOn{m, g, t, i, s}:
+      True{}
+    case _:
+      False{}
+
+def sc.ld.tail(l: sc.Ld) -> List<&2, St.st.Root>:
+  match l:
+    case sc.LdOn{m, g, t, i, s}:
+      t
+    case _:
+      []
+
+def sc.ld.tid(l: sc.Ld) -> U32:
+  match l:
+    case sc.LdOn{m, g, t, i, s}:
+      i
+    case _:
+      0
+
+def sc.ld.since(l: sc.Ld) -> List<&2, sc.AgE>:
+  match l:
+    case sc.LdOn{m, g, t, i, s}:
+      s
+    case _:
+      []
+
+# the load's rest in: the agent's log loaded whole (its number kept: the
+# next is past it)
+def sc.ld.done(+l: sc.Ld) -> sc.Ld:
+  sc.LdAll{sc.ld.name(l), sc.ld.gen(l)}
+
+# no agent's log loaded (the number kept)
+def sc.ld.drop(l: sc.Ld) -> sc.Ld:
+  sc.LdNone{sc.ld.gen(l)}
+
+# the agent whose tab's log is loaded ("" none)
+def sc.tr.ag(+t: sc.Tr) -> String:
+  sc.ld.name(sc.tr.ld(t))
 
 def sc.an.id(a: sc.An) -> U32:
   match a:
@@ -484,11 +586,11 @@ def sc.off(+s: sc.S) -> U32:
 
 def sc.with.blks(+s: sc.S, +bs: List<&2, sc.Blk>) -> sc.S:
   +t = sc.tr(s)
-  sc.with.tr(s, sc.Tr{bs, sc.tr.next(t), sc.tr.off(t), sc.tr.ids(t), sc.tr.an(t), sc.tr.ag(t), sc.tr.abs(t), sc.tr.old(t)})
+  sc.with.tr(s, sc.Tr{bs, sc.tr.next(t), sc.tr.off(t), sc.tr.ids(t), sc.tr.an(t), sc.tr.lds(t), sc.tr.abs(t), sc.tr.old(t)})
 
 def sc.with.off(+s: sc.S, +o: U32) -> sc.S:
   +t = sc.tr(s)
-  sc.with.tr(s, sc.Tr{sc.tr.blks(t), sc.tr.next(t), o, sc.tr.ids(t), sc.tr.an(t), sc.tr.ag(t), sc.tr.abs(t), sc.tr.old(t)})
+  sc.with.tr(s, sc.Tr{sc.tr.blks(t), sc.tr.next(t), o, sc.tr.ids(t), sc.tr.an(t), sc.tr.lds(t), sc.tr.abs(t), sc.tr.old(t)})
 
 def sc.u.focus(u: sc.U) -> String:
   match u:
@@ -576,7 +678,7 @@ def sc.with.vw.go(on: Bool, +s: sc.S, +bs: List<&2, sc.Blk>) -> sc.S:
   match on:
     case True{}:
       +t = sc.tr(s)
-      sc.with.tr(s, sc.tr.with.ag(t, sc.tr.ag(t), bs))
+      sc.with.tr(s, sc.tr.with.abs(t, bs))
     case False{}:
       sc.with.blks(s, bs)
 
@@ -2071,7 +2173,7 @@ def sc.cursor(+r: U32, +c: U32) -> String:
 def sc.with.drawn(+s: sc.S, +g: sc.G, +ids: List<&2, U32>, +off: U32, +an: sc.An, +low: U32, +rows: List<&2, String>, +pin: U32) -> sc.S:
   +t = sc.tr(s)
   +m = sc.tm(s)
-  +s1 = sc.with.tr(s, sc.Tr{sc.tr.blks(t), sc.tr.next(t), off, ids, an, sc.tr.ag(t), sc.tr.abs(t), sc.tr.old(t)})
+  +s1 = sc.with.tr(s, sc.Tr{sc.tr.blks(t), sc.tr.next(t), off, ids, an, sc.tr.lds(t), sc.tr.abs(t), sc.tr.old(t)})
   sc.with.z(sc.with.tm(sc.with.vw(s1, sc.g.bs(g)), sc.Tm{sc.tm.w(m), sc.tm.h(m), 0, sc.tm.mouse(m), low}), sc.sel.with.drawn(sc.z(s), rows, pin))
 
 # The prompt pinned on top: the newest of the user's messages at or above
@@ -2771,11 +2873,22 @@ def sc.put.chat(k: Nat, +s: sc.S, +who: String, +kind: String, +text: String, +a
 
 # The agent's tab --------------------------------------------------------------
 #
-# An agent's tab shows its whole log: as the tab opens, the agent's log
-# (docs/agent/NAME.jsonl, Store.bend st.agent) is read into blocks of the
-# tab's own (drawn as the chat reaches them), and what the agent does after
-# joins them too; so Home there reaches its first message, however long it
-# ran (the chat keeps only its last 400 blocks).
+# An agent's tab shows its whole log: as the tab opens, the end of the
+# agent's log (docs/agent/NAME.jsonl: its last 128 KiB, Tail.bend
+# ta.most, Store.bend st.agent.tail) is read into blocks of the tab's own
+# (drawn as the chat reaches them), at once, and the rest is read in the
+# background (sc.ag.rest: its lines but the tail's, parsed on all cores);
+# when it comes (sc.AgRest), the tab's blocks are made again from the
+# rest's entries, then the tail's and those the tab took meanwhile, each
+# with the id it had, so the view held on a row stays there (and one at
+# the chat's end stays at its end). What the agent does after joins them
+# too; so Home there reaches its first message, however long it ran (the
+# chat keeps only its last 400 blocks). The rest's lines, then the tail's,
+# are the whole log's (Tail.bend's laws, LAWS.bend, proved in PROOF.bend):
+# the tab, once the rest is in, is the whole log's, as when it was read
+# whole at a switch (which, for a log of megabytes, held the screen for
+# seconds). A switch while the rest is read starts a load of its own; an
+# earlier load's rest, when it comes, is dropped (sc.ld.gen).
 
 # a block not drawn yet
 def sc.blk.raw(+id: U32, +who: String, +kind: String, +text: String, +run: Bool, +now: Nat, +tn: String) -> sc.Blk:
@@ -2830,15 +2943,40 @@ def sc.ag.blks(rs: List<&2, St.st.Root>, +who: String, +tn: String, +id: U32, +b
 def sc.ag.most() -> Nat:
   20000n
 
+# an entry the tab took, kept while the rest is to come
+def sc.ld.took(l: sc.Ld, +e: sc.AgE) -> sc.Ld:
+  match l:
+    case sc.LdOn{m, g, t, i, s}:
+      sc.LdOn{m, g, t, i, e <> s}
+    case l:
+      l
+
+# (The tab's state is changed in defs on sc.Tr alone: a def or a
+# continuation takes at most 247 words, and sc.S with an sc.Tr and a few
+# more held over a call is past that.)
+
+# an entry onto the tab's blocks (kept too while the rest is to come)
+def sc.ag.put.tr(+t: sc.Tr, +k: Nat, +who: String, +kind: String, +text: String, +now: Nat, +tn: String) -> sc.Tr:
+  +id = sc.tr.next(t)
+  +bs = sc.ag.step(k, sc.tr.abs(t), id, who, kind, text, now, tn)
+  sc.tr.with.ld(sc.tr.took(sc.tr.with.abs(t, List.take(&2, sc.Blk, bs, sc.ag.most())), 1), sc.ld.took(sc.tr.ld(t), sc.AgE{k, id, kind, text, now, tn}))
+
 # an entry of the loaded agent's: onto its tab's blocks too
 def sc.ag.put(go: Bool, +k: Nat, +s: sc.S, +who: String, +kind: String, +text: String) -> sc.S:
   match go:
     case False{}:
       s
     case True{}:
-      +t = sc.tr(s)
-      +bs = sc.ag.step(k, sc.tr.abs(t), sc.tr.next(t), who, kind, text, sc.now(s), sc.tint(s, who, kind, text))
-      sc.dirty(sc.with.tr(s, sc.tr.took(sc.tr.with.ag(t, sc.tr.ag(t), List.take(&2, sc.Blk, bs, sc.ag.most())), 1)), 2)
+      +tn = sc.tint(s, who, kind, text)
+      sc.dirty(sc.with.tr(s, sc.ag.put.tr(sc.tr(s), k, who, kind, text, sc.now(s), tn)), 2)
+
+# the entries the tab took while the rest was read, again (oldest first)
+def sc.ag.again(es: List<&2, sc.AgE>, +who: String, +bs: List<&2, sc.Blk>) -> List<&2, sc.Blk>:
+  match es:
+    case []:
+      bs
+    case sc.AgE{k, id, kind, text, now, tn} <> rest:
+      sc.ag.again(rest, who, sc.ag.step(k, bs, id, who, kind, text, now, tn))
 
 def sc.put.go(bell: Bool, +k: Nat, +s: sc.S, +who: String, +kind: String, +text: String, +at: Nat) -> IO(sc.S):
   match bell:
@@ -2862,23 +3000,111 @@ def sc.ag.want(+s: sc.S) -> Nat:
   +agent = Bool.not(Bool.or(String.is_empty(f), String.eq(f, "mugen")))
   Bool.pick(Nat, agent, Bool.pick(Nat, String.eq(f, ag), 0n, 1n), Bool.pick(Nat, String.is_empty(ag), 0n, 2n))
 
-def sc.ag.got(m: Maybe<&2, List<&2, St.st.Root>>, +s: sc.S, +name: String) -> sc.S:
-  +rs = Maybe.default(&2, List<&2, St.st.Root>, m, [])
-  +t = sc.tr(s)
-  +bs = sc.ag.blks(rs, name, sc.tint.log(s, name, rs), sc.tr.next(t), [])
-  sc.dirty(sc.with.tr(s, sc.tr.took(sc.tr.with.ag(t, name, List.take(&2, sc.Blk, bs, sc.ag.most())), U32.from_nat(List.length(&2, St.st.Root, rs)))), 2)
+# the tab's colour: its log's first note says if the agent is blind (one
+# of an earlier run), so only a tail that is the whole log can; else the
+# hub's word
+def sc.ag.tn(whole: Bool, +s: sc.S, +name: String, rs: List<&2, St.st.Root>) -> String:
+  match whole:
+    case True{}:
+      sc.tint.log(s, name, rs)
+    case False{}:
+      sc.tint(s, name, "", "")
+
+# the load numbered gen: its rest to come, unless the tail is the whole
+# log (the tail's entries kept till then, and the first id they took)
+def sc.ld.new(whole: Bool, +name: String, +gen: U32, +rs: List<&2, St.st.Root>, +tid: U32) -> sc.Ld:
+  match whole:
+    case True{}:
+      sc.LdAll{name, gen}
+    case False{}:
+      sc.LdOn{name, gen, rs, tid, []}
+
+# the tail read (whole: it is the whole log, no rest to come) into the
+# tab's blocks, the load numbered gen
+def sc.ag.shown.tr(+whole: Bool, +t: sc.Tr, +name: String, +rs: List<&2, St.st.Root>, +gen: U32, +tn: String) -> sc.Tr:
+  +tid = sc.tr.next(t)
+  +bs = sc.ag.blks(rs, name, tn, tid, [])
+  sc.tr.with.ld(sc.tr.took(sc.tr.with.abs(t, List.take(&2, sc.Blk, bs, sc.ag.most())), U32.from_nat(List.length(&2, St.st.Root, rs))), sc.ld.new(whole, name, gen, rs, tid))
+
+def sc.ag.shown(+whole: Bool, +s: sc.S, +name: String, +rs: List<&2, St.st.Root>, +gen: U32) -> sc.S:
+  +tn = sc.ag.tn(whole, s, name, rs)
+  sc.dirty(sc.with.tr(s, sc.ag.shown.tr(whole, sc.tr(s), name, rs, gen, tn)), 2)
+
+# the whole log's colour: by its first entry, the rest's (or the tail's,
+# if the rest has none)
+def sc.ag.tn.of(+s: sc.S, +name: String, rs: List<&2, St.st.Root>, +tl: List<&2, St.st.Root>) -> String:
+  match rs:
+    case []:
+      sc.tint.log(s, name, tl)
+    case r <> rest:
+      sc.tint.log(s, name, [r])
+
+# the rest come (on: for the load under way): the tab's blocks made again,
+# the rest's entries (ids past all taken), then the tail's and those taken
+# since (with their own ids)
+def sc.ag.merge.tr(+t: sc.Tr, +name: String, +rs: List<&2, St.st.Root>, +tn: String) -> sc.Tr:
+  +l = sc.tr.ld(t)
+  +b0 = sc.ag.blks(rs, name, tn, sc.tr.next(t), [])
+  +b1 = sc.ag.blks(sc.ld.tail(l), name, tn, sc.ld.tid(l), b0)
+  +b2 = sc.ag.again(List.reverse(&2, sc.AgE, sc.ld.since(l)), name, b1)
+  sc.tr.with.ld(sc.tr.took(sc.tr.with.abs(t, List.take(&2, sc.Blk, b2, sc.ag.most())), U32.from_nat(List.length(&2, St.st.Root, rs))), sc.ld.done(l))
+
+def sc.ag.merge(on: Bool, +s: sc.S, +name: String, +rs: List<&2, St.st.Root>) -> sc.S:
+  match on:
+    case False{}:
+      s
+    case True{}:
+      +tn = sc.ag.tn.of(s, name, rs, sc.ld.tail(sc.tr.ld(sc.tr(s))))
+      sc.dirty(sc.with.tr(s, sc.ag.merge.tr(sc.tr(s), name, rs, tn)), 2)
+
+# whether a rest is the load's under way: its agent's, its number
+def sc.ag.rest.on(+t: sc.Tr, +name: String, +gen: U32) -> Bool:
+  +l = sc.tr.ld(t)
+  Bool.and(sc.ld.pend(l), Bool.and(U32.is_eq(gen, sc.ld.gen(l)), String.eq(name, sc.ld.name(l))))
+
+# an agent's log's rest, come from the background (sc.AgRest)
+def sc.ag.rest.got(+s: sc.S, +name: String, +gen: U32, +rs: List<&2, St.st.Root>) -> sc.S:
+  sc.ag.merge(sc.ag.rest.on(sc.tr(s), name, gen), s, name, rs)
+
+# no agent's log loaded, nor its blocks
+def sc.ag.drop.tr(+t: sc.Tr) -> sc.Tr:
+  sc.tr.with.ld(sc.tr.with.abs(t, []), sc.ld.drop(sc.tr.ld(t)))
 
 # the mugen dir (the history's file's)
 def sc.mugen(+s: sc.S) -> String:
   String.reverse(String.drop(String.reverse(sc.cf.hfile(sc.cf(s))), 8n))
 
+# the rest of an agent's log, read and parsed in the background, to the
+# screen
+def sc.ag.rest(me: Chan(sc.In), +dir: String, +name: String, +size: Nat, +m: Nat, +gen: U32) -> IO(Unit):
+  IO.bind(List<&2, St.st.Root>, Unit, St.st.agent.rest(dir, name, size, m),
+    rs => IO.bind(Result<&1, &1, sc.In, Unit>, Unit, Chan.send(sc.In, me, sc.AgRest{name, gen, rs}), r => IO.pure(Unit, Unit{})))
+
+# the rest asked for, unless the tail was the whole log
+def sc.ag.later(whole: Bool, +s: sc.S, +name: String, +size: Nat, +m: Nat, +gen: U32) -> IO(sc.S):
+  match whole:
+    case True{}:
+      IO.pure(sc.S, s)
+    case False{}:
+      IO.bind(Unit, sc.S, IO.spawn(Unit, sc.ag.rest(sc.cf.me(sc.cf(s)), sc.mugen(s), name, size, m, gen)), u => IO.pure(sc.S, s))
+
+# the tail read (none: no such agent, an empty tab)
+def sc.ag.opened(m: Maybe<&2, St.st.Tail>, +s: sc.S, +name: String) -> IO(sc.S):
+  match m:
+    case Some{+tl}:
+      +gen = (sc.ld.gen(sc.tr.ld(sc.tr(s))) + 1 : U32)
+      +whole = Nat.is_eq(St.st.tail.from(tl), 0n)
+      sc.ag.later(whole, sc.ag.shown(whole, s, name, St.st.tail.rs(tl), gen), name, St.st.tail.size(tl), St.st.tail.m(tl), gen)
+    case None{}:
+      IO.pure(sc.S, sc.ag.shown(True{}, s, name, [], (sc.ld.gen(sc.tr.ld(sc.tr(s))) + 1 : U32)))
+
 def sc.ag.load(k: Nat, +s: sc.S) -> IO(sc.S):
   match k:
     case 1n:
       +name = sc.focus(s)
-      IO.bind(Maybe<&2, List<&2, St.st.Root>>, sc.S, St.st.agent(sc.mugen(s), name), m => IO.pure(sc.S, sc.ag.got(m, s, name)))
+      IO.bind(Maybe<&2, St.st.Tail>, sc.S, St.st.agent.tail(sc.mugen(s), name, Ta.ta.most()), m => sc.ag.opened(m, s, name))
     case 2n:
-      IO.pure(sc.S, sc.with.tr(s, sc.tr.with.ag(sc.tr(s), "", [])))
+      IO.pure(sc.S, sc.with.tr(s, sc.ag.drop.tr(sc.tr(s))))
     case _:
       IO.pure(sc.S, s)
 
@@ -4946,6 +5172,8 @@ def sc.on(+s: sc.S, m: Maybe<&1, sc.In>) -> IO(sc.S):
       sc.old.got(s, before, from, ms)
     case Some{sc.Emacs{a}}:
       sc.em.ask(s, a)
+    case Some{sc.AgRest{+name, +gen, +rs}}:
+      IO.pure(sc.S, sc.ag.rest.got(s, name, gen, rs))
 
 # what more came meanwhile, taken before drawing
 def sc.drain(n: Nat, p: Poll<&1, &1, Maybe<&1, sc.In>, Unit>, +s: sc.S) -> IO(sc.S):
@@ -5057,7 +5285,7 @@ def sc.run(+hub: Chan(E.ev.Ev), +me: Chan(sc.In), +home: String, +hfile: String,
     ws : U32 <- S.mu.winsize()
     hist : List<&2, String> <- sc.hist.load(hfile)
     now : Nat <- IO.now()
-    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile, dir}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, "", [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none(), 0n}, sc.sel.none([]), Sp.sp.new(), sc.em.none(), sc.cp.none()}, ws)
+    +s0 : sc.S = sc.size(sc.S{sc.Cf{hub, me, home, hfile, dir}, D.ed.new(hist), sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, [], [], 0}, sc.Tm{80, 24, 2, True{}, 0}, sc.idle(), sc.U{now, 0n, "", False{}, False{}, "", sc.fd.none(), 0n}, sc.sel.none([]), Sp.sp.new(), sc.em.none(), sc.cp.none()}, ws)
     Unit <- IO.spawn(Unit, sc.reader(me))
     Unit <- IO.spawn(Unit, sc.ticker(sc.fuel(), me, Done{Unit{}}))
     +s0p : sc.S <- sc.phone(True{}, s0)

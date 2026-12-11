@@ -1,6 +1,7 @@
 
 import Base
 import ./Cache.bend as C
+import ./Tail.bend as Ta
 
 # The laws of the prompt cache's arithmetic (Cache.bend), which /cache
 # shows (Usage.bend): each an open claim here, proved in PROOF.bend
@@ -104,3 +105,89 @@ law tot_plus_comm:
   for a: C.ca.Tot
   for b: C.ca.Tot
   {C.ca.tot.plus(a, b) == C.ca.tot.plus(b, a) : C.ca.Tot}
+
+# An agent's log read from its end (Tail.bend) ---------------------------------
+#
+# A switch to an agent's tab reads the log's last bytes (the tail) and shows
+# their whole lines; the rest is read in the background, the log's lines
+# but as many as the tail's, and goes before them. What they say, in words:
+#
+# - the tail starts inside the log and ends where the log did, never more
+#   than `most` bytes however long the log is; a log no longer is read whole;
+# - a text's lines, cut right after a newline, are the lines before the cut
+#   and then those after it;
+# - the tail's lines are those after its first newline, however its first
+#   line was cut (mid-character too: the bytes read as U+FFFD are no
+#   newline);
+# - so the rest's lines, then the tail's, are the whole log's: nothing lost,
+#   nothing twice (and with a tail that is the whole log, or that holds no
+#   whole line, too).
+
+# the tail starts inside the log
+law tail_from_le:
+  for +size: Nat
+  for +most: Nat
+  {Nat.is_le(Ta.ta.from(size, most), size) == True{} : Bool}
+
+# and ends where the log did: what is before it, and it, are the log
+law tail_from_size:
+  for size: Nat
+  for most: Nat
+  {Nat.add(Ta.ta.from(size, most), Ta.ta.size(size, most)) == size : Nat}
+
+# a switch reads never more than most bytes, however long the log
+law tail_size_le:
+  for size: Nat
+  for most: Nat
+  {Nat.is_le(Ta.ta.size(size, most), most) == True{} : Bool}
+
+# a log no longer than that is read whole: the tail starts it
+law tail_short_whole:
+  for n: Nat
+  for -k: Nat
+  {Ta.ta.from(n, Nat.add(n, k)) == 0n : Nat}
+
+# a text's lines, cut right after a newline: those before, then those after
+law lines_cut:
+  for a: String
+  for +b: String
+  {String.lines(String.append(a, String.append("\n", b))) == List.append(&2, String, String.lines(a), String.lines(b)) : List<&2, String>}
+
+# the tail's lines are those after its first newline (q: the line it cut)
+law tail_lines:
+  for +q: String
+  for +b: String
+  for e: {String.lines(q) == [q] : List<&2, String>}
+  {Ta.ta.lines(False{}, String.append(q, String.append("\n", b))) == String.lines(b) : List<&2, String>}
+
+# the rest of xs then ys, as many lines left out as ys has, is xs
+law rest_app:
+  for +xs: List<&2, String>
+  for +ys: List<&2, String>
+  {Ta.ta.rest(List.append(&2, String, xs, ys), List.length(&2, String, ys)) == xs : List<&2, String>}
+
+# the rest's lines, then the tail's, are the whole log's: the whole is p,
+# then the line the tail cut (q, as the log has it), then the tail's lines
+# (b); the tail read it as q2, one line however it was cut
+law rest_tail:
+  for +p: String
+  for +q: String
+  for +q2: String
+  for +b: String
+  for e: {String.lines(q2) == [q2] : List<&2, String>}
+  {List.append(&2, String,
+    Ta.ta.rest(String.lines(String.append(p, String.append(q, String.append("\n", b)))), List.length(&2, String, Ta.ta.lines(False{}, String.append(q2, String.append("\n", b))))),
+    Ta.ta.lines(False{}, String.append(q2, String.append("\n", b))))
+    == String.lines(String.append(p, String.append(q, String.append("\n", b)))) : List<&2, String>}
+
+# a tail that is the whole log (it starts it) leaves no rest
+law rest_whole:
+  for +t: String
+  {List.append(&2, String, Ta.ta.rest(String.lines(t), List.length(&2, String, Ta.ta.lines(True{}, t))), Ta.ta.lines(True{}, t)) == String.lines(t) : List<&2, String>}
+
+# a tail of one line, cut (no whole line in it), leaves all to the rest
+law rest_one:
+  for +p: String
+  for +q2: String
+  for e: {String.lines(q2) == [q2] : List<&2, String>}
+  {List.append(&2, String, Ta.ta.rest(String.lines(p), List.length(&2, String, Ta.ta.lines(False{}, q2))), Ta.ta.lines(False{}, q2)) == String.lines(p) : List<&2, String>}

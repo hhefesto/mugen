@@ -4,6 +4,7 @@ import ./Sys.bend as S
 import ./Text.bend as T
 import ./Json.bend as J
 import ./Clock.bend as C
+import ./Tail.bend as Ta
 
 # Store: the chat on disk, as the original keeps it (Memory.ts), so either can
 # open the other's: main/ (the messages) and tree/ (the nodes), JSON lines in
@@ -375,3 +376,80 @@ def st.agent.append(+dir: String, +name: String, r: st.Root) -> IO(Unit):
     Unit <- S.mu.must(Unit, "mkdir agents", S.mu.mkdirs(st.agents(dir)))
     Nat <- S.mu.must(Nat, "append agent log", S.mu.append(st.agent.file(dir, name), String.append(J.js.write(st.root.json(r)), "\n"), 0))
     IO.pure(Unit, Unit{})
+
+# An agent's log from its end (Tail.bend; Screen.bend, The agent's tab):
+# its last bytes read at once, the rest after. The tail: the log's size as
+# read, where the tail starts (0: it is the whole log), how many lines it
+# has (the rest leaves out as many) and their entries.
+type st.Tail is Data:
+  st.Tail{size: Nat, from: Nat, m: Nat, rs: List<&2, st.Root>}
+
+def st.tail.size(t: st.Tail) -> Nat:
+  match t:
+    case st.Tail{s, f, m, rs}:
+      s
+
+def st.tail.from(t: st.Tail) -> Nat:
+  match t:
+    case st.Tail{s, f, m, rs}:
+      f
+
+def st.tail.m(t: st.Tail) -> Nat:
+  match t:
+    case st.Tail{s, f, m, rs}:
+      m
+
+def st.tail.rs(t: st.Tail) -> List<&2, st.Root>:
+  match t:
+    case st.Tail{s, f, m, rs}:
+      rs
+
+def st.agent.tail.got(r: Result<&1, &1, U32 & String, String>, +size: Nat, +from: Nat) -> Maybe<&2, st.Tail>:
+  match r:
+    case Done{t}:
+      +ls = Ta.ta.lines(Nat.is_eq(from, 0n), t)
+      Some{st.Tail{size, from, List.length(&2, String, ls), st.agent.recs(ls)}}
+    case Fail{e}:
+      None{}
+
+def st.agent.tail.at(r: Result<&1, &1, U32 & String, Nat>, +path: String, +most: Nat) -> IO(Maybe<&2, st.Tail>):
+  match r:
+    case Done{+size}:
+      +from = Ta.ta.from(size, most)
+      IO.bind(Result<&1, &1, U32 & String, String>, Maybe<&2, st.Tail>, S.mu.pread_text(path, from, U32.from_nat(Ta.ta.size(size, most))),
+        r2 => IO.pure(Maybe<&2, st.Tail>, st.agent.tail.got(r2, size, from)))
+    case Fail{e}:
+      IO.pure(Maybe<&2, st.Tail>, None{})
+
+# an agent's log's last `most` bytes: their whole lines, the first (cut
+# where they start) left to the rest; all of them if that is the whole log
+# (none: no such agent)
+def st.agent.tail(+dir: String, +name: String, +most: Nat) -> IO(Maybe<&2, st.Tail>):
+  +path = st.agent.file(dir, name)
+  IO.bind(Result<&1, &1, U32 & String, Nat>, Maybe<&2, st.Tail>, S.mu.size(path), r => st.agent.tail.at(r, path, most))
+
+# lines parsed in halves at once, p times over: 2^p pieces, on as many
+# cores (a line's entry is its own: the halves' entries, one after the
+# other, are the lines')
+def st.agent.recs.par(p: Nat, +ls: List<&2, String>) -> List<&2, st.Root>:
+  match p:
+    case 0n:
+      st.agent.recs(ls)
+    case 1n+(+q):
+      +k = Nat.div(List.length(&2, String, ls), 2n)
+      a b = st.agent.recs.par(q, List.take(&2, String, ls, k)) st.agent.recs.par(q, List.drop(&2, String, ls, k))
+      List.append(&2, st.Root, a, b)
+
+def st.agent.rest.got(r: Result<&1, &1, U32 & String, String>, +m: Nat) -> List<&2, st.Root>:
+  match r:
+    case Done{w}:
+      st.agent.recs.par(5n, Ta.ta.rest(String.lines(w), m))
+    case Fail{e}:
+      []
+
+# the rest of an agent's log read from its end: the entries of its lines
+# up to `size` (its size when the tail was read) but the tail's m; the
+# rest's, then the tail's, are the whole log's (Tail.bend's laws)
+def st.agent.rest(+dir: String, +name: String, +size: Nat, +m: Nat) -> IO(List<&2, st.Root>):
+  IO.bind(Result<&1, &1, U32 & String, String>, List<&2, st.Root>, S.mu.pread_text(st.agent.file(dir, name), 0n, U32.from_nat(size)),
+    r => IO.pure(List<&2, st.Root>, st.agent.rest.got(r, m)))

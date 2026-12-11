@@ -2,6 +2,41 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.38.1 (2026-12-11)
+
+- An agent's tab opens at once, however long its log (the user, 12-11,
+  asked whether a switch should read only the log's end: "Yes, and have
+  the rest be loaded asynchronous in the background. Add laws for
+  this."). A switch read the agent's whole log
+  (`docs/agent/NAME.jsonl`) and parsed it before the tab showed, seconds
+  for a log of megabytes; now it reads the log's last 128 KiB
+  (`bend/Tail.bend` `ta.most`, Store.bend `st.agent.tail`: its whole
+  lines, the first, cut, dropped) into the tab at once, and the rest is
+  read and parsed in the background (`st.agent.rest`, its halves on
+  their own cores) and sent to the screen (`sc.AgRest`), which makes the
+  tab's blocks again: the rest's, then the tail's and the calls the tab
+  took meanwhile, each with the id it had, so the view held on a row
+  stays there. A switch while the rest is read starts a load of its own,
+  and an earlier load's rest, or one of a tab left, is dropped
+  (`sc.ld.gen`). Before the rest comes the tab's colour is the hub's
+  word on the agent; the log's first note sets it once the rest is in.
+- Laws (`bend/LAWS.bend`, proved in `bend/PROOF.bend`, ALL PROOFS CHECK
+  and `--verdict` too): the tail never starts past the log nor holds
+  more than asked, a log no longer than that is read whole, the tail's
+  lines are the whole log's last, and the rest's lines then the tail's
+  are the whole log's (`tail_from_le`, `tail_from_size`, `tail_size_le`,
+  `tail_short_whole`, `lines_cut`, `tail_lines`, `rest_app`,
+  `rest_tail`, `rest_whole`, `rest_one`).
+- The flake check `tail` (`bend/tests/TailCheck.bend`): the tail and the
+  rest at every byte of a log with wide characters (a tail starting
+  inside one), never more read than asked; the tab on a long log, its
+  tail at once, the rest put before it with a call taken meanwhile, ids
+  kept; a stale answer, two switches, a tab left before its rest came; a
+  short log whole at once with no rest read.
+- AGENTS.md: the Tail module, the `tail` check, the laws, and the trap
+  of a def or continuation of over 247 words (`sc.S` is near it, so the
+  tab's load state is a list of one in `sc.Tr`).
+
 ## 0.38.0 (2026-12-10)
 
 - Metamorphism Design, `/meta [laws|build] [MODEL] PATH [AIMS]` (the
