@@ -1,6 +1,7 @@
 
 import Base
 import ./Cache.bend as C
+import ./Tail.bend as Ta
 import ./LAWS.bend as Laws
 
 # The proofs of LAWS.bend. Nothing here is trusted: `bend bend/PROOF.bend`
@@ -256,3 +257,257 @@ def Laws.tot_plus_comm(a, b):
     case C.ca.Tot{c1, s1, a1} C.ca.Tot{c2, s2, a2}:
       tot_cong(C.ca.plus(c1, c2), C.ca.plus(c2, c1), C.ca.plus(s1, s2), C.ca.plus(s2, s1), C.ca.plus(a1, a2), C.ca.plus(a2, a1),
         Laws.plus_comm(c1, c2), Laws.plus_comm(s1, s2), Laws.plus_comm(a1, a2))
+
+# An agent's log read from its end (Tail.bend) ---------------------------------
+
+# Numbers
+
+law nat_sub_zero:
+  for x: Nat
+  {Nat.sub(x, 0n) == x : Nat}
+
+def nat_sub_zero(x):
+  match x:
+    case 0n:
+      {==}
+    case 1n+p:
+      {==}
+
+law nat_sub_self:
+  for x: Nat
+  {Nat.sub(x, x) == 0n : Nat}
+
+def nat_sub_self(x):
+  match x:
+    case 0n:
+      {==}
+    case 1n+p:
+      nat_sub_self(p)
+
+# (a + b) - b is a
+law nat_add_sub:
+  for +a: Nat
+  for b: Nat
+  {Nat.sub(Nat.add(a, b), b) == a : Nat}
+
+def nat_add_sub(a, b):
+  match b:
+    case 0n:
+      %nat_add_zero(a) : {Nat.sub(Nat.add(a, 0n), 0n) == _ : Nat}
+      nat_sub_zero(Nat.add(a, 0n))
+    case 1n+bp:
+      %Equal.sym(Nat, Nat.add(a, 1n+bp), 1n+Nat.add(a, bp), nat_add_succ(a, bp)) : {Nat.sub(_, 1n+bp) == a : Nat}
+      nat_add_sub(a, bp)
+
+# Lists of lines
+
+law ls_app_nil:
+  for xs: List<&2, String>
+  {List.append(&2, String, xs, []) == xs : List<&2, String>}
+
+def ls_app_nil(xs):
+  match xs:
+    case Nil{}:
+      {==}
+    case h <> t:
+      %ls_app_nil(t) : {h <> List.append(&2, String, t, []) == h <> _ : List<&2, String>}
+      {==}
+
+law ls_len_app:
+  for xs: List<&2, String>
+  for +ys: List<&2, String>
+  {List.length(&2, String, List.append(&2, String, xs, ys)) == Nat.add(List.length(&2, String, xs), List.length(&2, String, ys)) : Nat}
+
+def ls_len_app(xs, ys):
+  match xs:
+    case Nil{}:
+      {==}
+    case h <> t:
+      %ls_len_app(t, ys) : {1n+List.length(&2, String, List.append(&2, String, t, ys)) == 1n+_ : Nat}
+      {==}
+
+law ls_take_zero:
+  for xs: List<&2, String>
+  {List.take(&2, String, xs, 0n) == [] : List<&2, String>}
+
+def ls_take_zero(xs):
+  match xs:
+    case Nil{}:
+      {==}
+    case h <> t:
+      {==}
+
+law ls_take_len:
+  for xs: List<&2, String>
+  {List.take(&2, String, xs, List.length(&2, String, xs)) == xs : List<&2, String>}
+
+def ls_take_len(xs):
+  match xs:
+    case Nil{}:
+      {==}
+    case h <> t:
+      %ls_take_len(t) : {h <> List.take(&2, String, t, List.length(&2, String, t)) == h <> _ : List<&2, String>}
+      {==}
+
+law ls_take_app:
+  for xs: List<&2, String>
+  for +ys: List<&2, String>
+  {List.take(&2, String, List.append(&2, String, xs, ys), List.length(&2, String, xs)) == xs : List<&2, String>}
+
+def ls_take_app(xs, ys):
+  match xs:
+    case Nil{}:
+      ls_take_zero(ys)
+    case h <> t:
+      %ls_take_app(t, ys) : {h <> List.take(&2, String, List.append(&2, String, t, ys), List.length(&2, String, t)) == h <> _ : List<&2, String>}
+      {==}
+
+# Strings and their lines (Base's String.split, as String.lines cuts)
+
+law str_assoc:
+  for a: String
+  for +b: String
+  for +c: String
+  {String.append(String.append(a, b), c) == String.append(a, String.append(b, c)) : String}
+
+def str_assoc(a, b, c):
+  match a:
+    case SNil{}:
+      {==}
+    case SCon{h, t}:
+      %str_assoc(t, b, c) : {SCon{h, String.append(String.append(t, b), c)} == SCon{h, _} : String}
+      {==}
+
+# a character more on lines that are some: on their first, or a line before
+# them (a newline), whatever lines come after
+law fin_cons:
+  for -h: Char
+  for -x: String
+  for -xs: List<&2, String>
+  for -ys: List<&2, String>
+  for cut: Bool
+  {String.split.fin(h, List.append(&2, String, x <> xs, ys), cut) == List.append(&2, String, String.split.fin(h, x <> xs, cut), ys) : List<&2, String>}
+
+def fin_cons(h, x, xs, ys, cut):
+  match cut:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# String.split.fin always answers some lines
+law fin_fin:
+  for -h: Char
+  for h2: Char
+  for cut2: Bool
+  for r2: List<&2, String>
+  for +ys: List<&2, String>
+  for +cut: Bool
+  {String.split.fin(h, List.append(&2, String, String.split.fin(h2, r2, cut2), ys), cut) == List.append(&2, String, String.split.fin(h, String.split.fin(h2, r2, cut2), cut), ys) : List<&2, String>}
+
+def fin_fin(h, h2, cut2, r2, ys, cut):
+  match cut2 r2:
+    case True{} r:
+      fin_cons(h, SNil{}, r, ys, cut)
+    case False{} Nil{}:
+      fin_cons(h, SCon{h2, SNil{}}, [], ys, cut)
+    case False{} x <> xs:
+      fin_cons(h, SCon{h2, x}, xs, ys, cut)
+
+# and so do a text's lines
+law fin_lines:
+  for -h: Char
+  for t: String
+  for +ys: List<&2, String>
+  for +cut: Bool
+  {String.split.fin(h, List.append(&2, String, String.lines(t), ys), cut) == List.append(&2, String, String.split.fin(h, String.lines(t), cut), ys) : List<&2, String>}
+
+def fin_lines(h, t, ys, cut):
+  match t:
+    case SNil{}:
+      fin_cons(h, SNil{}, [], ys, cut)
+    case SCon{+h2, t2}:
+      fin_fin(h, h2, Char.is_eq(h2, '\n'), String.split(t2, '\n'), ys, cut)
+
+# The laws
+
+def Laws.tail_from_size(size, most):
+  match size most:
+    case 0n m:
+      {==}
+    case 1n+sp 0n:
+      %nat_add_zero(sp) : {1n+Nat.add(sp, 0n) == 1n+_ : Nat}
+      {==}
+    case 1n+(+sp) 1n+(+mp):
+      %Equal.sym(Nat, Nat.add(Nat.sub(sp, mp), 1n+Nat.min(sp, mp)), 1n+Nat.add(Nat.sub(sp, mp), Nat.min(sp, mp)), nat_add_succ(Nat.sub(sp, mp), Nat.min(sp, mp))) : {_ == 1n+sp : Nat}
+      %Laws.tail_from_size(sp, mp) : {1n+Nat.add(Nat.sub(sp, mp), Nat.min(sp, mp)) == 1n+_ : Nat}
+      {==}
+
+def Laws.tail_from_le(size, most):
+  %Laws.tail_from_size(size, most) : {Nat.is_le(Ta.ta.from(size, most), _) == True{} : Bool}
+  nat_le_add(Ta.ta.from(size, most), Ta.ta.size(size, most))
+
+def Laws.tail_size_le(size, most):
+  match size most:
+    case 0n 0n:
+      {==}
+    case 0n 1n+mp:
+      {==}
+    case 1n+sp 0n:
+      {==}
+    case 1n+sp 1n+mp:
+      Laws.tail_size_le(sp, mp)
+
+def Laws.tail_short_whole(n, k):
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      Laws.tail_short_whole(p, k)
+
+def Laws.lines_cut(a, b):
+  match a:
+    case SNil{}:
+      {==}
+    case SCon{+h, +t}:
+      %fin_lines(h, t, String.lines(b), Char.is_eq(h, '\n')) : {String.split.fin(h, String.lines(String.append(t, String.append("\n", b))), Char.is_eq(h, '\n')) == _ : List<&2, String>}
+      %Laws.lines_cut(t, b) : {String.split.fin(h, String.lines(String.append(t, String.append("\n", b))), Char.is_eq(h, '\n')) == String.split.fin(h, _, Char.is_eq(h, '\n')) : List<&2, String>}
+      {==}
+
+# p, then q, then a newline: the lines of p and q together, then those after
+law lines_cut3:
+  for +p: String
+  for +q: String
+  for +b: String
+  {String.lines(String.append(p, String.append(q, String.append("\n", b)))) == List.append(&2, String, String.lines(String.append(p, q)), String.lines(b)) : List<&2, String>}
+
+def lines_cut3(p, q, b):
+  %str_assoc(p, q, String.append("\n", b)) : {String.lines(_) == List.append(&2, String, String.lines(String.append(p, q)), String.lines(b)) : List<&2, String>}
+  Laws.lines_cut(String.append(p, q), b)
+
+def Laws.tail_lines(q, b, e):
+  %Equal.sym(List<&2, String>, String.lines(String.append(q, String.append("\n", b))), List.append(&2, String, String.lines(q), String.lines(b)), Laws.lines_cut(q, b)) : {List.tail(&2, String, _) == String.lines(b) : List<&2, String>}
+  %Equal.sym(List<&2, String>, String.lines(q), [q], e) : {List.tail(&2, String, List.append(&2, String, _, String.lines(b))) == String.lines(b) : List<&2, String>}
+  {==}
+
+def Laws.rest_app(xs, ys):
+  %Equal.sym(Nat, List.length(&2, String, List.append(&2, String, xs, ys)), Nat.add(List.length(&2, String, xs), List.length(&2, String, ys)), ls_len_app(xs, ys)) : {List.take(&2, String, List.append(&2, String, xs, ys), Nat.sub(_, List.length(&2, String, ys))) == xs : List<&2, String>}
+  %Equal.sym(Nat, Nat.sub(Nat.add(List.length(&2, String, xs), List.length(&2, String, ys)), List.length(&2, String, ys)), List.length(&2, String, xs), nat_add_sub(List.length(&2, String, xs), List.length(&2, String, ys))) : {List.take(&2, String, List.append(&2, String, xs, ys), _) == xs : List<&2, String>}
+  ls_take_app(xs, ys)
+
+def Laws.rest_tail(p, q, q2, b, e):
+  %Equal.sym(List<&2, String>, Ta.ta.lines(False{}, String.append(q2, String.append("\n", b))), String.lines(b), Laws.tail_lines(q2, b, e)) : {List.append(&2, String, Ta.ta.rest(String.lines(String.append(p, String.append(q, String.append("\n", b)))), List.length(&2, String, _)), _) == String.lines(String.append(p, String.append(q, String.append("\n", b)))) : List<&2, String>}
+  %Equal.sym(List<&2, String>, String.lines(String.append(p, String.append(q, String.append("\n", b)))), List.append(&2, String, String.lines(String.append(p, q)), String.lines(b)), lines_cut3(p, q, b)) : {List.append(&2, String, Ta.ta.rest(_, List.length(&2, String, String.lines(b))), String.lines(b)) == _ : List<&2, String>}
+  %Equal.sym(List<&2, String>, Ta.ta.rest(List.append(&2, String, String.lines(String.append(p, q)), String.lines(b)), List.length(&2, String, String.lines(b))), String.lines(String.append(p, q)), Laws.rest_app(String.lines(String.append(p, q)), String.lines(b))) : {List.append(&2, String, _, String.lines(b)) == List.append(&2, String, String.lines(String.append(p, q)), String.lines(b)) : List<&2, String>}
+  {==}
+
+def Laws.rest_whole(t):
+  %Equal.sym(Nat, Nat.sub(List.length(&2, String, String.lines(t)), List.length(&2, String, String.lines(t))), 0n, nat_sub_self(List.length(&2, String, String.lines(t)))) : {List.append(&2, String, List.take(&2, String, String.lines(t), _), String.lines(t)) == String.lines(t) : List<&2, String>}
+  %Equal.sym(List<&2, String>, List.take(&2, String, String.lines(t), 0n), [], ls_take_zero(String.lines(t))) : {List.append(&2, String, _, String.lines(t)) == String.lines(t) : List<&2, String>}
+  {==}
+
+def Laws.rest_one(p, q2, e):
+  %Equal.sym(List<&2, String>, String.lines(q2), [q2], e) : {List.append(&2, String, Ta.ta.rest(String.lines(p), List.length(&2, String, List.tail(&2, String, _))), List.tail(&2, String, _)) == String.lines(p) : List<&2, String>}
+  %Equal.sym(Nat, Nat.sub(List.length(&2, String, String.lines(p)), 0n), List.length(&2, String, String.lines(p)), nat_sub_zero(List.length(&2, String, String.lines(p)))) : {List.append(&2, String, List.take(&2, String, String.lines(p), _), []) == String.lines(p) : List<&2, String>}
+  %Equal.sym(List<&2, String>, List.take(&2, String, String.lines(p), List.length(&2, String, String.lines(p))), String.lines(p), ls_take_len(String.lines(p))) : {List.append(&2, String, _, []) == String.lines(p) : List<&2, String>}
+  ls_app_nil(String.lines(p))

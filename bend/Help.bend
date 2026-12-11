@@ -111,7 +111,7 @@ def hl.agents() -> String:
     "## Agents",
     "- mugen starts subagents for work it can split (when you ask it to). While they work, tabs follow the status line: `all`, `mugen`, and one for each agent (`●` while it works).",
     "- A click on a tab, or `M-←` and `M-→`, shows only that one's blocks; `all` shows the whole chat again.",
-    "- An agent's tab shows its whole log, read as the tab opens, so `Home` there reaches its first message however long it ran.",
+    "- An agent's tab shows its whole log: its end at once as the tab opens, the rest read in the background and put before it when it comes (the view stays where it is), so `Home` there reaches its first message however long it ran.",
     "- Each agent's report comes back to the chat as a block of its own.",
     "- `/fresh TASK` starts a fresh agent on TASK, at once (`/fresh MODEL TASK` on a model of `/model`'s list, as `/fresh fable-5.2 TASK`): a new mugen with no chat behind it, which sees nothing of this chat (no view, no memories, not your instructions in `MUGEN_RULES`), only TASK and the devices; put in TASK all it needs (the text, the files and paths to use). The chat notes that you started it, its whole chat stays in its tab and log, and its report comes back as any agent's does, a message that starts mugen's turn. mugen starts such agents too (its tool `spawn` with `fresh`, and `model` for another model than the chat's) when a task must not lean on the chat.",
     "- A fresh agent is blind to the chat, and shows so: its name on its blocks, its report and its tab are magenta, where a subagent's are cyan.",
