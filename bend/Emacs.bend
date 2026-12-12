@@ -201,10 +201,12 @@ def em.speed.feel(+sp: String) -> String:
 
 # Models ------------------------------------------------------------------------------
 #
-# The models /model offers in its list: Claude's (on Claude Code or --api)
-# and Gemini's (on Google's Antigravity CLI, agy, with the Gemini API key in
-# ~/.config/mugen/gemini-api-key only, never a Google sign-in); /model NAME
-# still takes any other model id as it is.
+# The models /model offers in its list: Claude's (on Claude Code or --api),
+# Gemini's (on Google's Antigravity CLI, agy, with the Gemini API key in
+# ~/.config/mugen/gemini-api-key only, never a Google sign-in) and OpenAI's
+# (on OpenAI's Codex CLI, codex, with its own sign-in: Codex.bend; after
+# the others, whose numbers stay); /model NAME still takes any other model
+# id as it is.
 
 type em.Md is Data:
   em.Md{id: String, desc: String}
@@ -232,10 +234,14 @@ def em.models() -> List<&2, em.Md>:
    em.Md{"gemini-4-argon", "Gemini 4 Argon \u{b7} orchestrator \u{b7} API key (low..high)"},
    em.Md{"gemini-3.8-flash", "Gemini 3.8 Flash \u{b7} fast 3.8 \u{b7} API key (low..high)"},
    em.Md{"gemini-3.1-pro", "Gemini 3.1 Pro \u{b7} 3.1 pro \u{b7} API key (low, high)"},
-   em.Md{"fable-5.2", "Claude Fable 5.2 \u{b7} toughest challenges \u{b7} usage credits (low..max)"}]
+   em.Md{"fable-5.2", "Claude Fable 5.2 \u{b7} toughest challenges \u{b7} usage credits (low..max)"},
+   em.Md{"gpt-6.3-astra", "GPT-6.3 Astra \u{b7} OpenAI's most capable \u{b7} codex sign-in (low..max)"},
+   em.Md{"gpt-6.2-sol", "GPT-6.2 Sol \u{b7} OpenAI's fast go-to \u{b7} codex sign-in (low..max)"},
+   em.Md{"gpt-6-luna", "GPT-6 Luna \u{b7} OpenAI's light one \u{b7} codex sign-in (low..max)"}]
 
-# the efforts a model has: Claude's low..max; Gemini's as agy models lists
-# them (Agy.bend ay.efforts)
+# the efforts a model has: Claude's low..max, and OpenAI's the same (codex
+# has them all for each); Gemini's as agy models lists them (Agy.bend
+# ay.efforts)
 def em.efforts.gem(+model: String) -> List<&2, String>:
   Bool.pick(List<&2, String>, Bool.or(String.starts_with(model, "gemini-4-neon"), String.starts_with(model, "gemini-4-hydrogen")), ["low", "medium", "high", "xhigh"],
     Bool.pick(List<&2, String>, String.starts_with(model, "gemini-3.1-pro"), ["low", "high"], ["low", "medium", "high"]))

@@ -38,6 +38,10 @@ install -Dm600 /dev/null ~/.config/mugen/gemini-api-key
 $EDITOR ~/.config/mugen/gemini-api-key   # the key alone; then, in the chat:
 # /model                  (choose from the list, or `/model gemini-4-carbon`)
 
+# OpenAI's models, through OpenAI's Codex CLI (codex), on its own sign-in
+codex login                          # once; then, in the chat:
+# /model gpt-6.3-astra
+
 mugen --version                      # e.g. `mugen 0.1.0`
 ```
 
@@ -90,6 +94,32 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   named by its message's line, not sent. The calls are billed per token to
   the key. (Till 0.29.0, `--agy` ran agy signed in with a Google account
   and `--agy-key` on `GEMINI_API_KEY`; both flags are gone.)
+- **OpenAI's models, on codex with its own sign-in.** `/model
+  gpt-6.3-astra` (or `gpt-6.2-sol`, `gpt-6-luna`: 11 to 13 in `/model`'s
+  list; `/model LABEL`, `MUGEN_PICK` and `MUGEN_COMPACTOR` take any `gpt-`
+  id) runs the chat's calls and its summaries (`gpt-6-luna:medium`, unless
+  `MUGEN_COMPACTOR` is set) on OpenAI's Codex CLI (`codex exec`, the
+  equivalent of `claude -p`), on either wire above, with codex's own
+  sign-in (`codex login`, a ChatGPT plan): mugen passes it no API key
+  (`OPENAI_API_KEY` and `CODEX_API_KEY` are taken out of its environment),
+  and `/model` says so if codex is not signed in. codex runs each call's
+  tool loop, and mugen serves its own tools to it over MCP; codex's own
+  shell, patches, apps, plugins, agents, images, browser, memories and
+  hooks are off, its sandbox is read-only, and your codex config and
+  project docs are not read (`~/.codex/AGENTS.md` and codex's list of
+  skills still reach the model: codex has no switch for them). Its web
+  search is on where Claude's is. `/effort` is low to max, `/speed fast`
+  OpenAI's priority tier. `codex exec` takes one prompt: a message sent
+  while mugen works is taken when its turn ends, and an image is named,
+  not sent. OpenAI caches a prompt's start by itself, keyed by codex's
+  thread, so a new thread a call would read almost nothing from the cache:
+  the chat's turns resume one thread kept for them, and the summaries and
+  goal checks share eight (one process writes a thread at a time), each
+  thread put back to its first message before a call, which makes a view
+  of 116 thousand tokens read 111 thousand from the cache where a thread
+  of its own read 3 to 8. The threads are codex sessions
+  (`~/.codex/sessions`) kept under `~/.mugen/run/codex`; `/cache` and the
+  line after a turn show the share read, as on Claude.
 
 **Caching.** Both backends send the same request layout: the system prompt,
 then the view with one cache mark on its last whole 4-line block, then the
@@ -548,6 +578,7 @@ tmux's history, not the chat.
 | `MUGEN_WIRE` | | `api`: the same as `--api` |
 | `MUGEN_CLAUDE` | `claude` | the Claude Code CLI to run |
 | `MUGEN_AGY` | `agy` | Google's Antigravity CLI to run, for a Gemini model |
+| `MUGEN_CODEX` | `codex` | OpenAI's Codex CLI to run, for an OpenAI model (on its own sign-in, `codex login`) |
 | `MUGEN_GEMINI_KEY` | `~/.config/mugen/gemini-api-key` | the Gemini API key's file (the key alone, `chmod 600`); `GEMINI_API_KEY` is never read |
 | `MUGEN_TRANSCRIPTS` | `chat` | which calls Claude Code saves as sessions: `chat` (turns, agents, goal checks), `all` (summaries too), `none` |
 | `MUGEN_DEBUG_DIR` | | where each chat call's Claude Code debug log goes (none if unset) |

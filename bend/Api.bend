@@ -6,6 +6,7 @@ import ./Json.bend as J
 import ./View.bend as V
 import ./Pic.bend as Pc
 import ./Code.bend as C
+import ./Codex.bend as X
 import ./Usage.bend as Us
 
 # Api: the Messages API by curl, as UniiChat's Anthropic.ts and Agent.ts
@@ -516,26 +517,40 @@ def ap.cc.why.ay(+status: U32, +why: String) -> String:
     "the Gemini API refused the key, or found none (mugen reads it from ~/.config/mugen/gemini-api-key, or the file MUGEN_GEMINI_KEY names: the key alone; a Gemini model runs on that key only): " ++ why,
     "agy: " ++ why)
 
-# why a call on a CLI failed (agy: on agy)
-def ap.cc.why(agy: Bool, +status: U32, +why: String) -> String:
-  match agy:
-    case True{}:
+# codex's (Codex.bend): not signed in (it runs on its own sign-in, `codex
+# login`, never an API key of the environment's)
+def ap.cc.why.cx(+status: U32, +why: String) -> String:
+  +w = String.to_lower(why)
+  Bool.pick(String, Bool.or(U32.is_eq(status, 401), Bool.or(String.contains(w, "not logged in"), String.contains(w, "codex login"))),
+    "codex is not signed in (run `codex login` in another window: an OpenAI model runs on codex's own sign-in; this chat goes on once you have): " ++ why,
+    "codex: " ++ why)
+
+# why a call on a CLI failed (wire: 2 on agy, 3 on codex, else on Claude
+# Code)
+def ap.cc.why.on(k: Nat, +status: U32, +why: String) -> String:
+  match k:
+    case 2n:
       ap.cc.why.ay(status, why)
-    case False{}:
+    case 3n:
+      ap.cc.why.cx(status, why)
+    case _:
       ap.cc.why.cc(status, why)
 
-def ap.cc.res(+agy: Bool, +exit: U32, +err: String, o: C.cc.Once) -> ap.Step:
+def ap.cc.why(wire: U32, +status: U32, +why: String) -> String:
+  ap.cc.why.on(U32.to_nat(wire), status, why)
+
+def ap.cc.res(+cc: C.cc.Cfg, +exit: U32, +err: String, o: C.cc.Once) -> ap.Step:
   match o:
     case C.cc.Once{+out, C.cc.Res{got, ok, +status, +stop, +why}}:
       +said = String.take(T.tx.trim(err), 2000n)
-      Bool.pick(ap.Step, Bool.not(got), ap.fail(Bool.pick(String, String.is_empty(said), Bool.pick(String, agy, "agy", "claude") ++ " exited " ++ U32.show(exit), said), 3, 0),
+      Bool.pick(ap.Step, Bool.not(got), ap.fail(Bool.pick(String, String.is_empty(said), C.cc.cli(cc) ++ " exited " ++ U32.show(exit), said), 3, 0),
         Bool.pick(ap.Step, ok, ap.step.of(J.JObj{[J.JKv{"content", J.JArr{out}}, J.JKv{"stop_reason", J.JStr{Bool.pick(String, String.is_empty(stop), "end_turn", stop)}}]}),
-          ap.fail(ap.cc.why(agy, status, why), Bool.pick(U32, ap.passing(status, ""), 3, 4), 0)))
+          ap.fail(ap.cc.why(C.cc.cfg.wire(cc), status, why), Bool.pick(U32, ap.passing(status, ""), 3, 4), 0)))
 
-def ap.cc.read(+agy: Bool, +id: String, o: S.mu.Out) -> ap.Step:
+def ap.cc.read(+cc: C.cc.Cfg, +id: String, o: S.mu.Out) -> ap.Step:
   match o:
     case S.mu.Out{+status, out, +err}:
-      ap.cc.res(agy, status, err, C.cc.once.read(id, out))
+      ap.cc.res(cc, status, err, C.cc.once.read(id, out))
 
 def ap.step.stop(s: ap.Step) -> U32:
   match s:
@@ -594,8 +609,14 @@ def ap.pick.id(p: ap.Pick) -> String:
 def ap.gemini(+label: String) -> Bool:
   String.starts_with(label, "gemini-")
 
+# an OpenAI model's label (gpt-6.3-astra and the like): its calls run on
+# codex with codex's own sign-in (Codex.bend), whatever the chat's wire
+def ap.openai(+label: String) -> Bool:
+  X.cx.is(label)
+
 # how it goes, as the status line says it after the model: the effort,
-# then on Claude the speed ("xhigh slow"); Gemini has no slow/fast mode
+# then the speed ("xhigh slow": Claude's fast mode, OpenAI's priority
+# tier); Gemini has no slow/fast mode
 def ap.pick.pace(+p: ap.Pick) -> String:
   Bool.pick(String, ap.gemini(ap.pick.id(p)), ap.pick.effort(p), ap.pick.effort(p) ++ " " ++ ap.pick.speed(p))
 
@@ -620,7 +641,7 @@ def ap.res.body(r: ap.Res) -> String:
 def ap.try.on(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Bool, +ctl: String, +body: String) -> IO(ap.Step):
   match on:
     case True{}:
-      IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(C.cc.agy(ap.cfg.cc(cfg)), id, o)))
+      IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(ap.cfg.cc(cfg), id, o)))
     case False{}:
       do IO<ap.Step>:
         +r : ap.Res <- ap.send(cfg, id, fast, ctl, body)
@@ -666,7 +687,8 @@ def ap.body.if(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, its: List<&2, ap.Item>) -> St
       ap.body(cfg, a, its)
 
 # the settings of a call on its model: on a Gemini model, agy's wire with
-# the key (Code.bend cc.gem: never a Google sign-in); else c's
+# the key (Code.bend cc.gem: never a Google sign-in); on an OpenAI model,
+# codex's with its own sign-in (cc.cdx); else c's
 def ap.cfg.on(gem: Bool, c: ap.Cfg) -> ap.Cfg:
   match gem c:
     case True{} ap.Cfg{curl, url, max, web, unit, cc}:
@@ -674,8 +696,15 @@ def ap.cfg.on(gem: Bool, c: ap.Cfg) -> ap.Cfg:
     case False{} x:
       x
 
+def ap.cfg.cx(openai: Bool, c: ap.Cfg) -> ap.Cfg:
+  match openai c:
+    case True{} ap.Cfg{curl, url, max, web, unit, cc}:
+      ap.Cfg{curl, url, max, web, unit, C.cc.cdx(cc)}
+    case False{} x:
+      x
+
 def ap.cfg.for(c: ap.Cfg, +p: ap.Pick) -> ap.Cfg:
-  ap.cfg.on(ap.gemini(ap.pick.id(p)), c)
+  ap.cfg.cx(ap.openai(ap.pick.id(p)), ap.cfg.on(ap.gemini(ap.pick.id(p)), c))
 
 # a step of a call: its body sent, as often as busy calls for; on a Gemini
 # model, on agy with the key (ap.cfg.for)

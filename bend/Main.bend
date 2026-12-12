@@ -27,6 +27,9 @@ import ./Usage.bend as Us
 #   MUGEN_WIRE         api: as --api
 #   MUGEN_CLAUDE       the claude to run (claude)
 #   MUGEN_AGY          the agy to run, for a Gemini model (agy)
+#   MUGEN_CODEX        the codex to run, for an OpenAI model (codex), on
+#                         its own sign-in (`codex login`): no API key of
+#                         the environment's is passed to it
 #   MUGEN_DEBUG_DIR    where a chat call's Claude Code debug log goes (none)
 #   MUGEN_TRANSCRIPTS  whose calls Claude Code keeps as sessions: chat (the
 #                         turns', agents', goal checks'), all, none
@@ -91,10 +94,10 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.35.4"
+  "0.35.5"
 
 def mn.usage() -> String:
-  "usage: mugen [--api | login | logout | cache [DAYS] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only)\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen --version  says mugen's version"
+  "usage: mugen [--api | login | logout | cache [DAYS] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen --version  says mugen's version"
 
 # a wire's flag (w) after what came before (v): w, unless another came
 # before it (the usage)
@@ -181,6 +184,7 @@ def mn.run(+home: String, +wr: U32) -> IO(Unit):
     Unit <- mn.key(api, curl, key)
     +claude : String <- S.mu.env("MUGEN_CLAUDE", "claude")
     +agyp : String <- S.mu.env("MUGEN_AGY", "agy")
+    +codexp : String <- S.mu.env("MUGEN_CODEX", "codex")
     +gkey : String <- S.mu.env("MUGEN_GEMINI_KEY", home ++ "/.config/mugen/gemini-api-key")
     +acct : String <- mn.acct(wr, claude)
     debug : String <- S.mu.env("MUGEN_DEBUG_DIR", "")
@@ -193,7 +197,7 @@ def mn.run(+home: String, +wr: U32) -> IO(Unit):
     host : String <- S.mu.host()
     i : U32 <- S.mu.isatty(0)
     o : U32 <- S.mu.isatty(1)
-    +cc : C.cc.Cfg = C.cc.Cfg{wr, claude, debug, mn.trans(trans), dir ++ "/run", work, agyp, gkey}
+    +cc : C.cc.Cfg = C.cc.Cfg{wr, claude, debug, mn.trans(trans), dir ++ "/run", work, agyp, gkey, codexp}
     +wire : A.ap.Cfg = A.ap.Cfg{curl, url, mn.nat(max, 16000), web, mn.nat(unit, 1000), cc}
     +tty : Bool = Bool.and(U32.is_eq(i, 1), U32.is_eq(o, 1))
     +screen : Bool = Bool.and(tty, Bool.not(Bool.or(String.eq(plain, "1"), String.eq(term, "dumb"))))

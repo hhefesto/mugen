@@ -158,6 +158,7 @@
           emacscheck = bendBinary pkgs "emacscheck" "tests/EmacsCheck.bend";
           remindcheck = bendBinary pkgs "remindcheck" "tests/RemindCheck.bend";
           agycheck = bendBinary pkgs "agycheck" "tests/AgyCheck.bend";
+          codexcheck = bendBinary pkgs "codexcheck" "tests/CodexCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
           askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
           metacheck = bendBinary pkgs "metacheck" "tests/MetaCheck.bend";
@@ -385,6 +386,14 @@
           # Code's, a message as agy takes it, its arguments, its workspace
           agy = pkgs.runCommand "agy" { } ''
             ${self.packages.${system}.agycheck}/bin/agycheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # codex's wire (bend/tests/CodexCheck.bend): its events read as
+          # Claude Code's, with the cache's share; its prompt, its arguments
+          # and the wrapper's; OpenAI's models and the summaries'
+          codex = pkgs.runCommand "codex" { } ''
+            ${self.packages.${system}.codexcheck}/bin/codexcheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';
