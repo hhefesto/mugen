@@ -2,6 +2,14 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.40.0 (2026-12-12)
+
+- `mugen agy [--model gemini-ID] -p [PROMPT]` asks Google's official
+  Antigravity CLI once, from an argument or stdin. It prints just the
+  reply and never loads the chat, its tools or another provider's login.
+  Gemini stays API-key-only, including in the chat. Start agy with a clean
+  environment and refuse empty, shared or malformed key files.
+
 ## 0.39.0 (2026-12-11)
 
 - OpenAI's models, on OpenAI's Codex CLI (the user, 12-11: "add

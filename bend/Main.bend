@@ -7,6 +7,9 @@ import ./Api.bend as A
 import ./Hub.bend as H
 import ./Tools.bend as L
 import ./Code.bend as C
+import ./Agy.bend as Y
+# bend-text's hhefesto-text@1.4.0.0 (also pinned in flake.nix)
+import 0xd540f80fb3fc67996fd02d84dd2be6c5/Utf8.bend as U
 import ./Usage.bend as Us
 
 # mugen: one chat with an AI that never ends, in the terminal (a port, in
@@ -94,10 +97,10 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.39.0"
+  "0.40.0"
 
 def mn.usage() -> String:
-  "usage: mugen [--api | login | logout | cache [DAYS] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen --version  says mugen's version"
+  "usage: mugen [--api | login | logout | cache [DAYS] | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); no chat or login\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen --version  says mugen's version"
 
 # a wire's flag (w) after what came before (v): w, unless another came
 # before it (the usage)
@@ -124,13 +127,6 @@ def mn.flags(xs: List<String>, +v: U32) -> U32:
       v
     case +x <> t:
       mn.flags(t, mn.flag(v, x))
-
-def mn.argv(xs: List<String>) -> U32:
-  match xs:
-    case []:
-      0
-    case x <> t:
-      mn.flags(t, 0)
 
 def mn.claude.say(k: Nat, +prog: String, +err: String, +acct: String) -> IO(String):
   match k:
@@ -250,10 +246,128 @@ def mn.go(+v: U32, +home: String, +wire: String, +prog: String) -> IO(Unit):
     Bool.pick(IO(Unit), U32.is_eq(v, 3), mn.login(prog),
     Bool.pick(IO(Unit), U32.is_eq(v, 5), mn.logout(prog), mn.run(home, mn.wire(v, wire)))))))
 
+# mugen agy -p ------------------------------------------------------------
+#
+# A standalone command, not a chat with a prompt queued. No chat lock,
+# history, rules, tools or other provider. The official CLI consumes one
+# user event followed by EOF (its documented headless streaming mode).
+# No CLI stderr, intermediate events or partial answers on stdout.
+
+def mn.print.usage() -> IO(Unit):
+  IO.die(Unit, 2, "usage: mugen agy [--model gemini-ID] -p [PROMPT] (or pipe a prompt on stdin)")
+
+def mn.print.emit(r: Maybe<&2, String>, +status: U32) -> IO(Unit):
+  match r:
+    case Some{+s}:
+      IO.write(s ++ Bool.pick(String, String.ends_with(s, "\n"), "", "\n"))
+    case None{}:
+      IO.die(Unit, 1, Bool.pick(String, U32.is_eq(status, 78),
+        "mugen: need a private Gemini API key file (one line, chmod 600; ~/.config/mugen/gemini-api-key or MUGEN_GEMINI_KEY)",
+        Bool.pick(String, U32.is_eq(status, 127), "mugen: cannot start agy (check MUGEN_AGY and PATH)",
+          "mugen: agy did not return a single successful answer (exit " ++ U32.show(status) ++ "); no retry or sign-in")))
+
+def mn.print.done(o: S.mu.Out) -> IO(Unit):
+  match o:
+    case S.mu.Out{+st, out, err}:
+      mn.print.emit(Y.ay.answer(st, out), st)
+
+# Both the workspace and the CLI home are private to this call. The key
+# and program names should be absolute paths (or agy on PATH).
+def mn.print.in(ok: Bool, +ws: String, +home: String, +id: String, +prompt: String) -> IO(Unit):
+  match ok:
+    case False{}:
+      IO.die(Unit, 1, "mugen: cannot create a private workspace for agy")
+    case True{}:
+      do IO<Unit>:
+        prog : String <- S.mu.env("MUGEN_AGY", "agy")
+        key : String <- S.mu.env("MUGEN_GEMINI_KEY", home ++ "/.config/mugen/gemini-api-key")
+        Unit <- C.cc.ay.files(ws, "Answer the user's prompt directly.", Y.ay.no.mcp(), False{})
+        args : List<String> = C.cc.list(Y.ay.args(prog, key, ws ++ "/home", id, "", ws))
+        o : S.mu.Out <- S.mu.run("env", List.append(&1, String, ["-C", ws], args), Y.ay.user([Y.ay.text(prompt)]), 67108864, 960000)
+        Unit <- C.cc.ay.rm(True{}, ws)
+        mn.print.done(o)
+
+def mn.print.dir(o: S.mu.Out, +home: String, +id: String, +prompt: String) -> IO(Unit):
+  match o:
+    case S.mu.Out{st, out, err}:
+      +ws = T.tx.trim(out)
+      +ok = Bool.and(U32.is_eq(st, 0), Bool.and(String.starts_with(ws, "/tmp/mugen-agy."), Bool.not(String.contains(String.drop(ws, 15n), "/"))))
+      mn.print.in(ok, ws, home, id, prompt)
+
+def mn.print.run(+home: String, +id: String, +prompt: String) -> IO(Unit):
+  +ok = Bool.and(Bool.and(A.ap.gemini(id), Nat.is_gt(String.length(id), 7n)), Bool.not(String.is_empty(T.tx.trim(prompt))))
+  Bool.pick(IO(Unit), ok,
+    IO.bind(S.mu.Out, Unit, S.mu.run("mktemp", ["-d", "/tmp/mugen-agy.XXXXXXXXXX"], "", 4096, 5000), o => mn.print.dir(o, home, id, prompt)),
+    mn.print.usage())
+
+# A pipe supplies bytes, not lines or guaranteed UTF-8 boundaries. Decode
+# once, after EOF, and never send a prefix if a read fails or exceeds 4 MiB.
+def mn.print.read(fuel: Nat, +left: Nat, chunks: List<&2, List<&2, U32>>, r: File & Result<&1, &1, U32 & String, List<&2, U32>>) -> IO(String):
+  match fuel r:
+    case _ Tuple{file, Done{Nil{}}}:
+      do IO<String>:
+        Unit <- File.close(file)
+        return U.tx.utf8.lenient(List.concat(&2, U32, List.reverse(&2, List<&2, U32>, chunks)))
+    case 1n+f Tuple{file, Done{+bs}}:
+      +n = List.length(&2, U32, bs)
+      do IO<String>:
+        Unit <- Bool.pick(IO(Unit), Nat.is_gt(n, left), IO.die(Unit, 2, "mugen: prompt exceeds 4 MiB"), IO.pure(Unit, Unit{}))
+        more : File & Result<&1, &1, U32 & String, List<&2, U32>> <- File.read_bytes(file, 65536)
+        mn.print.read(f, Nat.sub(left, n), bs <> chunks, more)
+    case _ Tuple{file, _}:
+      do IO<String>:
+        Unit <- File.close(file)
+        IO.die(String, 1, "mugen: stdin read failed or prompt exceeds 4 MiB")
+
+def mn.print.pipe(tty: Bool, +home: String, +id: String) -> IO(Unit):
+  match tty:
+    case True{}:
+      mn.print.usage()
+    case False{}:
+      do IO<Unit>:
+        f : File <- S.mu.must(File, "stdin", File.open("/dev/stdin", "r"))
+        first : File & Result<&1, &1, U32 & String, List<&2, U32>> <- File.read_bytes(f, 65536)
+        prompt : String <- mn.print.read(4194305n, 4194304n, [], first)
+        mn.print.run(home, id, prompt)
+
+def mn.print.args(p: Bool, xs: List<String>, +home: String, +id: String) -> IO(Unit):
+  match p xs:
+    case True{} Nil{}:
+      IO.bind(U32, Unit, S.mu.isatty(0), tty => mn.print.pipe(U32.is_eq(tty, 1), home, id))
+    case True{} prompt <> Nil{}:
+      mn.print.run(home, id, prompt)
+    case _ _:
+      mn.print.usage()
+
+def mn.print.model(named: Bool, +flag: String, xs: List<String>, +home: String) -> IO(Unit):
+  match named xs:
+    case True{} id <> p <> rest:
+      mn.print.args(String.eq(p, "-p"), rest, home, id)
+    case False{} rest:
+      mn.print.args(String.eq(flag, "-p"), rest, home, "gemini-4-carbon")
+    case _ _:
+      mn.print.usage()
+
+def mn.command(agy: Bool, +cmd: String, xs: List<String>, +home: String, +wire: String, +prog: String) -> IO(Unit):
+  match agy xs:
+    case True{} +flag <> rest:
+      mn.print.model(String.eq(flag, "--model"), flag, rest, home)
+    case True{} Nil{}:
+      mn.print.usage()
+    case False{} rest:
+      mn.go(mn.flags(cmd <> rest, 0), home, wire, prog)
+
+def mn.dispatch(xs: List<String>, +home: String, +wire: String, +prog: String) -> IO(Unit):
+  match xs:
+    case exe <> +cmd <> rest:
+      mn.command(String.eq(cmd, "agy"), cmd, rest, home, wire, prog)
+    case _:
+      mn.go(0, home, wire, prog)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     home : String <- S.mu.env("HOME", "/tmp")
     wire : String <- S.mu.env("MUGEN_WIRE", "")
     prog : String <- S.mu.env("MUGEN_CLAUDE", "claude")
     args : List<String> <- IO.args()
-    mn.go(mn.argv(args), home, wire, prog)
+    mn.dispatch(args, home, wire, prog)

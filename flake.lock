@@ -19,6 +19,22 @@
         "type": "github"
       }
     },
+    "bend-text": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797027534,
+        "narHash": "sha256-GljqxwwgU0C+U/tSi0a8/FQlcO+TXRR/s9fp+iKr91M=",
+        "owner": "hhefesto",
+        "repo": "bend-text",
+        "rev": "942e9fe4b84789af23d140def37c287bdb3868d3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hhefesto",
+        "repo": "bend-text",
+        "type": "github"
+      }
+    },
     "bend2": {
       "inputs": {
         "nixpkgs": [
@@ -96,6 +112,7 @@
     "root": {
       "inputs": {
         "bend-frp": "bend-frp",
+        "bend-text": "bend-text",
         "bend2": "bend2_2",
         "nixpkgs": "nixpkgs_2"
       }

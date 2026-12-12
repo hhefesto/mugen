@@ -91,10 +91,10 @@ owns.
   Claude Code's (headless mode's own examples, our tools and agy's, errors
   and their status), a message as agy takes it, its arguments (the key's
   file, its own home, nothing of the user's reached, the Gemini API), the
-  effort a model has, the workspace's agent and MCP config. The wire itself
-  has no stand-in yet (the scenarios run on `claude` and `api`): a live run
-  is `MUGEN_AGY=... MUGEN_PICK=gemini-4-carbon:low:slow mugen` in pipe mode,
-  with the key in `~/.config/mugen/gemini-api-key`.
+  effort a model has, the workspace's agent and MCP config. The scenario
+  `gemini-compact` runs chat turns and summaries with a fake agy. The
+  `agy-print` check uses a separate stand-in to test one prompt, stdin,
+  provider isolation and failure handling without real keys or a network.
 - `codex`: Codex.bend (`bend/tests/CodexCheck.bend`): codex's events read
   as Claude Code's (`codex exec --json`'s own lines: an answer, our tool,
   its thoughts, its web search and what it found, a model it has not, the
@@ -150,7 +150,8 @@ github:hhefesto/bend-frp#bend -- bend/PROOF.bend --verdict`. A law is
 proved only when that says ALL PROOFS CHECK; what a check or a scenario
 shows is tested, not proved. Laws go where a module is pure and imports
 no Sys (a foreign def is a promise the kernel refuses): Cache.bend and
-Tail.bend so far.
+Tail.bend, and Print.bend (the gate for `mugen agy -p`: only one
+successful result on a clean exit; not a proof of the CLI or its I/O).
 
 ## What is not Bend, and why
 

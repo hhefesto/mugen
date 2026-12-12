@@ -521,7 +521,8 @@ mugen --api</pre>
           <h3>Gemini, on agy with an API key</h3>
           <div class="how">/model gemini-4-carbon</div>
           <ul>
-            <li>A Gemini model's calls run on Google's Antigravity CLI (<code>agy</code>), on either wire, with your Gemini API key only: Google lets another app use Gemini by an API key, never a subscription's sign-in.</li>
+            <li>For a single reply outside the chat: <code>mugen agy -p 'your prompt'</code>. Or pipe a prompt to <code>mugen agy --model gemini-4-neon -p</code>. Only the prompt is sent, not the chat history. No Claude login needed.</li>
+            <li>Both modes use Google's Antigravity CLI (<code>agy</code>) with your Gemini API key only. No subscription login or fallback. Check the <a href="https://antigravity.google/terms/">Antigravity terms</a> and <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> before use.</li>
             <li>The key goes alone in <code>~/.config/mugen/gemini-api-key</code> (<code>chmod 600</code>; <code>MUGEN_GEMINI_KEY</code> names another file). The shell that starts agy reads it into agy's environment: never an argument, never in the chat.</li>
             <li>agy runs in a home of its own (<code>~/.mugen/run/agy</code>), with no Google sign-in and none of your other keys; no key in the file, the call fails, saying so.</li>
             <li>agy runs the tool loop, mugen serves its tools over MCP; agy's own commands, files and pages are denied. Text only: an image is named, not sent.</li>

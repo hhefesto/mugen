@@ -9,7 +9,7 @@ import ../Agy.bend as Y
 # session of two turns; a tool of ours, which is not logged here, and one of
 # agy's, which is; an error with its HTTP status; a result with a response
 # not done; a line that is no event of agy's), a message as agy takes it
-# (text blocks only), the arguments of each sign-in, the workspace's agent
+# (text blocks only), the key-only arguments, the workspace's agent
 # and MCP config, the status read from agy's words. Prints a FAIL line a
 # case that fails, then PASS: n / m.
 
@@ -38,8 +38,18 @@ def res(+text: String) -> String:
 def out(+id: String, +text: String) -> String:
   "{\"type\":\"assistant\",\"message\":{\"id\":\"" ++ id ++ "\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"" ++ text ++ "\"}]}}"
 
+def answer(n: U32, ls: List<&2, String>) -> String:
+  Maybe.default(&2, String, Y.ay.answer(n, T.tx.join(ls, "\n")), "(none)")
+
 def cases() -> List<&2, C>:
-  [C{"one step", r([init(), su("\"step_index\":0,\"state\":\"DONE\",\"step_type\":\"user_input\""),
+  [C{"print: only the result", answer(0, [init(), su("\"step_type\":\"agent_response\",\"text_delta\":\"wrong\""), ok("final\\nanswer"), ""]), "final\nanswer"},
+   C{"print: no result", answer(0, [init()]), "(none)"},
+   C{"print: blank", answer(0, [ok(" \\n")]), "(none)"},
+   C{"print: more than one", answer(0, [ok("first"), ok("last")]), "(none)"},
+   C{"print: cannot hide an error", answer(0, ["{\"event\":\"result\",\"result\":{\"status\":\"ERROR\",\"response\":\"no\"}}", ok("last")]), "(none)"},
+   C{"print: not a frame", answer(0, ["not JSON", ok("last")]), "(none)"},
+   C{"print: bad exit", answer(1, [ok("no")]), "(none)"},
+   C{"one step", r([init(), su("\"step_index\":0,\"state\":\"DONE\",\"step_type\":\"user_input\""),
       su("\"step_index\":3,\"state\":\"DONE\",\"step_type\":\"agent_response\",\"text_delta\":\"Git rebase rewrites history.\\n\",\"duration_seconds\":6.28"),
       su("\"step_index\":4,\"state\":\"DONE\",\"step_type\":\"checkpoint\""), ok("Git rebase rewrites history.\\n")]),
     T.tx.join([took(), out("c/3", "Git rebase rewrites history.\\n"), res("Git rebase rewrites history.\\n")], "\n")},
@@ -77,12 +87,12 @@ def cases() -> List<&2, C>:
     "{\"event\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"view\"},{\"type\":\"text\",\"text\":\"hi \\\"you\\\"\"}]}}\n"},
    C{"a message of an image alone", Y.ay.user([J.JObj{[J.JKv{"type", J.JStr{"image"}}]}]),
     "{\"event\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"(an image, which agy can't take)\"}]}}\n"},
-   C{"args: the key's file, its own home, the Gemini API", T.tx.join(List.drop(&2, String, Y.ay.args("agy", "/k/gemini-api-key", "/r/agy", "gemini-4-carbon", "high", "/r/main.agy"), 20n), " "),
+   C{"args: the key's file, its own home, the Gemini API", T.tx.join(List.drop(&2, String, Y.ay.args("agy", "/k/gemini-api-key", "/r/agy", "gemini-4-carbon", "high", "/r/main.agy"), 11n), " "),
     "/k/gemini-api-key agy --input-format stream-json --output-format stream-json --agent mugen --model gemini-4-carbon --effort high --disable-slash-commands --settings "
       ++ "{\"trustedWorkspaces\":[\"/r/main.agy\"],\"permissions\":{\"allow\":[\"mcp(mugen/*)\"],\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\"]},\"modelProvider\":\"gemini\"}"},
-   C{"args: no key nor sign-in of the user's reached", T.tx.join(List.take(&2, String, Y.ay.args("agy", "/k", "/r/agy", "gemini-4-hydrogen", "", "/w"), 19n), " "),
-    "-u GEMINI_API_KEY -u GOOGLE_API_KEY -u GOOGLE_APPLICATION_CREDENTIALS -u GOOGLE_CLOUD_PROJECT -u GOOGLE_GENAI_USE_VERTEXAI -u DBUS_SESSION_BUS_ADDRESS HOME=/r/agy XDG_CONFIG_HOME=/r/agy/.config XDG_DATA_HOME=/r/agy/.local/share XDG_CACHE_HOME=/r/agy/.cache XDG_STATE_HOME=/r/agy/.local/state sh -c"},
-   C{"args: no effort, none asked", T.tx.join(List.drop(&2, String, Y.ay.args("agy", "/k", "/h", "gemini-4-hydrogen", "", "/w"), 30n), " "),
+   C{"args: no key nor sign-in of the user's reached", T.tx.join(List.take(&2, String, Y.ay.args("agy", "/k", "/r/agy", "gemini-4-hydrogen", "", "/w"), 10n), " "),
+    "-i -S PATH=${PATH} HOME=/r/agy XDG_CONFIG_HOME=/r/agy/.config XDG_DATA_HOME=/r/agy/.local/share XDG_CACHE_HOME=/r/agy/.cache XDG_STATE_HOME=/r/agy/.local/state sh -c"},
+   C{"args: no effort, none asked", T.tx.join(List.drop(&2, String, Y.ay.args("agy", "/k", "/h", "gemini-4-hydrogen", "", "/w"), 21n), " "),
     "--disable-slash-commands --settings {\"trustedWorkspaces\":[\"/w\"],\"permissions\":{\"allow\":[\"mcp(mugen/*)\"],\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\"]},\"modelProvider\":\"gemini\"}"},
    C{"effort: one the model has", T.tx.join([Y.ay.effort("gemini-4-carbon", "xhigh"), Y.ay.effort("gemini-4-carbon", "max"), Y.ay.effort("gemini-4-neon", "max"), Y.ay.effort("gemini-4-hydrogen", "xhigh"),
       Y.ay.effort("gemini-3.1-pro", "medium"), Y.ay.effort("gemini-4-argon", "low"), Y.ay.effort("gemini-4-carbon", ""), Y.ay.effort("gemini-4-carbon", "odd")], ","),

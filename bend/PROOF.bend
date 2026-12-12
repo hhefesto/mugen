@@ -2,6 +2,7 @@
 import Base
 import ./Cache.bend as C
 import ./Tail.bend as Ta
+import ./Print.bend as P
 import ./LAWS.bend as Laws
 
 # The proofs of LAWS.bend. Nothing here is trusted: `bend bend/PROOF.bend`
@@ -511,3 +512,23 @@ def Laws.rest_one(p, q2, e):
   %Equal.sym(Nat, Nat.sub(List.length(&2, String, String.lines(p)), 0n), List.length(&2, String, String.lines(p)), nat_sub_zero(List.length(&2, String, String.lines(p)))) : {List.append(&2, String, List.take(&2, String, String.lines(p), _), []) == String.lines(p) : List<&2, String>}
   %Equal.sym(List<&2, String>, List.take(&2, String, String.lines(p), List.length(&2, String, String.lines(p))), String.lines(p), ls_take_len(String.lines(p))) : {List.append(&2, String, _, []) == String.lines(p) : List<&2, String>}
   ls_app_nil(String.lines(p))
+
+def Laws.print_exit(rs):
+  {==}
+
+def Laws.print_single(r):
+  {==}
+
+def Laws.print_many(exit, x, y, rs):
+  match exit:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.print_empty(exit):
+  match exit:
+    case True{}:
+      {==}
+    case False{}:
+      {==}

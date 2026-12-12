@@ -2,6 +2,7 @@
 import Base
 import ./Cache.bend as C
 import ./Tail.bend as Ta
+import ./Print.bend as P
 
 # The laws of the prompt cache's arithmetic (Cache.bend), which /cache
 # shows (Usage.bend): each an open claim here, proved in PROOF.bend
@@ -191,3 +192,25 @@ law rest_one:
   for +q2: String
   for e: {String.lines(q2) == [q2] : List<&2, String>}
   {List.append(&2, String, Ta.ta.rest(String.lines(p), List.length(&2, String, Ta.ta.lines(False{}, q2))), Ta.ta.lines(False{}, q2)) == String.lines(p) : List<&2, String>}
+
+# One prompt on agy (Print.bend). A result is Some on success and None on
+# failure. Only one success on a clean exit may reach stdout.
+
+law print_exit:
+  for rs: List<&2, Maybe<&2, String>>
+  {P.op.answer(False{}, rs) == None{} : Maybe<&2, String>}
+
+law print_single:
+  for +r: Maybe<&2, String>
+  {P.op.answer(True{}, [r]) == r : Maybe<&2, String>}
+
+law print_many:
+  for exit: Bool
+  for x: Maybe<&2, String>
+  for y: Maybe<&2, String>
+  for rs: List<&2, Maybe<&2, String>>
+  {P.op.answer(exit, x <> y <> rs) == None{} : Maybe<&2, String>}
+
+law print_empty:
+  for exit: Bool
+  {P.op.answer(exit, []) == None{} : Maybe<&2, String>}

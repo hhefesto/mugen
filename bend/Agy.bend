@@ -2,6 +2,7 @@
 import Base
 import ./Text.bend as T
 import ./Json.bend as J
+import ./Print.bend as P
 
 # Agy: the calls on Google's Antigravity CLI (agy), for Gemini (the user,
 # 11-29: "add antigravity compatibility ('agy -p' or whatever fits best): i
@@ -79,20 +80,18 @@ def ay.settings(+ws: String) -> String:
     J.JKv{"permissions", J.JObj{[J.JKv{"allow", J.JArr{[J.JStr{"mcp(mugen/*)"}]}}, J.JKv{"deny", J.JArr{ay.strs(ay.denied())}}]}},
     J.JKv{"modelProvider", J.JStr{"gemini"}}]})
 
-# agy's environment, as env makes it: no key nor credentials of the user's
-# (the key comes from its file alone, ay.sh), no D-Bus (no keyring's
-# sign-in), a home of its own (home: no Google sign-in in it)
+# Start empty. In particular no ambient key, keyring, ADC, proxy or
+# GOOGLE_GEMINI_BASE_URL override. GNU env expands PATH before clearing
+# the environment. Only the key's wrapper sees the path to the file.
 def ay.env(+home: String) -> List<&2, String>:
-  ["-u", "GEMINI_API_KEY", "-u", "GOOGLE_API_KEY", "-u", "GOOGLE_APPLICATION_CREDENTIALS", "-u", "GOOGLE_CLOUD_PROJECT",
-   "-u", "GOOGLE_GENAI_USE_VERTEXAI", "-u", "DBUS_SESSION_BUS_ADDRESS",
-   "HOME=" ++ home, "XDG_CONFIG_HOME=" ++ home ++ "/.config", "XDG_DATA_HOME=" ++ home ++ "/.local/share",
-   "XDG_CACHE_HOME=" ++ home ++ "/.cache", "XDG_STATE_HOME=" ++ home ++ "/.local/state"]
+  ["-i", "-S", "PATH=${PATH}", "HOME=" ++ home, "XDG_CONFIG_HOME=" ++ home ++ "/.config",
+   "XDG_DATA_HOME=" ++ home ++ "/.local/share", "XDG_CACHE_HOME=" ++ home ++ "/.cache", "XDG_STATE_HOME=" ++ home ++ "/.local/state"]
 
-# the key's wrapper ($0 the key's file, then agy's argv): agy's home made,
-# the key read from its file into GEMINI_API_KEY (by the shell: it is in no
-# argv), agy exec'd; no key there, the call ends, saying where it goes
+# $0 is the file, not the key. Check the owner and permissions on the
+# opened descriptor, not a second look at the filename. Nothing secret
+# goes into argv. Exit 78 before exec if the key is unusable.
 def ay.sh() -> String:
-  "k=$0\nif [ ! -s \"$k\" ]; then echo \"no Gemini API key: mugen reads it from $k (the key alone, on one line; chmod 600), or from the file MUGEN_GEMINI_KEY names\" >&2; exit 2; fi\nmkdir -p \"$HOME/.gemini/antigravity-cli\" || exit 2\nGEMINI_API_KEY=$(tr -d ' \\t\\r\\n' < \"$k\") || exit 2\nexport GEMINI_API_KEY\nexec \"$@\"\n"
+  "umask 077\nbad() { echo 'mugen: need a private Gemini API key file (one line, chmod 600; MUGEN_GEMINI_KEY names it)' >&2; exit 78; }\n[ -f \"$0\" ] && [ -s \"$0\" ] || bad\nexec 8< \"$0\" || bad\nowner=$(id -u) || bad\ncase $(stat -Lc '%u:%a' /proc/$$/fd/8) in \"$owner:600\"|\"$owner:400\") ;; *) bad ;; esac\nkey=$(cat <&8) || bad\nexec 8<&-\ncase \"$key\" in ''|*[[:space:]]*) bad ;; esac\nmkdir -p \"$HOME/.gemini/antigravity-cli\" || exit 1\nexport GEMINI_API_KEY=\"$key\"\nexec \"$@\"\n"
 
 # efforts by rank: low 1, medium 2, high 3, xhigh 4, max 5 (else 0)
 def ay.rank(+e: String) -> Nat:
@@ -328,3 +327,26 @@ def ay.lines.go(ls: List<&2, String>, +text: String, +acc: List<&2, String>) -> 
 # a run's stdout read whole (a call of one turn) as Claude Code's
 def ay.read(+out: String) -> String:
   T.tx.join(ay.lines.go(String.lines(out), "", []), "\n")
+
+# One prompt only: take the final response, never an intermediate delta.
+# Record failures too, even a bad frame: no later success can erase one.
+def ay.terminal(+r: J.Json) -> Maybe<&2, String>:
+  +text = ay.s(r, "response")
+  +ok = Bool.and(String.eq(ay.s(r, "status"), "SUCCESS"), String.is_empty(ay.s(r, "error")))
+  Bool.pick(Maybe<&2, String>, Bool.and(ok, Bool.not(String.is_empty(T.tx.trim(text)))), Some{text}, None{})
+
+def ay.take(+j: J.Json, +rs: List<&2, Maybe<&2, String>>) -> List<&2, Maybe<&2, String>>:
+  +ev = ay.s(j, "event")
+  Bool.pick(List<&2, Maybe<&2, String>>, String.eq(ev, "result"), ay.terminal(ay.obj(j, "result")) <> rs,
+    Bool.pick(List<&2, Maybe<&2, String>>, String.is_empty(ev), None{} <> rs, rs))
+
+def ay.results(ls: List<&2, String>, +rs: List<&2, Maybe<&2, String>>) -> List<&2, Maybe<&2, String>>:
+  match ls:
+    case []:
+      rs
+    case +l <> t:
+      +j = Maybe.default(&2, J.Json, J.js.read(l), J.JNull{})
+      ay.results(t, Bool.pick(List<&2, Maybe<&2, String>>, String.is_empty(T.tx.trim(l)), rs, ay.take(j, rs)))
+
+def ay.answer(status: U32, out: String) -> Maybe<&2, String>:
+  P.op.answer(U32.is_eq(status, 0), ay.results(String.lines(out), []))

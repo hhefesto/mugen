@@ -18,7 +18,8 @@ while [ $# -gt 0 ]; do
     *) shift ;;
   esac
 done
-printf '%s %s %s\n' "$model" "$effort" "$GEMINI_API_KEY" >> "$FAKE_AGY_LOG"
+[ "$GEMINI_API_KEY" = fake-gem-key ] || exit 1
+printf '%s %s key-only\n' "$model" "$effort" >> "${0%/*}/agy.log"
 IFS= read -r _line || exit 0
 if [ "$model" = "gemini-4-hydrogen" ]; then
   ans="user: long message"
@@ -31,7 +32,6 @@ printf '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","r
 EOF
 chmod +x "$PWD/fakeagy"
 
-export FAKE_AGY_LOG="$PWD/agy.log"
 export MUGEN_GEMINI_KEY="$MUGEN_DIR/gem-key"
 export MUGEN_AGY="$PWD/fakeagy"
 long=$(printf 'B%.0s' $(seq 1 600))

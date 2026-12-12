@@ -17,8 +17,12 @@
   # mugen itself is built by bend2 above.
   inputs.bend-frp.url = "github:hhefesto/bend-frp";
 
+  # The UTF-8 decoder behind `mugen agy -p` (stdin can split a code
+  # point between reads). Seed Bend's library offline on both architectures.
+  inputs.bend-text = { url = "github:hhefesto/bend-text"; flake = false; };
+
   outputs =
-    { self, nixpkgs, bend2, bend-frp }:
+    { self, nixpkgs, bend2, bend-frp, bend-text }:
     let
       systems = [
         "x86_64-linux"
@@ -67,6 +71,13 @@
           export HOME=$TMPDIR
           cp -r ${bendSrc}/bend src
           chmod -R u+w src
+          ${lib.optionalString (entry == "Main.bend") ''
+            # hhefesto-text@1.4.0.0, the same files as bend-text's #hub.
+            export BEND_LIB=$TMPDIR/lib
+            hub=$BEND_LIB/0xd540f80fb3fc67996fd02d84dd2be6c5
+            mkdir -p "$hub"
+            cp ${bend-text}/{hub/Package.bend,LICENSE,Case.bend,Uni.bend,Text.bend,Utf8.bend,PROOF.bend,PROPOSED.bend} "$hub/"
+          ''}
           mkdir -p $out/bin
           bend src/${entry} -o $out/bin/${name}
         '';
@@ -375,6 +386,11 @@
           agy = pkgs.runCommand "agy" { } ''
             ${self.packages.${system}.agycheck}/bin/agycheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # A single Gemini prompt; the real app, an offline CLI stand-in
+          agy-print = pkgs.runCommand "agy-print" { nativeBuildInputs = [ pkgs.jq pkgs.diffutils ]; } ''
+            bash ${./tests/agy-print.sh} ${self.packages.${system}.mugen-unwrapped}/bin/mugen "$TMPDIR/test"
             touch $out
           '';
           # codex's wire (bend/tests/CodexCheck.bend): its events read as

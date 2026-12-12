@@ -568,10 +568,9 @@ def cc.once.cc(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: S
 # search or not) and its MCP config, written fresh
 def cc.ay.files(+ws: String, +system: String, +mcp: String, search: Bool) -> IO(Unit):
   do IO<Unit>:
-    a : Result<&1, &1, U32 & String, Unit> <- S.mu.mkdirs(ws ++ "/.agents/agents")
-    b : Result<&1, &1, U32 & String, Unit> <- S.mu.save(ws ++ "/.agents/agents/mugen.md", Y.ay.agent(system, search), 0)
-    d : Result<&1, &1, U32 & String, Unit> <- S.mu.save(ws ++ "/.agents/mcp_config.json", mcp, 0)
-    return Unit{}
+    Unit <- S.mu.must(Unit, "agy workspace", S.mu.mkdirs(ws ++ "/.agents/agents"))
+    Unit <- S.mu.must(Unit, "agy agent", S.mu.save(ws ++ "/.agents/agents/mugen.md", Y.ay.agent(system, search), 0))
+    S.mu.must(Unit, "agy MCP settings", S.mu.save(ws ++ "/.agents/mcp_config.json", mcp, 0))
 
 # a call's workspace: its control files' name and .agy
 def cc.ws(+ctl: String) -> String:

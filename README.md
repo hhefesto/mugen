@@ -34,8 +34,16 @@ export ANTHROPIC_API_KEY=...         # curl reads it; it never appears in argv
 mugen --api                          # or `nix run github:hhefesto/mugen -- --api`
 
 # Gemini models, through Google's Antigravity CLI (agy), on an API key only
-install -Dm600 /dev/null ~/.config/mugen/gemini-api-key
-$EDITOR ~/.config/mugen/gemini-api-key   # the key alone; then, in the chat:
+mkdir -p ~/.config/mugen
+(umask 077; touch ~/.config/mugen/gemini-api-key)
+chmod 600 ~/.config/mugen/gemini-api-key
+$EDITOR ~/.config/mugen/gemini-api-key   # the key alone
+
+# One reply without opening a chat, even if Claude isn't installed:
+mugen agy -p 'What makes a function pure?'
+printf '%s\n' 'Give a short example.' | mugen agy --model gemini-4-neon -p
+
+# Or, in a running chat:
 # /model                  (choose from the list, or `/model gemini-4-carbon`)
 
 # OpenAI's models, through OpenAI's Codex CLI (codex), on its own sign-in
@@ -45,7 +53,17 @@ codex login                          # once; then, in the chat:
 mugen --version                      # e.g. `mugen 0.1.0`
 ```
 
-mugen checks that Claude Code is signed in when it starts, and if it isn't,
+**One Gemini prompt.** `mugen agy [--model gemini-ID] -p [PROMPT]` uses
+`gemini-4-carbon` by default. Omit the argument to send stdin (up to 4 MiB) as
+one prompt, preserving line breaks. Prefer that for text you don't want
+in your shell history or process list. The command opens a private
+workspace, with no chat, MCP tools or history. It sends one user message
+to the unmodified CLI in [headless streaming mode](https://antigravity.google/docs/cli/headless/),
+then closes stdin. It prints only the final response. A failed exit or
+missing, failed or duplicate result returns nonzero without a retry.
+A fresh call is independent; the chat's `/model` is unchanged.
+
+By default mugen checks that Claude Code is signed in at chat startup, and if it isn't,
 says to run `mugen login`. If the sign-in lapses during a chat, run
 `mugen login` in another window (or `/login` in the chat); the chat goes on
 with the next message. To switch accounts, run `mugen login` again: it says
@@ -75,12 +93,18 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   too, as do `MUGEN_PICK` and `MUGEN_COMPACTOR`). Selecting a Gemini model
   runs both the chat's calls and its summaries (`gemini-4-hydrogen:low`, unless
   `MUGEN_COMPACTOR` is set) on Google's Antigravity CLI (`agy`), on either wire above,
-  with a Gemini API key only: Google's terms let another app use Gemini by
-  an API key, never a subscription's sign-in, so mugen has none. The key is
+  with a Gemini API key only. This is a mugen policy, not a claim that
+  Google bans every CLI wrapper. See [Antigravity terms, §6](https://antigravity.google/terms/)
+  and [CLI key authentication](https://antigravity.google/docs/cli/reference/).
+  Don't send secrets or sensitive data. Check the [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+  for applicable use, location and data restrictions. The key is
   read from `~/.config/mugen/gemini-api-key` (the key alone, `chmod 600`;
-  `MUGEN_GEMINI_KEY` names another file) by the shell that starts agy, into
+  `MUGEN_GEMINI_KEY` names another file by absolute path; only a regular
+  file owned by you, mode 600 or 400) by the shell that starts agy, into
   agy's environment: never an argument (so in no process list), never in
-  the chat. agy runs in a home of its own (`~/.mugen/run/agy`), where no
+  the chat. The CLI inherits only PATH; mugen sets a private home and
+  XDG paths. Ambient credentials, ADC and endpoint overrides aren't
+  forwarded. In a chat agy runs in `~/.mugen/run/agy`, where no
   Google sign-in is, with no other key, credentials or D-Bus of yours, and
   the Gemini API as its provider; with no key in the file a call fails,
   saying so. mugen drives agy in headless mode, stream-json both ways, as it
