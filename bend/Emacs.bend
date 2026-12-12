@@ -202,11 +202,10 @@ def em.speed.feel(+sp: String) -> String:
 # Models ------------------------------------------------------------------------------
 #
 # The models /model offers in its list: Claude's (on Claude Code or --api),
-# Gemini's (on Google's Antigravity CLI, agy, with the Gemini API key in
-# ~/.config/mugen/gemini-api-key only, never a Google sign-in) and OpenAI's
-# (on OpenAI's Codex CLI, codex, with its own sign-in: Codex.bend; after
-# the others, whose numbers stay); /model NAME still takes any other model
-# id as it is.
+# Gemini's (on Google's Antigravity CLI, agy, with agy's own sign-in:
+# Agy.bend) and OpenAI's (on OpenAI's Codex CLI, codex, with its own
+# sign-in: Codex.bend; after the others, whose numbers stay); /model NAME
+# still takes any other model id as it is.
 
 type em.Md is Data:
   em.Md{id: String, desc: String}
@@ -228,12 +227,12 @@ def em.models() -> List<&2, em.Md>:
   [em.Md{"opus-5.5", "Claude Opus 5.5 \u{b7} deepest reasoning (low..max)"},
    em.Md{"sonnet-5.5", "Claude Sonnet 5.5 \u{b7} fast & capable (low..max)"},
    em.Md{"haiku-5.5", "Claude Haiku 5.5 \u{b7} lightest Claude (low..max)"},
-   em.Md{"gemini-4-carbon", "Gemini 4 Carbon \u{b7} flagship agentic \u{b7} API key (low..high)"},
-   em.Md{"gemini-4-neon", "Gemini 4 Neon \u{b7} deep reasoning \u{b7} API key (low..xhigh)"},
-   em.Md{"gemini-4-hydrogen", "Gemini 4 Hydrogen \u{b7} fast & sharp \u{b7} API key (low..xhigh)"},
-   em.Md{"gemini-4-argon", "Gemini 4 Argon \u{b7} orchestrator \u{b7} API key (low..high)"},
-   em.Md{"gemini-3.8-flash", "Gemini 3.8 Flash \u{b7} fast 3.8 \u{b7} API key (low..high)"},
-   em.Md{"gemini-3.1-pro", "Gemini 3.1 Pro \u{b7} 3.1 pro \u{b7} API key (low, high)"},
+   em.Md{"gemini-4-carbon", "Gemini 4 Carbon \u{b7} flagship agentic \u{b7} agy sign-in (low..high)"},
+   em.Md{"gemini-4-neon", "Gemini 4 Neon \u{b7} deep reasoning \u{b7} agy sign-in (low..xhigh)"},
+   em.Md{"gemini-4-hydrogen", "Gemini 4 Hydrogen \u{b7} fast & sharp \u{b7} agy sign-in (low..xhigh)"},
+   em.Md{"gemini-4-argon", "Gemini 4 Argon \u{b7} orchestrator \u{b7} agy sign-in (low..high)"},
+   em.Md{"gemini-3.8-flash", "Gemini 3.8 Flash \u{b7} fast 3.8 \u{b7} agy sign-in (low..high)"},
+   em.Md{"gemini-3.1-pro", "Gemini 3.1 Pro \u{b7} 3.1 pro \u{b7} agy sign-in (low, high)"},
    em.Md{"fable-5.2", "Claude Fable 5.2 \u{b7} toughest challenges \u{b7} usage credits (low..max)"},
    em.Md{"gpt-6.3-astra", "GPT-6.3 Astra \u{b7} OpenAI's most capable \u{b7} codex sign-in (low..max)"},
    em.Md{"gpt-6.2-sol", "GPT-6.2 Sol \u{b7} OpenAI's fast go-to \u{b7} codex sign-in (low..max)"},

@@ -19,7 +19,7 @@ owns.
 | `Store`, `Memory` | the logs and indexes; Memory.ts one to one |
 | `Api`, `Compact` | a call's step, by curl (`--api`) or Claude Code's CLI (one turn); compaction jobs |
 | `Code`, `Mcp` | Claude Code's CLI (`claude -p`, the default wire): argv, stream-json, the launch; our tools as an MCP server |
-| `Agy` | Google's Antigravity CLI (`agy`, for a Gemini model, `/model gemini-4-carbon`, on the Gemini API key only: Api.bend `ap.cfg.for`), run by Code as Claude Code is: the key's wrapper (`ay.sh`) and agy's own home, its argv, its workspace (the system prompt as a custom agent's, our MCP server), its messages, and its events read as Claude Code's (`ay.feed`; Agent.bend's relay `ag.ay.relay`, and `ag.cc.said.id` for the messages it takes) |
+| `Agy` | Google's Antigravity CLI (`agy`, for a Gemini model, `/model gemini-4-neon`, on agy's own sign-in: Api.bend `ap.cfg.for`), run by Code as Claude Code is: API keys and ADC unset (`ay.env`), its argv, its workspace (the system prompt as a custom agent's, our MCP server), its messages, and its events read as Claude Code's (`ay.feed`; Agent.bend's relay `ag.ay.relay`, and `ag.cc.said.id` for the messages it takes) |
 | `Codex` | OpenAI's Codex CLI (`codex exec`, for an OpenAI model, `/model gpt-6.3-astra`, on codex's own sign-in: Api.bend `ap.cfg.for`), run by Code as Claude Code is (wire 3): its argv (the model, effort and speed, the system prompt as its instructions, a read-only sandbox, codex's own features off, our MCP server approved), the wrapper (`cx.sh`: the call's thread kept and resumed so that OpenAI's prompt cache, keyed by the thread, is read; the chat's own thread, eight shared by the summaries, a lock each), the prompt (one, in a file: a later message goes as the next turn), and its events read as Claude Code's (`cx.feed`, through Agent.bend's relay `ag.ay.relay`; the usage with what the cache gave) |
 | `Tail` | an agent's log read from its end (pure, on Base alone, with laws in `LAWS.bend`): where the tail starts, its whole lines, the rest's lines; Store's `st.agent.tail` and `st.agent.rest` read the files, Screen's agent's tab shows the tail at once and puts the rest, read in the background, before it |
 | `Move`, `MoveRun` | `mugen move OLD`, for a data dir from before 0.36.0 (README, Moving a data dir): a log's lines with the replies' kind made `mugen` (Move: pure, on Base alone; the kind and the size of a message's record, of a message's own line in the tree; a summary left as it is), and the dir's move (MoveRun: the logs written anew under `move.new/`, their indexes made as Store's indexing makes them, every line changed read back as JSON beside the one it was, then the old ones renamed into `before-move/` and the new ones into place; sixteen files at once, a file's lines in four parts) |
@@ -101,12 +101,12 @@ owns.
   Each changed line is also checked as the move runs.
 - `agy`: Agy.bend (`bend/tests/AgyCheck.bend`): agy's events read as
   Claude Code's (headless mode's own examples, our tools and agy's, errors
-  and their status), a message as agy takes it, its arguments (the key's
-  file, its own home, nothing of the user's reached, the Gemini API), the
-  effort a model has, the workspace's agent and MCP config. The scenario
-  `gemini-compact` runs chat turns and summaries with a fake agy. The
-  `agy-print` check uses a separate stand-in to test one prompt, stdin,
-  provider isolation and failure handling without real keys or a network.
+  and their status), a message as agy takes it, its arguments (API keys and
+  ADC unset, `modelProvider: ""`, agy's own sign-in), the effort a model
+  has, the workspace's agent and MCP config. The scenario `gemini-compact`
+  runs chat turns and summaries with a fake agy. The `agy-print` check uses
+  a separate stand-in to test one prompt, stdin, ambient-key stripping and
+  failure handling without real keys or a network.
 - `codex`: Codex.bend (`bend/tests/CodexCheck.bend`): codex's events read
   as Claude Code's (`codex exec --json`'s own lines: an answer, our tool,
   its thoughts, its web search and what it found, a model it has not, the
@@ -186,10 +186,10 @@ that can be written in bend"). What is not:
   fakeclaude.ts, not alone.
 - Shell (`tools/*.sh`, `tools/memdiff/run.sh`): thin drivers of the checks
   (they start the programs and compare what they print and leave).
-- The wrappers a CLI starts in (`cc.launch`, `ay.sh`, `cx.sh`: strings in
-  Code.bend, Agy.bend, Codex.bend): what must happen in the call's own
-  process before the CLI takes its place (its group and files, agy's key
-  into its environment, codex's thread locked, put back and resumed).
+- The wrappers a CLI starts in (`cc.launch`, `cx.sh`: strings in
+  Code.bend, Codex.bend): what must happen in the call's own
+  process before the CLI takes its place (its group and files, codex's
+  thread locked, put back and resumed).
 - `tools/usage-import.sh` and `tools/usage-import.jq`: the import's
   driver, and jq taking a few fields from each line of Claude Code's
   transcripts (a transcript holds the whole view at every turn: 5 GB a

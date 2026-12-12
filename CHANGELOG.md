@@ -2,6 +2,22 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.42.0 (2026-12-12)
+
+- Gemini models (`/model gemini-4-neon`, `gemini-4-carbon`, etc., and
+  `mugen agy -p`) now run on the unmodified Google Antigravity CLI (`agy`)
+  using `agy`'s own sign-in (your personal Google Antigravity subscription,
+  permitted under Antigravity Terms §6 for headless CLI + custom agents +
+  MCP), instead of forcing `modelProvider: "gemini"` and
+  `~/.config/mugen/gemini-api-key` (`MUGEN_GEMINI_KEY` is removed).
+- `agy` runs with `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `AGY_ADC_AUTH`,
+  `GOOGLE_GEMINI_BASE_URL` and `GOOGLE_APPLICATION_CREDENTIALS` unset and
+  `modelProvider: ""`, so ambient API keys never override your Antigravity
+  subscription; mugen never reads or touches Google OAuth tokens.
+- `/model` checks `agy usage --json` (mirroring `codex login status`),
+  `/status` reports `agy`'s own sign-in, and `/login` while on Gemini
+  explains to run `agy` in a terminal (or `/login claude` for Claude Code).
+
 ## 0.41.0 (2026-12-12)
 
 - `mugen move KIND`: with the chat closed, convert pre-0.36 replies

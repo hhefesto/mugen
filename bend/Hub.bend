@@ -2163,25 +2163,27 @@ def hb.cmd.code(+w: String) -> Nat:
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
             Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))))
 
-# whose model a pick names: Gemini's (on agy, with the Gemini API key),
+# whose model a pick names: Gemini's (on agy, with its own sign-in),
 # OpenAI's (on codex, with its own sign-in) or Claude's (on the API or
 # Claude Code); said in the pick kept (till 0.29.0
 # the vendor was the chat's wire's, "agy" with `mugen --agy`, and a pick
 # kept on one wire was not taken on another: now every pick runs on its
 # model's own, so any pick kept is taken)
 def hb.vendor(+p: A.ap.Pick) -> String:
-  Bool.pick(String, A.ap.gemini(A.ap.pick.id(p)), "gemini-api", Bool.pick(String, A.ap.openai(A.ap.pick.id(p)), "openai-codex", "claude-api"))
+  Bool.pick(String, A.ap.gemini(A.ap.pick.id(p)), "gemini-agy", Bool.pick(String, A.ap.openai(A.ap.pick.id(p)), "openai-codex", "claude-api"))
 
-# the Gemini API key's file (Code.bend cc.Cfg)
-def hb.key.file(+s: hb.S) -> String:
-  Cc.cc.cfg.key(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
+# agy's program (Code.bend cc.Cfg)
+def hb.agy.prog(+s: hb.S) -> String:
+  Cc.cc.cfg.agy(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
 
-# a Gemini model picked: what it runs on, or that its key is missing
-def hb.key.said(o: S.mu.Out, +path: String, +sum: String) -> String:
+# a Gemini model picked: what it runs on, or that agy is not signed in
+# (`agy usage --json`: 0 signed in) or not there
+def hb.agy.said(o: S.mu.Out, +prog: String, +sum: String) -> String:
   match o:
-    case S.mu.Out{st, out, err}:
-      Bool.pick(String, U32.is_eq(st, 0), " (Gemini, summaries on " ++ sum ++ ", on the Gemini API key in " ++ path ++ "; never a Google sign-in)",
-        "; but there is no Gemini API key in " ++ path ++ ": put the key there, alone (chmod 600), or name its file in MUGEN_GEMINI_KEY; a Gemini model runs on that key only")
+    case S.mu.Out{+st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), " (Gemini, summaries on " ++ sum ++ ", on agy with its own sign-in)",
+        Bool.pick(String, U32.is_eq(st, 127), "; but there is no " ++ prog ++ " to run: a Gemini model runs on Google's Antigravity CLI (MUGEN_AGY names it)",
+          "; but agy is not signed in: run `" ++ prog ++ "` in a terminal to sign in with your Google account (a Gemini model runs on agy's own sign-in)"))
 
 # an OpenAI model picked: what it runs on, or that codex is not signed in
 # (`codex login status`: 0 signed in) or not there
@@ -2192,11 +2194,11 @@ def hb.codex.said(o: S.mu.Out, +prog: String, +sum: String) -> String:
         Bool.pick(String, U32.is_eq(st, 127), "; but there is no " ++ prog ++ " to run: an OpenAI model runs on OpenAI's Codex CLI (MUGEN_CODEX names it)",
           "; but codex is not signed in: run `" ++ prog ++ " login` in a terminal (an OpenAI model runs on codex's own sign-in only)"))
 
-# (k: hb.stack; path: the Gemini API key's file; prog: codex)
-def hb.key.note(k: Nat, +path: String, +sum: String, +prog: String) -> IO(String):
+# (k: hb.stack; agy: agy's program; prog: codex)
+def hb.key.note(k: Nat, +agy: String, +sum: String, +prog: String) -> IO(String):
   match k:
     case 1n:
-      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "test -s \"$0\"", path], "", 4096, 5000), o => IO.pure(String, hb.key.said(o, path, sum)))
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "command -v \"$0\" > /dev/null 2>&1 || exit 127; env -u GEMINI_API_KEY -u GOOGLE_API_KEY -u AGY_ADC_AUTH -u GOOGLE_GEMINI_BASE_URL -u GOOGLE_APPLICATION_CREDENTIALS \"$0\" usage --json > /dev/null 2>&1", agy], "", 4096, 15000), o => IO.pure(String, hb.agy.said(o, agy, sum)))
     case 2n:
       IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "command -v \"$0\" > /dev/null 2>&1 || exit 127; \"$0\" login status > /dev/null 2>&1", prog], "", 4096, 15000), o => IO.pure(String, hb.codex.said(o, prog, sum)))
     case _:
@@ -2226,7 +2228,7 @@ def hb.set.pick(+s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
   do IO<hb.S>:
     Unit <- M.me.save(m)
     Unit <- hb.stop.compactions(changed, hb.dir(s1))
-    note : String <- hb.key.note(hb.stack(A.ap.pick.id(p)), hb.key.file(s1), hb.pick.model(hb.compactor(s1)), Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s1)))))
+    note : String <- hb.key.note(hb.stack(A.ap.pick.id(p)), hb.agy.prog(s1), hb.pick.model(hb.compactor(s1)), Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s1)))))
     hb.tell.user(s1, "the chat now runs on " ++ hb.pick.label(p) ++ note)
 
 def hb.set.goal(+s: hb.S, g: Maybe<&2, String>) -> IO(hb.S):
@@ -2305,8 +2307,8 @@ def hb.billed(+s: hb.S) -> String:
   "billed per token to the API key"
 
 # what pays for a Gemini model's calls, and for an OpenAI model's
-def hb.billed.key() -> String:
-  "billed per token to the Gemini API key"
+def hb.billed.agy() -> String:
+  "agy's sign-in pays (your Google Antigravity plan's quota; `agy usage` shows what is left)"
 
 def hb.billed.codex() -> String:
   "codex's sign-in pays (a ChatGPT plan's usage: codex says its limit when one is hit)"
@@ -2314,10 +2316,10 @@ def hb.billed.codex() -> String:
 # the chat on a Gemini or an OpenAI model: what pays for its calls ("" on
 # Claude's)
 def hb.billed.gem(+s: hb.S) -> String:
-  Bool.pick(String, hb.on.gem(s), " · the chat's Gemini calls: " ++ hb.billed.key(), Bool.pick(String, hb.on.oai(s), " · the chat's OpenAI calls: " ++ hb.billed.codex(), ""))
+  Bool.pick(String, hb.on.gem(s), " · the chat's Gemini calls: " ++ hb.billed.agy(), Bool.pick(String, hb.on.oai(s), " · the chat's OpenAI calls: " ++ hb.billed.codex(), ""))
 
 def hb.limits(+s: hb.S) -> IO(String):
-  Bool.pick(IO(String), hb.on.ext(s), IO.pure(String, Bool.pick(String, hb.on.gem(s), hb.billed.key(), hb.billed.codex())),
+  Bool.pick(IO(String), hb.on.ext(s), IO.pure(String, Bool.pick(String, hb.on.gem(s), hb.billed.agy(), hb.billed.codex())),
     do IO<String>:
       +now : Nat <- S.mu.wall()
       tz : U32 <- S.mu.tzoff(now)
@@ -2353,7 +2355,7 @@ def hb.workdir(+s: hb.S) -> String:
   hb.tilde(hb.cfg.home(hb.cfg(s)), hb.cfg.work(hb.cfg(s)) ++ "/main")
 
 def hb.acct(+s: hb.S) -> String:
-  Bool.pick(String, hb.on.gem(s), "Gemini API key (" ++ hb.tilde(hb.cfg.home(hb.cfg(s)), hb.key.file(s)) ++ "), on agy",
+  Bool.pick(String, hb.on.gem(s), "agy's own sign-in (run `agy` to sign in or /logout), on agy",
     Bool.pick(String, hb.on.oai(s), "codex's own sign-in (codex login), on codex", hb.cfg.acct(hb.cfg(s))))
 
 def hb.status.lines(+s: hb.S, +lim: String) -> String:
@@ -2887,11 +2889,19 @@ def hb.login.code.got(+s: hb.S, o: S.mu.Out) -> IO(hb.S):
 def hb.login.code(+s: hb.S, +code: String) -> IO(hb.S):
   IO.bind(S.mu.Out, hb.S, S.mu.run("bash", ["-c", hb.login.put(), hb.dir(s) ++ "/run/login", code], "", 4096, 10000), o => hb.login.code.got(s, o))
 
-# /login alone starts a sign-in; /login CODE gives it the page's code.
-# (Claude Code's only: a Gemini model runs on the Gemini API key, never a
-# Google sign-in)
+# /login alone signs Claude Code in (unless on Gemini, where agy owns its
+# own sign-in; `/login claude` still signs Claude Code in); `/login CODE`
+# gives Claude Code's sign-in the page's code.
+def hb.login.start.on(gem: Bool, +s: hb.S) -> IO(hb.S):
+  match gem:
+    case True{}:
+      hb.tell.user(s, "Gemini uses agy's own sign-in: run `agy` in another terminal (use /logout inside agy to switch accounts); `/login claude` signs Claude Code in")
+    case False{}:
+      hb.login.begin(s)
+
 def hb.login(+s: hb.S, +rest: String) -> IO(hb.S):
-  Bool.pick(IO(hb.S), String.is_empty(rest), hb.login.begin(s), hb.login.code(s, rest))
+  Bool.pick(IO(hb.S), String.is_empty(rest), hb.login.start.on(hb.on.gem(s), s),
+    Bool.pick(IO(hb.S), String.eq(rest, "claude"), hb.login.begin(s), hb.login.code(s, rest)))
 
 # the link copied, on the full screen (what sc.clip says: "" nowhere, or
 # only into tmux's buffer under a terminal that drops OSC 52: sc.clip.took)

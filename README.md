@@ -33,18 +33,15 @@ mugen                                # or `nix run github:hhefesto/mugen`
 export ANTHROPIC_API_KEY=...         # curl reads it; it never appears in argv
 mugen --api                          # or `nix run github:hhefesto/mugen -- --api`
 
-# Gemini models, through Google's Antigravity CLI (agy), on an API key only
-mkdir -p ~/.config/mugen
-(umask 077; touch ~/.config/mugen/gemini-api-key)
-chmod 600 ~/.config/mugen/gemini-api-key
-$EDITOR ~/.config/mugen/gemini-api-key   # the key alone
+# Gemini models, through Google's Antigravity CLI (agy), on agy's own sign-in
+agy                                  # once: sign in to your Google account (or /logout to switch)
 
 # One reply without opening a chat, even if Claude isn't installed:
 mugen agy -p 'What makes a function pure?'
 printf '%s\n' 'Give a short example.' | mugen agy --model gemini-4-neon -p
 
 # Or, in a running chat:
-# /model                  (choose from the list, or `/model gemini-4-carbon`)
+# /model                  (choose from the list, or `/model gemini-4-neon`)
 
 # OpenAI's models, through OpenAI's Codex CLI (codex), on its own sign-in
 codex login                          # once; then, in the chat:
@@ -86,38 +83,32 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   turn waits at a limit, mugen watches Claude Code's credentials file.
 - **API (`--api`, or `MUGEN_WIRE=api`).** mugen calls the Messages API with
   curl and runs the tool loop itself.
-- **Gemini models, on agy with an API key.** `/model` opens a list of Claude
-  and Gemini models (`opus-5.5`, `sonnet-5.5`, `haiku-5.5`,
+- **Gemini models, on agy with its own sign-in.** `/model` opens a list of
+  Claude, Gemini and OpenAI models (`opus-5.5`, `sonnet-5.5`, `haiku-5.5`,
   `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`,
   `gemini-3.8-flash`, `gemini-3.1-pro`; `/model LABEL` takes any `gemini-` id
   too, as do `MUGEN_PICK` and `MUGEN_COMPACTOR`). Selecting a Gemini model
   runs both the chat's calls and its summaries (`gemini-4-hydrogen:low`, unless
-  `MUGEN_COMPACTOR` is set) on Google's Antigravity CLI (`agy`), on either wire above,
-  with a Gemini API key only. This is a mugen policy, not a claim that
-  Google bans every CLI wrapper. See [Antigravity terms, §6](https://antigravity.google/terms/)
-  and [CLI key authentication](https://antigravity.google/docs/cli/reference/).
-  Don't send secrets or sensitive data. Check the [Gemini API terms](https://ai.google.dev/gemini-api/terms)
-  for applicable use, location and data restrictions. The key is
-  read from `~/.config/mugen/gemini-api-key` (the key alone, `chmod 600`;
-  `MUGEN_GEMINI_KEY` names another file by absolute path; only a regular
-  file owned by you, mode 600 or 400) by the shell that starts agy, into
-  agy's environment: never an argument (so in no process list), never in
-  the chat. The CLI inherits only PATH; mugen sets a private home and
-  XDG paths. Ambient credentials, ADC and endpoint overrides aren't
-  forwarded. In a chat agy runs in `~/.mugen/run/agy`, where no
-  Google sign-in is, with no other key, credentials or D-Bus of yours, and
-  the Gemini API as its provider; with no key in the file a call fails,
-  saying so. mugen drives agy in headless mode, stream-json both ways, as it
-  drives Claude Code: agy runs each call's tool loop, and mugen serves its
-  own tools to it over MCP (agy's own commands, files and pages are denied;
-  its web search stays). Each call runs in a workspace of its own
-  (`~/.mugen/run/NAME.agy`): the system prompt is a custom agent's
-  (`.agents/agents/mugen.md`), mugen's MCP server is in
-  `.agents/mcp_config.json`. An effort a model lacks runs as the highest it
-  has under it (`xhigh` on carbon: `high`). agy takes text only: an image is
-  named by its message's line, not sent. The calls are billed per token to
-  the key. (Till 0.29.0, `--agy` ran agy signed in with a Google account
-  and `--agy-key` on `GEMINI_API_KEY`; both flags are gone.)
+  `MUGEN_COMPACTOR` is set) on the unmodified Google Antigravity CLI (`agy`),
+  on either wire above, using `agy`'s own sign-in (`agy` in a terminal to sign
+  in with your Google account, `/logout` inside `agy` to switch accounts).
+  Under [Antigravity terms, §6](https://antigravity.google/terms/), running
+  the unmodified Antigravity CLI in headless mode and configuring it via
+  supported mechanisms (custom agents and MCP servers) is permitted; mugen
+  never reads, stores or proxies Google OAuth tokens, and unsets
+  `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `AGY_ADC_AUTH`, `GOOGLE_GEMINI_BASE_URL`
+  and `GOOGLE_APPLICATION_CREDENTIALS` (with `modelProvider: ""`) so calls use
+  your Antigravity subscription rather than AI Studio API billing. `/model`
+  checks `agy usage --json` and says so if `agy` is not signed in. mugen
+  drives `agy` in headless mode, stream-json both ways, as it drives Claude
+  Code: `agy` runs each call's tool loop, and mugen serves its own tools to it
+  over MCP (`agy`'s own commands, files and pages are denied; its web search
+  stays). Each call runs in a workspace of its own (`~/.mugen/run/NAME.agy`):
+  the system prompt is a custom agent's (`.agents/agents/mugen.md`), mugen's
+  MCP server is in `.agents/mcp_config.json`. An effort a model lacks runs as
+  the highest it has under it (`xhigh` on carbon: `high`). `agy` takes text
+  only: an image is named by its message's line, not sent. Your Antigravity
+  plan's quota applies (`agy usage` shows what is left).
 - **OpenAI's models, on codex with its own sign-in.** `/model
   gpt-6.3-astra` (or `gpt-6.2-sol`, `gpt-6-luna`: 11 to 13 in `/model`'s
   list; `/model LABEL`, `MUGEN_PICK` and `MUGEN_COMPACTOR` take any `gpt-`
@@ -601,9 +592,8 @@ tmux's history, not the chat.
 | `MUGEN_WEB_SEARCH` | `web_search_20260209` | the web search tool's type (`--api`) |
 | `MUGEN_WIRE` | | `api`: the same as `--api` |
 | `MUGEN_CLAUDE` | `claude` | the Claude Code CLI to run |
-| `MUGEN_AGY` | `agy` | Google's Antigravity CLI to run, for a Gemini model |
+| `MUGEN_AGY` | `agy` | Google's Antigravity CLI to run, for a Gemini model (on its own sign-in, `agy`) |
 | `MUGEN_CODEX` | `codex` | OpenAI's Codex CLI to run, for an OpenAI model (on its own sign-in, `codex login`) |
-| `MUGEN_GEMINI_KEY` | `~/.config/mugen/gemini-api-key` | the Gemini API key's file (the key alone, `chmod 600`); `GEMINI_API_KEY` is never read |
 | `MUGEN_TRANSCRIPTS` | `chat` | which calls Claude Code saves as sessions: `chat` (turns, agents, goal checks), `all` (summaries too), `none` |
 | `MUGEN_DEBUG_DIR` | | where each chat call's Claude Code debug log goes (none if unset) |
 | `MUGEN_PLAIN` | | `1`: not the full screen (lines as they come, a prompt) |

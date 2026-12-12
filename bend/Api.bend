@@ -509,12 +509,13 @@ def ap.cc.why.cc(+status: U32, +why: String) -> String:
   Bool.pick(String, Bool.or(U32.is_eq(status, 401), String.contains(why, "/login")), "Claude Code is not signed in (/login signs it in, or `mugen login` in another window; this chat goes on once you have): " ++ why,
     "Claude Code: " ++ why)
 
-# agy's (Agy.bend): the key refused or missing (it runs on the Gemini API
-# key only, never a sign-in)
+# agy's (Agy.bend): not signed in (it runs on agy's own sign-in, `agy`,
+# never an API key of the environment's)
 def ap.cc.why.ay(+status: U32, +why: String) -> String:
   +w = String.to_lower(why)
-  Bool.pick(String, Bool.or(Bool.or(U32.is_eq(status, 401), U32.is_eq(status, 403)), Bool.or(String.contains(w, "api_key"), String.contains(w, "api key"))),
-    "the Gemini API refused the key, or found none (mugen reads it from ~/.config/mugen/gemini-api-key, or the file MUGEN_GEMINI_KEY names: the key alone; a Gemini model runs on that key only): " ++ why,
+  Bool.pick(String, Bool.or(Bool.or(U32.is_eq(status, 401), U32.is_eq(status, 403)),
+      Bool.or(String.contains(w, "authentication required"), Bool.or(String.contains(w, "not logged in"), String.contains(w, "sign in")))),
+    "agy is not signed in (run `agy` in another terminal to sign in with your Google account; this chat goes on once you have): " ++ why,
     "agy: " ++ why)
 
 # codex's (Codex.bend): not signed in (it runs on its own sign-in, `codex
@@ -605,7 +606,7 @@ def ap.pick.id(p: ap.Pick) -> String:
       ap.id(m)
 
 # a Gemini model's label (gemini-4-carbon and the like): its calls run on
-# agy with the Gemini API key (Agy.bend), whatever the chat's wire
+# agy with agy's own sign-in (Agy.bend), whatever the chat's wire
 def ap.gemini(+label: String) -> Bool:
   String.starts_with(label, "gemini-")
 
@@ -687,8 +688,8 @@ def ap.body.if(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, its: List<&2, ap.Item>) -> St
       ap.body(cfg, a, its)
 
 # the settings of a call on its model: on a Gemini model, agy's wire with
-# the key (Code.bend cc.gem: never a Google sign-in); on an OpenAI model,
-# codex's with its own sign-in (cc.cdx); else c's
+# its own sign-in (Code.bend cc.gem); on an OpenAI model, codex's with its
+# own sign-in (cc.cdx); else c's
 def ap.cfg.on(gem: Bool, c: ap.Cfg) -> ap.Cfg:
   match gem c:
     case True{} ap.Cfg{curl, url, max, web, unit, cc}:
@@ -707,7 +708,7 @@ def ap.cfg.for(c: ap.Cfg, +p: ap.Pick) -> ap.Cfg:
   ap.cfg.cx(ap.openai(ap.pick.id(p)), ap.cfg.on(ap.gemini(ap.pick.id(p)), c))
 
 # a step of a call: its body sent, as often as busy calls for; on a Gemini
-# model, on agy with the key (ap.cfg.for)
+# model, on agy with its own sign-in (ap.cfg.for)
 def ap.step(cfg0: ap.Cfg, +a: ap.Ask, its: List<&2, ap.Item>, +notes: Chan(String), +ctl: String) -> IO(ap.Step):
   +p = ap.ask.pick(a)
   +cfg = ap.cfg.for(cfg0, p)

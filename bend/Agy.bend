@@ -6,26 +6,23 @@ import ./Print.bend as P
 
 # Agy: the calls on Google's Antigravity CLI (agy), for Gemini (the user,
 # 11-29: "add antigravity compatibility ('agy -p' or whatever fits best): i
-# want to be able to use gemini 4 with mugen"), with a Gemini API key only
-# (the user, 11-30: "Google has strict ToS and it only allows custom ai
-# harness to use gemini over an api key ... remove being able to login with
-# my subscription and just keep the api key access"). A call on a Gemini
-# model (`/model gemini-4-carbon`: Api.bend ap.cfg.for) runs on agy with
-# the key in its environment, read from its file by the shell (ay.sh;
-# ~/.config/mugen/gemini-api-key, MUGEN_GEMINI_KEY: never an argument, so
-# never in a process list nor in the chat), agy's modelProvider "gemini"
-# (the Gemini API), in a home of its own (run/agy), where no Google sign-in
-# is, and none of agy's is reached (no other key, credentials, D-Bus). With
-# no key in the file, the call fails, saying so; it never falls back to a
-# sign-in. Code.bend runs agy as it runs Claude Code: one process a call,
-# its stdin a FIFO of stream-json messages, its events on stdout, a JSON a
-# line, our tools through the same MCP relay. What differs is here:
+# want to be able to use gemini 4 with mugen"; 12-12: personal Antigravity
+# subscription via agy's own sign-in, per Antigravity Terms §6). A call on
+# a Gemini model (`/model gemini-4-neon`: Api.bend ap.cfg.for) runs on the
+# unmodified agy CLI in headless streaming mode with agy's own sign-in
+# (run `agy` in a terminal to sign in, `/logout` inside agy to switch
+# accounts; no API key, ADC or endpoint override is passed, and mugen never
+# reads or touches Google OAuth tokens). Code.bend runs agy as it runs
+# Claude Code: one process a call, its stdin a FIFO of stream-json messages,
+# its events on stdout, a JSON a line, our tools through the same MCP relay.
+# What differs is here:
 #
-# - agy's arguments (ay.args): the key's wrapper, stream-json both ways, the
-#   model and its effort (one the model has, ay.effort), the custom agent
-#   `mugen`, no slash commands, and settings for this run only: the
-#   workspace trusted; our MCP server's tools allowed and agy's own
-#   commands, files and URLs denied; the Gemini API.
+# - agy's arguments (ay.args): API keys and ADC unset (ay.env), stream-json
+#   both ways, the model and its effort (one the model has, ay.effort), the
+#   custom agent `mugen`, no slash commands, and settings for this run only:
+#   the workspace trusted; our MCP server's tools allowed and agy's own
+#   commands, files and URLs denied; modelProvider "" (agy's own sign-in,
+#   never direct Gemini API key mode).
 # - the workspace a call runs in (a dir of its own, ctl.agy): agy takes a
 #   system prompt only as a custom agent's (.agents/agents/mugen.md: its
 #   body), and MCP servers from the workspace (.agents/mcp_config.json:
@@ -74,24 +71,16 @@ def ay.denied() -> List<&2, String>:
 
 # the settings of one run (--settings: never saved): the workspace trusted
 # (its agent and MCP config read), our MCP server's tools allowed, agy's own
-# denied; the Gemini API (with the key, never a sign-in)
+# denied; modelProvider "" (agy's own sign-in, never direct Gemini API key)
 def ay.settings(+ws: String) -> String:
   J.js.write(J.JObj{[J.JKv{"trustedWorkspaces", J.JArr{[J.JStr{ws}]}},
     J.JKv{"permissions", J.JObj{[J.JKv{"allow", J.JArr{[J.JStr{"mcp(mugen/*)"}]}}, J.JKv{"deny", J.JArr{ay.strs(ay.denied())}}]}},
-    J.JKv{"modelProvider", J.JStr{"gemini"}}]})
+    J.JKv{"modelProvider", J.JStr{""}}]})
 
-# Start empty. In particular no ambient key, keyring, ADC, proxy or
-# GOOGLE_GEMINI_BASE_URL override. GNU env expands PATH before clearing
-# the environment. Only the key's wrapper sees the path to the file.
-def ay.env(+home: String) -> List<&2, String>:
-  ["-i", "-S", "PATH=${PATH}", "HOME=" ++ home, "XDG_CONFIG_HOME=" ++ home ++ "/.config",
-   "XDG_DATA_HOME=" ++ home ++ "/.local/share", "XDG_CACHE_HOME=" ++ home ++ "/.cache", "XDG_STATE_HOME=" ++ home ++ "/.local/state"]
-
-# $0 is the file, not the key. Check the owner and permissions on the
-# opened descriptor, not a second look at the filename. Nothing secret
-# goes into argv. Exit 78 before exec if the key is unusable.
-def ay.sh() -> String:
-  "umask 077\nbad() { echo 'mugen: need a private Gemini API key file (one line, chmod 600; MUGEN_GEMINI_KEY names it)' >&2; exit 78; }\n[ -f \"$0\" ] && [ -s \"$0\" ] || bad\nexec 8< \"$0\" || bad\nowner=$(id -u) || bad\ncase $(stat -Lc '%u:%a' /proc/$$/fd/8) in \"$owner:600\"|\"$owner:400\") ;; *) bad ;; esac\nkey=$(cat <&8) || bad\nexec 8<&-\ncase \"$key\" in ''|*[[:space:]]*) bad ;; esac\nmkdir -p \"$HOME/.gemini/antigravity-cli\" || exit 1\nexport GEMINI_API_KEY=\"$key\"\nexec \"$@\"\n"
+# agy's environment, as env makes it: no API key, ADC or base-URL override
+# of the environment's (agy's own sign-in via the OS keyring only)
+def ay.env() -> List<&2, String>:
+  ["-u", "GEMINI_API_KEY", "-u", "GOOGLE_API_KEY", "-u", "AGY_ADC_AUTH", "-u", "GOOGLE_GEMINI_BASE_URL", "-u", "GOOGLE_APPLICATION_CREDENTIALS"]
 
 # efforts by rank: low 1, medium 2, high 3, xhigh 4, max 5 (else 0)
 def ay.rank(+e: String) -> Nat:
@@ -119,13 +108,12 @@ def ay.under(es: List<&2, String>, +r: Nat, +best: String, +first: String) -> St
 def ay.effort(+model: String, +e: String) -> String:
   Bool.pick(String, Nat.is_eq(ay.rank(e), 0n), e, ay.under(ay.efforts(model), ay.rank(e), "", ""))
 
-# A call's arguments to env: agy's environment (home its home), the key's
-# wrapper (key its file), agy (prog), stream-json both ways, the model, its
-# effort ("" the model's own), the agent, no slash commands, the settings;
-# ws: the call's workspace
-def ay.args(+prog: String, +key: String, +home: String, +model: String, +effort: String, +ws: String) -> List<&2, String>:
+# A call's arguments to env: agy's environment (API keys and ADC unset),
+# agy (prog), stream-json both ways, the model, its effort ("" the model's
+# own), the agent, no slash commands, the settings; ws: the call's workspace
+def ay.args(+prog: String, +model: String, +effort: String, +ws: String) -> List<&2, String>:
   +e = ay.effort(model, effort)
-  List.concat(&2, String, [ay.env(home), ["sh", "-c", ay.sh(), key],
+  List.concat(&2, String, [ay.env(),
     [prog, "--input-format", "stream-json", "--output-format", "stream-json", "--agent", "mugen", "--model", model],
     ay.opt(Bool.not(String.is_empty(e)), ["--effort", e]),
     ["--disable-slash-commands", "--settings", ay.settings(ws)]])

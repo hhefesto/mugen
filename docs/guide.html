@@ -518,13 +518,13 @@ mugen --api</pre>
         </div>
         <div class="card">
           <span class="pill">Model</span>
-          <h3>Gemini, on agy with an API key</h3>
-          <div class="how">/model gemini-4-carbon</div>
+          <h3>Gemini, on agy with its sign-in</h3>
+          <div class="how">/model gemini-4-neon</div>
           <ul>
             <li>For a single reply outside the chat: <code>mugen agy -p 'your prompt'</code>. Or pipe a prompt to <code>mugen agy --model gemini-4-neon -p</code>. Only the prompt is sent, not the chat history. No Claude login needed.</li>
-            <li>Both modes use Google's Antigravity CLI (<code>agy</code>) with your Gemini API key only. No subscription login or fallback. Check the <a href="https://antigravity.google/terms/">Antigravity terms</a> and <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> before use.</li>
-            <li>The key goes alone in <code>~/.config/mugen/gemini-api-key</code> (<code>chmod 600</code>; <code>MUGEN_GEMINI_KEY</code> names another file). The shell that starts agy reads it into agy's environment: never an argument, never in the chat.</li>
-            <li>agy runs in a home of its own (<code>~/.mugen/run/agy</code>), with no Google sign-in and none of your other keys; no key in the file, the call fails, saying so.</li>
+            <li>Both modes use the unmodified Google Antigravity CLI (<code>agy</code>) in headless streaming mode with <code>agy</code>'s own sign-in (run <code>agy</code> in a terminal to sign in, <code>/logout</code> inside <code>agy</code> to switch accounts; permitted under <a href="https://antigravity.google/terms/">Antigravity terms, §6</a>).</li>
+            <li>mugen never touches Google OAuth tokens, and unsets <code>GEMINI_API_KEY</code>, <code>GOOGLE_API_KEY</code>, <code>AGY_ADC_AUTH</code>, <code>GOOGLE_GEMINI_BASE_URL</code> and <code>GOOGLE_APPLICATION_CREDENTIALS</code> (with <code>modelProvider: ""</code>) so calls use your Antigravity subscription, not AI Studio API billing.</li>
+            <li>Summaries go to <code>gemini-4-hydrogen</code> at low (unless <code>MUGEN_COMPACTOR</code> is set). <code>agy usage</code> shows your remaining quota.</li>
             <li>agy runs the tool loop, mugen serves its tools over MCP; agy's own commands, files and pages are denied. Text only: an image is named, not sent.</li>
           </ul>
         </div>
@@ -637,9 +637,8 @@ mugen --api</pre>
             <tr><td><code>MUGEN_DEBUG_DIR</code></td><td></td><td>Where chat calls write Claude Code's debug logs; unset, they write none.</td></tr>
             <tr><td><code>MUGEN_TRANSCRIPTS</code></td><td><code>chat</code></td><td>Which calls are saved as sessions: <code>chat</code>, <code>all</code>, <code>none</code>.</td></tr>
             <tr><td><code>MUGEN_WIRE</code></td><td></td><td><code>api</code> does the same as <code>--api</code>.</td></tr>
-            <tr><td><code>MUGEN_AGY</code></td><td><code>agy</code></td><td>Google's Antigravity CLI to run, for a Gemini model.</td></tr>
+            <tr><td><code>MUGEN_AGY</code></td><td><code>agy</code></td><td>Google's Antigravity CLI to run, for a Gemini model (on its own sign-in).</td></tr>
             <tr><td><code>MUGEN_CODEX</code></td><td><code>codex</code></td><td>OpenAI's Codex CLI to run, for an OpenAI model (on its own sign-in).</td></tr>
-            <tr><td><code>MUGEN_GEMINI_KEY</code></td><td><code>~/.config/mugen/gemini-api-key</code></td><td>The Gemini API key's file (the key alone); <code>GEMINI_API_KEY</code> is never read.</td></tr>
             <tr><td><code>MUGEN_PLAIN</code></td><td></td><td><code>1</code>: no full screen; lines as they come and a <code>λ</code> prompt (also when <code>TERM=dumb</code>, as in Emacs' shell).</td></tr>
             <tr><td><code>MUGEN_DIR</code></td><td><code>~/.mugen</code></td><td>The chat's data dir. Another dir is another chat, which another mugen can hold at the same time.</td></tr>
             <tr><td><code>MUGEN_WORK</code></td><td><code>~/.mugen/work</code></td><td>Where the tools run, a dir per agent.</td></tr>

@@ -1271,8 +1271,8 @@ def ag.wire(on: Bool, +env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO
     case False{}:
       ag.api.run(env, ask, says)
 
-# the env of a call on its model: on a Gemini model, agy's wire with the
-# Gemini API key (Api.bend ap.cfg.for)
+# the env of a call on its model: on a Gemini model, agy's wire with its
+# own sign-in (Api.bend ap.cfg.for)
 def ag.env.for(e: ag.Env, +p: A.ap.Pick) -> ag.Env:
   match e:
     case ag.Env{c, h, w, b, t}:
