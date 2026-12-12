@@ -7,6 +7,7 @@ import ./Clock.bend as K
 import ./View.bend as V
 import ./Pic.bend as Pc
 import ./Agy.bend as Y
+import ./Codex.bend as X
 import ./Usage.bend as Us
 
 # Code: the calls on Claude Code's CLI (`claude -p`), the default wire: a
@@ -34,61 +35,74 @@ import ./Usage.bend as Us
 # Settings ------------------------------------------------------------------
 
 # the wire (0 the API by curl, 1 Claude Code, 2 agy with the Gemini API
-# key: a call's own, on a Gemini model, Api.bend ap.cfg.for), Claude
-# Code's program, the debug logs' dir ("" none), whose transcripts are
-# kept (0 none, 1 the chat's calls, 2 all), run/ (the calls' files), the
-# work dir, agy's program, the Gemini API key's file (agy's environment
-# has the key from it, Agy.bend ay.sh: never an argument, never a sign-in)
+# key, 3 codex with its own sign-in: a call's own, on a Gemini or an
+# OpenAI model, Api.bend ap.cfg.for), Claude Code's program, the debug
+# logs' dir ("" none), whose transcripts are kept (0 none, 1 the chat's
+# calls, 2 all), run/ (the calls' files), the work dir, agy's program, the
+# Gemini API key's file (agy's environment has the key from it, Agy.bend
+# ay.sh: never an argument, never a sign-in), codex's program
 type cc.Cfg is Data:
-  cc.Cfg{wire: U32, prog: String, debug: String, trans: U32, run: String, work: String, agy: String, key: String}
+  cc.Cfg{wire: U32, prog: String, debug: String, trans: U32, run: String, work: String, agy: String, key: String, codex: String}
 
 def cc.cfg.wire(c: cc.Cfg) -> U32:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       w
 
 def cc.cfg.prog(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       p
 
 def cc.cfg.debug(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       d
 
 def cc.cfg.trans(c: cc.Cfg) -> U32:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       t
 
 def cc.cfg.run(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       r
 
 def cc.cfg.work(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       k
 
 def cc.cfg.agy(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       a
 
 def cc.cfg.key(c: cc.Cfg) -> String:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
       y
 
 # the settings of a call on a Gemini model: agy's wire, with the key
 def cc.gem(c: cc.Cfg) -> cc.Cfg:
   match c:
-    case cc.Cfg{w, p, d, t, r, k, a, y}:
-      cc.Cfg{2, p, d, t, r, k, a, y}
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
+      cc.Cfg{2, p, d, t, r, k, a, y, x}
 
-# a CLI runs the calls (Claude Code, or agy), not curl
+def cc.cfg.codex(c: cc.Cfg) -> String:
+  match c:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
+      x
+
+# the settings of a call on an OpenAI model: codex's wire, with codex's
+# own sign-in (Codex.bend)
+def cc.cdx(c: cc.Cfg) -> cc.Cfg:
+  match c:
+    case cc.Cfg{w, p, d, t, r, k, a, y, x}:
+      cc.Cfg{3, p, d, t, r, k, a, y, x}
+
+# a CLI runs the calls (Claude Code, agy or codex), not curl
 def cc.on(+c: cc.Cfg) -> Bool:
   U32.is_ge(cc.cfg.wire(c), 1)
 
@@ -100,6 +114,20 @@ def cc.claude(+c: cc.Cfg) -> Bool:
 # let another app use Gemini by an API key only)
 def cc.agy(+c: cc.Cfg) -> Bool:
   U32.is_eq(cc.cfg.wire(c), 2)
+
+# codex runs them, signed in by itself (`codex login`)
+def cc.codex(+c: cc.Cfg) -> Bool:
+  U32.is_eq(cc.cfg.wire(c), 3)
+
+# another CLI than Claude Code runs them (agy, codex): its events are read
+# as Claude Code's (Agent.bend), and its results say its tokens (Claude
+# Code's outputs do)
+def cc.alien(+c: cc.Cfg) -> Bool:
+  U32.is_ge(cc.cfg.wire(c), 2)
+
+# the CLI's name, as a failure says whose it is
+def cc.cli(+c: cc.Cfg) -> String:
+  Bool.pick(String, cc.agy(c), "agy", Bool.pick(String, cc.codex(c), "codex", "claude"))
 
 # agy's arguments to env for a call (Agy.bend ay.args): its home is run/agy
 # (none of the user's: no sign-in there), the key from its file
@@ -277,16 +305,47 @@ def cc.user.cc(content: List<&2, J.Json>, +uuid: String) -> String:
   J.js.write(J.JObj{[J.JKv{"type", J.JStr{"user"}}, J.JKv{"message", J.JObj{[J.JKv{"role", J.JStr{"user"}}, J.JKv{"content", J.JArr{content}}]}},
     J.JKv{"parent_tool_use_id", J.JNull{}}, J.JKv{"uuid", J.JStr{uuid}}]}) ++ "\n"
 
-# (agy's has no id: it says a message taken in order, Agy.bend ay.taken)
-def cc.user.on(agy: Bool, content: List<&2, J.Json>, +uuid: String) -> String:
-  match agy:
-    case True{}:
+# (agy's has no id: it says a message taken in order, Agy.bend ay.taken;
+# codex takes none on stdin while it runs: its call's message is its
+# prompt's file, cc.cx.prompt, and one sent later is never written, so
+# never taken: it goes again as the next turn)
+def cc.user.on(wire: Nat, content: List<&2, J.Json>, +uuid: String) -> String:
+  match wire:
+    case 2n:
       Y.ay.user(content)
-    case False{}:
+    case 3n:
+      ""
+    case _:
       cc.user.cc(content, uuid)
 
 def cc.user(+c: cc.Cfg, content: List<&2, J.Json>, +uuid: String) -> String:
-  cc.user.on(cc.agy(c), content, uuid)
+  cc.user.on(U32.to_nat(cc.cfg.wire(c)), content, uuid)
+
+# a message's texts as codex's prompt has them (Codex.bend cx.prompt): its
+# blocks with text, an image a line saying so
+def cc.cx.texts(bs: List<&2, V.vw.B>) -> List<&2, String>:
+  match bs:
+    case []:
+      []
+    case V.vw.B{SNil{}, mark} <> t:
+      cc.cx.texts(t)
+    case V.vw.B{SCon{Chr{1}, p}, mark} <> t:
+      X.cx.image() <> cc.cx.texts(t)
+    case V.vw.B{text, mark} <> t:
+      text <> cc.cx.texts(t)
+
+def cc.cx.prompt(bs: List<&2, V.vw.B>) -> String:
+  X.cx.prompt(cc.cx.texts(bs))
+
+# a call's prompt file on codex (its control files' name and .cx.prompt)
+def cc.cx.file(+ctl: String) -> String:
+  ctl ++ ".cx.prompt"
+
+# where codex's threads are kept (Codex.bend cx.sh: the seeds' dir), for
+# the chat's own turns (who "": mugen's; an agent's call is a thread of its
+# own)
+def cc.cx.seed(+c: cc.Cfg, +who: String) -> String:
+  Bool.pick(String, String.is_empty(who), cc.cfg.run(c) ++ "/codex", "")
 
 def cc.say(+c: cc.Cfg, +text: String, +uuid: String) -> String:
   cc.user(c, [cc.text(text, False{})], uuid)
@@ -543,18 +602,38 @@ def cc.once.ay(+c: cc.Cfg, +id: String, +effort: String, +system: String, +block
     Unit <- cc.ay.rm(own, ws)
     return cc.ay.out(o)
 
-def cc.once.wire(agy: Bool, +c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
-  match agy:
-    case True{}:
+# codex's output read as Claude Code's (Codex.bend cx.read)
+def cc.cx.out(o: S.mu.Out) -> S.mu.Out:
+  match o:
+    case S.mu.Out{st, out, err}:
+      S.mu.Out{st, X.cx.read(out), err}
+
+# a call of one turn on codex: one of the threads such calls share (Codex.bend
+# cx.slots: a summary reads the view from the cache the one before wrote),
+# no MCP server, no web search; its message on stdin, its system prompt in
+# a file of its own
+def cc.once.cx(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
+  +sys = Bool.pick(String, String.is_empty(ctl), cc.cfg.run(c) ++ "/once", ctl ++ ".once") ++ ".cx.system"
+  do IO<S.mu.Out>:
+    r : Result<&1, &1, U32 & String, Unit> <- S.mu.save(sys, system, 0)
+    o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", cc.cfg.work(c) ++ "/main", "env"],
+      cc.list(X.cx.args(cc.cfg.codex(c), "", cc.cfg.run(c) ++ "/codex", X.cx.slots(), sys, "", id, effort, fast, False{}, []))), cc.cx.prompt(blocks), 67108864, 960000)
+    return cc.cx.out(o)
+
+def cc.once.wire(wire: Nat, +c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
+  match wire:
+    case 2n:
       cc.once.ay(c, id, effort, system, blocks, ctl)
-    case False{}:
+    case 3n:
+      cc.once.cx(c, id, effort, fast, system, blocks, ctl)
+    case _:
       cc.once.cc(c, id, effort, fast, system, blocks, ctl)
 
 # (its requests kept, for /cache: Usage.bend; a summary's, or with a ctl
 # that is no summary's a goal check's)
 def cc.once(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
   do IO<S.mu.Out>:
-    +o : S.mu.Out <- cc.once.wire(cc.agy(c), c, id, effort, fast, system, blocks, ctl)
+    +o : S.mu.Out <- cc.once.wire(U32.to_nat(cc.cfg.wire(c)), c, id, effort, fast, system, blocks, ctl)
     Unit <- Us.us.keep.out(cc.cfg.run(c), "main", Us.us.once.kind(ctl), id, cc.out.text(o))
     return o
 
@@ -593,21 +672,33 @@ def cc.mcp.ay(+ctl: String, names: List<&2, String>) -> String:
   Y.ay.mcp(cc.relay(ctl), names)
 
 # a call's arguments to env, on its CLI: agy's (Agy.bend; ws its workspace),
-# or Claude Code's
+# codex's, or Claude Code's
 def cc.argv.ay(+c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
   match r:
     case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast}:
       cc.list(cc.ay.args(c, id, effort, ws))
 
-def cc.argv.on(agy: Bool, +c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
-  match agy:
-    case True{}:
+# codex's (Codex.bend cx.args): the call's prompt file, the chat's thread
+# (seed: its dir, "" a thread of its own), the system prompt's file, our
+# MCP server by its relay, web search when the call has Claude Code's
+def cc.argv.cx(+c: cc.Cfg, r: cc.Run, +ctl: String, +seed: String) -> List<String>:
+  match r:
+    case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast}:
+      cc.list(X.cx.args(cc.cfg.codex(c), cc.cx.file(ctl), seed, 0n, sys, ctl ++ ".cc.mcp.out", id, effort, fast, Bool.not(String.is_empty(tools)), cc.relay(ctl)))
+
+def cc.argv.on(wire: Nat, +c: cc.Cfg, r: cc.Run, +ws: String, +ctl: String, +seed: String) -> List<String>:
+  match wire:
+    case 2n:
       cc.argv.ay(c, r, ws)
-    case False{}:
+    case 3n:
+      cc.argv.cx(c, r, ctl, seed)
+    case _:
       cc.args(c, r)
 
-def cc.argv(+c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
-  cc.argv.on(cc.agy(c), c, r, ws)
+# (ws: agy's workspace; ctl: the call's control files; seed: codex's
+# thread's dir, cc.cx.seed)
+def cc.argv(+c: cc.Cfg, r: cc.Run, +ws: String, +ctl: String, +seed: String) -> List<String>:
+  cc.argv.on(U32.to_nat(cc.cfg.wire(c)), c, r, ws, ctl, seed)
 
 # the call started in the background: env's arguments
 def cc.start(+c: cc.Cfg, +ctl: String, +cwd: String, args: List<String>) -> IO(S.mu.Out):

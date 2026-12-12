@@ -26,6 +26,7 @@ import ./Emacs.bend as Em
 import ./Remind.bend as Rd
 import ./Usage.bend as Us
 import ./Meta.bend as Mt
+import ./Codex.bend as Cx
 
 # Hub: the chat (the original's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -436,20 +437,42 @@ def hb.cfg.compactor(c: hb.Cfg) -> Maybe<&2, A.ap.Pick>:
 def hb.on.gem(+s: hb.S) -> Bool:
   A.ap.gemini(A.ap.pick.id(hb.pick(s)))
 
-def hb.compactor.auto(gem: Bool) -> A.ap.Pick:
-  Bool.pick(A.ap.Pick, gem, A.ap.Pick{"gemini-4-hydrogen", "low", "slow"}, A.ap.Pick{"haiku-5.5", "high", "slow"})
+# the chat's model is OpenAI's (on codex, with codex's own sign-in)
+def hb.on.oai(+s: hb.S) -> Bool:
+  A.ap.openai(A.ap.pick.id(hb.pick(s)))
 
-def hb.compactor.of(m: Maybe<&2, A.ap.Pick>, +gem: Bool) -> A.ap.Pick:
+# the chat's model is another's than Claude's: nothing of Claude's plan
+# (its sign-in, its limits) is its own
+def hb.on.ext(+s: hb.S) -> Bool:
+  Bool.or(hb.on.gem(s), hb.on.oai(s))
+
+# whose a model is: 1 Gemini's, 2 OpenAI's, 0 Claude's
+def hb.stack(+id: String) -> Nat:
+  Bool.pick(Nat, A.ap.gemini(id), 1n, Bool.pick(Nat, A.ap.openai(id), 2n, 0n))
+
+# the summaries' model beside a model of each (k: hb.stack): the light one
+# of its own, so a chat on one vendor asks nothing of another (OpenAI's:
+# Codex.bend cx.light)
+def hb.compactor.auto(k: Nat) -> A.ap.Pick:
+  match k:
+    case 1n:
+      A.ap.Pick{"gemini-4-hydrogen", "low", "slow"}
+    case 2n:
+      A.ap.Pick{Cx.cx.light(), Cx.cx.light.effort(), "slow"}
+    case _:
+      A.ap.Pick{"haiku-5.5", "high", "slow"}
+
+def hb.compactor.of(m: Maybe<&2, A.ap.Pick>, k: Nat) -> A.ap.Pick:
   match m:
     case Some{cp}:
       cp
     case None{}:
-      hb.compactor.auto(gem)
+      hb.compactor.auto(k)
 
 # the compactor in force now: MUGEN_COMPACTOR's when set, else the vendor's
-# (haiku-5.5 on Claude, gemini-4-hydrogen on Gemini)
+# (haiku-5.5 on Claude, gemini-4-hydrogen on Gemini, gpt-6-luna on OpenAI)
 def hb.compactor(+s: hb.S) -> A.ap.Pick:
-  hb.compactor.of(hb.cfg.compactor(hb.cfg(s)), hb.on.gem(s))
+  hb.compactor.of(hb.cfg.compactor(hb.cfg(s)), hb.stack(A.ap.pick.id(hb.pick(s))))
 
 def hb.cfg.tty(c: hb.Cfg) -> Bool:
   match c:
@@ -1179,17 +1202,18 @@ def hb.limited(+s: hb.S, +now: Nat, +tz: U32, +at: Nat) -> IO(hb.S):
     Unit <- hb.limit.watch(Cc.cc.claude(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s2)))), s2, Nat.div(wake, 1000n))
     return s2
 
-# the turn's call failed: at a usage limit (on Claude, never on Gemini),
-# mugen goes on by itself later; else it waits for a message
+# the turn's call failed: at a usage limit (on Claude; never on Gemini, and
+# codex's own limit is said as codex says it), mugen goes on by itself
+# later; else it waits for a message
 def hb.failed(+s: hb.S, +text: String) -> IO(hb.S):
   do IO<hb.S>:
     +now : Nat <- S.mu.wall()
     tz : U32 <- S.mu.tzoff(now)
     r : Result<&1, &1, U32 & String, String> <- S.mu.read_file(hb.dir(s) ++ "/run/limits.json")
-    +at : Nat = Bool.pick(Nat, hb.on.gem(s), 0n, hb.limit.got(r))
+    +at : Nat = Bool.pick(Nat, hb.on.ext(s), 0n, hb.limit.got(r))
     +n : U32 = M.me.count(hb.mem(s))
     m : Maybe<&2, St.st.Root> <- St.st.message(hb.dir(s), Bool.pick(U32, U32.is_eq(n, 0), 0, (n - 1 : U32)))
-    +hit : Bool = Bool.and(Bool.not(hb.on.gem(s)), Bool.or(Nat.is_gt(at, now), Bool.and(Bool.not(U32.is_eq(n, 0)), hb.limit.said(m))))
+    +hit : Bool = Bool.and(Bool.not(hb.on.ext(s)), Bool.or(Nat.is_gt(at, now), Bool.and(Bool.not(U32.is_eq(n, 0)), hb.limit.said(m))))
     Bool.pick(IO(hb.S), hit, hb.limited(s, now, tz, at), hb.note(s, "No reply: " ++ hb.chop(text) ++ ". Send a message to try again."))
 
 # what mugen says for itself when the limit has reset
@@ -2092,7 +2116,7 @@ def hb.now.why(+at: Nat, +now: Nat, +tz: U32, +kind: String) -> String:
     "they go as soon as the summaries before them are built")
 
 def hb.now.wait(+s: hb.S) -> IO(hb.S):
-  +gem = A.ap.gemini(A.ap.pick.id(hb.compactor(s)))
+  +gem = Nat.is_gt(hb.stack(A.ap.pick.id(hb.compactor(s))), 0n)
   do IO<hb.S>:
     +now : Nat <- S.mu.wall()
     tz : U32 <- S.mu.tzoff(now)
@@ -2139,13 +2163,14 @@ def hb.cmd.code(+w: String) -> Nat:
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
             Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))))
 
-# whose model a pick names: Gemini's (on agy, with the Gemini API key) or
-# Claude's (on the API or Claude Code); said in the pick kept (till 0.29.0
+# whose model a pick names: Gemini's (on agy, with the Gemini API key),
+# OpenAI's (on codex, with its own sign-in) or Claude's (on the API or
+# Claude Code); said in the pick kept (till 0.29.0
 # the vendor was the chat's wire's, "agy" with `mugen --agy`, and a pick
 # kept on one wire was not taken on another: now every pick runs on its
 # model's own, so any pick kept is taken)
 def hb.vendor(+p: A.ap.Pick) -> String:
-  Bool.pick(String, A.ap.gemini(A.ap.pick.id(p)), "gemini-api", "claude-api")
+  Bool.pick(String, A.ap.gemini(A.ap.pick.id(p)), "gemini-api", Bool.pick(String, A.ap.openai(A.ap.pick.id(p)), "openai-codex", "claude-api"))
 
 # the Gemini API key's file (Code.bend cc.Cfg)
 def hb.key.file(+s: hb.S) -> String:
@@ -2158,11 +2183,23 @@ def hb.key.said(o: S.mu.Out, +path: String, +sum: String) -> String:
       Bool.pick(String, U32.is_eq(st, 0), " (Gemini, summaries on " ++ sum ++ ", on the Gemini API key in " ++ path ++ "; never a Google sign-in)",
         "; but there is no Gemini API key in " ++ path ++ ": put the key there, alone (chmod 600), or name its file in MUGEN_GEMINI_KEY; a Gemini model runs on that key only")
 
-def hb.key.note(gem: Bool, +path: String, +sum: String) -> IO(String):
-  match gem:
-    case True{}:
+# an OpenAI model picked: what it runs on, or that codex is not signed in
+# (`codex login status`: 0 signed in) or not there
+def hb.codex.said(o: S.mu.Out, +prog: String, +sum: String) -> String:
+  match o:
+    case S.mu.Out{+st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), " (OpenAI, summaries on " ++ sum ++ ", on codex with its own sign-in)",
+        Bool.pick(String, U32.is_eq(st, 127), "; but there is no " ++ prog ++ " to run: an OpenAI model runs on OpenAI's Codex CLI (MUGEN_CODEX names it)",
+          "; but codex is not signed in: run `" ++ prog ++ " login` in a terminal (an OpenAI model runs on codex's own sign-in only)"))
+
+# (k: hb.stack; path: the Gemini API key's file; prog: codex)
+def hb.key.note(k: Nat, +path: String, +sum: String, +prog: String) -> IO(String):
+  match k:
+    case 1n:
       IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "test -s \"$0\"", path], "", 4096, 5000), o => IO.pure(String, hb.key.said(o, path, sum)))
-    case False{}:
+    case 2n:
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "command -v \"$0\" > /dev/null 2>&1 || exit 127; \"$0\" login status > /dev/null 2>&1", prog], "", 4096, 15000), o => IO.pure(String, hb.codex.said(o, prog, sum)))
+    case _:
       IO.pure(String, "")
 
 def hb.pick.json(+vendor: String, p: A.ap.Pick) -> J.Json:
@@ -2189,7 +2226,7 @@ def hb.set.pick(+s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
   do IO<hb.S>:
     Unit <- M.me.save(m)
     Unit <- hb.stop.compactions(changed, hb.dir(s1))
-    note : String <- hb.key.note(A.ap.gemini(A.ap.pick.id(p)), hb.key.file(s1), hb.pick.model(hb.compactor(s1)))
+    note : String <- hb.key.note(hb.stack(A.ap.pick.id(p)), hb.key.file(s1), hb.pick.model(hb.compactor(s1)), Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s1)))))
     hb.tell.user(s1, "the chat now runs on " ++ hb.pick.label(p) ++ note)
 
 def hb.set.goal(+s: hb.S, g: Maybe<&2, String>) -> IO(hb.S):
@@ -2267,12 +2304,20 @@ def hb.on.cc(+s: hb.S) -> Bool:
 def hb.billed(+s: hb.S) -> String:
   "billed per token to the API key"
 
-# the chat on a Gemini model: what pays for its calls ("" on Claude's)
+# what pays for a Gemini model's calls, and for an OpenAI model's
+def hb.billed.key() -> String:
+  "billed per token to the Gemini API key"
+
+def hb.billed.codex() -> String:
+  "codex's sign-in pays (a ChatGPT plan's usage: codex says its limit when one is hit)"
+
+# the chat on a Gemini or an OpenAI model: what pays for its calls ("" on
+# Claude's)
 def hb.billed.gem(+s: hb.S) -> String:
-  Bool.pick(String, A.ap.gemini(A.ap.pick.id(hb.pick(s))), " · the chat's Gemini calls: billed per token to the Gemini API key", "")
+  Bool.pick(String, hb.on.gem(s), " · the chat's Gemini calls: " ++ hb.billed.key(), Bool.pick(String, hb.on.oai(s), " · the chat's OpenAI calls: " ++ hb.billed.codex(), ""))
 
 def hb.limits(+s: hb.S) -> IO(String):
-  Bool.pick(IO(String), hb.on.gem(s), IO.pure(String, "billed per token to the Gemini API key"),
+  Bool.pick(IO(String), hb.on.ext(s), IO.pure(String, Bool.pick(String, hb.on.gem(s), hb.billed.key(), hb.billed.codex())),
     do IO<String>:
       +now : Nat <- S.mu.wall()
       tz : U32 <- S.mu.tzoff(now)
@@ -2308,7 +2353,8 @@ def hb.workdir(+s: hb.S) -> String:
   hb.tilde(hb.cfg.home(hb.cfg(s)), hb.cfg.work(hb.cfg(s)) ++ "/main")
 
 def hb.acct(+s: hb.S) -> String:
-  Bool.pick(String, hb.on.gem(s), "Gemini API key (" ++ hb.tilde(hb.cfg.home(hb.cfg(s)), hb.key.file(s)) ++ "), on agy", hb.cfg.acct(hb.cfg(s)))
+  Bool.pick(String, hb.on.gem(s), "Gemini API key (" ++ hb.tilde(hb.cfg.home(hb.cfg(s)), hb.key.file(s)) ++ "), on agy",
+    Bool.pick(String, hb.on.oai(s), "codex's own sign-in (codex login), on codex", hb.cfg.acct(hb.cfg(s))))
 
 def hb.status.lines(+s: hb.S, +lim: String) -> String:
   +m = hb.mem(s)
@@ -2942,7 +2988,7 @@ def hb.login.end(+s: hb.S, +out: String, +status: String) -> IO(hb.S):
 # a watch of its own)
 def hb.login.seen(+s: hb.S, +at: U32, +status: String) -> IO(hb.S):
   +acct = hb.limit.acct(status)
-  +still = Bool.and(Bool.and(U32.is_eq(M.me.count(hb.mem(s)), at), Bool.and(hb.on.cc(s), Bool.not(hb.on.gem(s)))), Bool.not(String.is_empty(acct)))
+  +still = Bool.and(Bool.and(U32.is_eq(M.me.count(hb.mem(s)), at), Bool.and(hb.on.cc(s), Bool.not(hb.on.ext(s)))), Bool.not(String.is_empty(acct)))
   Bool.pick(IO(hb.S), still, hb.login.to(s, acct, "signed in outside the chat (mugen login): " ++ acct ++ ". The chat's next call goes with it"), IO.pure(hb.S, s))
 
 # what a sign-in's thread said (Ev.bend ev.Login)

@@ -11,6 +11,7 @@ import ./Code.bend as C
 import ./Mcp.bend as Q
 import ./Pic.bend as Pc
 import ./Agy.bend as Y
+import ./Codex.bend as X
 import ./Usage.bend as Us
 
 # Agent: a call in mugen's own loop (the original's Agent.ts), for mugen's turn or
@@ -446,15 +447,19 @@ def ag.tail.start(+ch: Chan(ag.Cv), +quit: Chan(Unit), +ctl: String) -> IO(Unit)
     b : Result<&1, &1, U32 & String, File> <- File.open(ctl ++ ".cc.mcp.in", "r")
     ag.tail.open(ch, quit, a, b)
 
-# agy's events read as Claude Code's (Agy.bend ay.feed): every line the
+# agy's events read as Claude Code's (Agy.bend ay.feed), and codex's
+# (Codex.bend cx.feed: the text held is its state): every line the
 # files give passes here, the events' made Claude Code's (a response's
 # text held till it is done), MCP's and the files' end as they are, so
 # their order holds; it ends with the files'
-def ag.ay.fed(ev: Bool, +line: String, +text: String) -> Y.ay.Fed:
-  match ev:
-    case True{}:
+# (cx: codex's events, Codex.bend cx.feed; else agy's)
+def ag.ay.fed(ev: Bool, cx: Bool, +line: String, +text: String) -> Y.ay.Fed:
+  match ev cx:
+    case True{} False{}:
       Y.ay.feed(line, text)
-    case False{}:
+    case True{} True{}:
+      X.cx.feed(line, text)
+    case False{} _:
       Y.ay.Fed{[line], text}
 
 def ag.ay.send(ls: List<&2, String>, +k: U32, +ch: Chan(ag.Cv)) -> IO(Unit):
@@ -464,33 +469,34 @@ def ag.ay.send(ls: List<&2, String>, +k: U32, +ch: Chan(ag.Cv)) -> IO(Unit):
     case l <> t:
       IO.bind(Unit, Unit, ag.cv.send(ch, ag.CLine{k, l}), u => ag.ay.send(t, k, ch))
 
-def ag.ay.relay(fuel: Nat, m: Maybe<&1, ag.Cv>, +text: String, +pre: Chan(ag.Cv), +ch: Chan(ag.Cv)) -> IO(Unit):
+def ag.ay.relay(fuel: Nat, m: Maybe<&1, ag.Cv>, +cx: Bool, +text: String, +pre: Chan(ag.Cv), +ch: Chan(ag.Cv)) -> IO(Unit):
   match fuel m:
     case 1n+f Some{ag.CLine{+k, +line}}:
-      +fed = ag.ay.fed(U32.is_eq(k, 0), line, text)
+      +fed = ag.ay.fed(U32.is_eq(k, 0), cx, line, text)
       do IO<Unit>:
         Unit <- ag.ay.send(Y.ay.fed.lines(fed), k, ch)
         m2 : Maybe<&1, ag.Cv> <- Chan.recv(ag.Cv, pre)
-        ag.ay.relay(f, m2, Y.ay.fed.text(fed), pre, ch)
+        ag.ay.relay(f, m2, cx, Y.ay.fed.text(fed), pre, ch)
     case 1n+f Some{ag.CEnd{e}}:
       ag.cv.send(ch, ag.CEnd{e})
     case 1n+f Some{x}:
       do IO<Unit>:
         Unit <- ag.cv.send(ch, x)
         m2 : Maybe<&1, ag.Cv> <- Chan.recv(ag.Cv, pre)
-        ag.ay.relay(f, m2, text, pre, ch)
+        ag.ay.relay(f, m2, cx, text, pre, ch)
     case _ _:
       IO.pure(Unit, Unit{})
 
-# the files followed: on agy through the relay, else straight to the call
-def ag.ay.start(agy: Bool, +ch: Chan(ag.Cv), +quit: Chan(Unit), +ctl: String) -> IO(Unit):
-  match agy:
+# the files followed: on agy or codex (alien: cx says which) through the
+# relay, else straight to the call
+def ag.ay.start(alien: Bool, +cx: Bool, +ch: Chan(ag.Cv), +quit: Chan(Unit), +ctl: String) -> IO(Unit):
+  match alien:
     case True{}:
       do IO<Unit>:
         +pre : Chan(ag.Cv) <- Chan.new(ag.Cv, 4096)
         Unit <- IO.spawn(Unit, ag.tail.start(pre, quit, ctl))
         m : Maybe<&1, ag.Cv> <- Chan.recv(ag.Cv, pre)
-        ag.ay.relay(U32.to_nat(4294967295), m, "", pre, ch)
+        ag.ay.relay(U32.to_nat(4294967295), m, cx, "", pre, ch)
     case False{}:
       ag.tail.start(ch, quit, ctl)
 
@@ -671,6 +677,11 @@ def ag.us.kind(+env: ag.Env) -> String:
 def ag.us.run(+env: ag.Env) -> String:
   C.cc.cfg.run(A.ap.cfg.cc(ag.cfg(env)))
 
+# the model a result's tokens are kept under, on a CLI whose outputs say
+# none: agy's "gemini" (as it always was), codex's the model asked (id)
+def ag.us.model(+env: ag.Env, +id: String) -> String:
+  Bool.pick(String, C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), "gemini", id)
+
 # an output of Claude Code's: its messages logged and shown, its replies
 # kept; its request kept, for /cache, if its message is another than the
 # output's before (the first of its turn if none came since the call began
@@ -793,7 +804,7 @@ def ag.cc.lost.say(lost: Bool, +env: ag.Env) -> IO(Unit):
 
 # a result: its tokens shown (Usage.bend us.said: the share read from the
 # cache, whether the turn began warm or cold), and kept as one request on
-# agy, whose outputs say none. Answered, the messages held go on as the next
+# agy and on codex, whose outputs say none (id: the model asked). Answered, the messages held go on as the next
 # turn; else, every message taken, stdin is closed. A turn that failed (a
 # refusal, an error) ends the call, at once if a message sent was not taken.
 # A message the turn used (its result's user_message_uuids) but never said
@@ -802,7 +813,7 @@ def ag.cc.lost.say(lost: Bool, +env: ag.Env) -> IO(Unit):
 # (Claude Code takes messages in order: none after it was taken). Answered
 # with a message still to take, the call waits on Claude Code's next turn,
 # its clock started (ag.cc.clock).
-def ag.cc.result(+env: ag.Env, +texts: Chan(String), +s: ag.Cs, +j: J.Json) -> IO(ag.Cs):
+def ag.cc.result(+env: ag.Env, +texts: Chan(String), +s: ag.Cs, +id: String, +j: J.Json) -> IO(ag.Cs):
   +res = C.cc.res.of(j)
   +fine = C.cc.res.fine(res)
   +held = Bool.not(List.is_empty(&2, String, ag.cs.held(s)))
@@ -811,7 +822,7 @@ def ag.cc.result(+env: ag.Env, +texts: Chan(String), +s: ag.Cs, +j: J.Json) -> I
   +open = Bool.and(Bool.and(ag.cs.open(s), Bool.not(lost)), Bool.and(fine, Bool.or(held, Bool.not(taken))))
   do IO<ag.Cs>:
     Unit <- ag.show(env, "usage", Us.us.said(j))
-    Unit <- Bool.pick(IO(Unit), C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), Us.us.keep.result(ag.us.run(env), ag.us.who(env), ag.us.kind(env), "gemini", j), IO.pure(Unit, Unit{}))
+    Unit <- Bool.pick(IO(Unit), C.cc.alien(A.ap.cfg.cc(ag.cfg(env))), Us.us.keep.result(ag.us.run(env), ag.us.who(env), ag.us.kind(env), ag.us.model(env, id), j), IO.pure(Unit, Unit{}))
     Unit <- ag.cc.lost.say(lost, env)
     +s2 : ag.Cs <- ag.cc.flush.if(Bool.and(Bool.and(fine, held), Bool.not(lost)), env, texts, s)
     Unit <- ag.cc.close.if(Bool.or(Bool.not(fine), Bool.and(taken, Bool.not(held))), texts)
@@ -883,7 +894,7 @@ def ag.cc.event.go(k: Nat, +env: ag.Env, +texts: Chan(String), +s: ag.Cs, +id: S
     case 1n:
       ag.cc.user(env, s, j)
     case 2n:
-      ag.cc.result(env, texts, s, j)
+      ag.cc.result(env, texts, s, id, j)
     case 3n:
       ag.cc.retry(env, s, j)
     case 4n:
@@ -1107,21 +1118,22 @@ def ag.cc.drain(n: Nat, need: Nat, m: Maybe<&1, ag.Cv>, +ch: Chan(ag.Cv), +left:
 # how the call ended: stopped; answered (its last output's replies), or
 # stopped by the model (a refusal, a stop reason); else the AI service's
 # doing (no result: busy)
-def ag.cc.done.of(r: Maybe<&2, C.cc.Res>, +agy: Bool, +replies: String) -> ag.Next:
+def ag.cc.done.of(r: Maybe<&2, C.cc.Res>, +wire: U32, +replies: String) -> ag.Next:
   match r:
     case Some{C.cc.Res{g, +ok, +status, +stop, +why}}:
       Bool.pick(ag.Next, Bool.and(ok, C.cc.fine(stop)), ag.Done{True{}, replies, 0},
         Bool.pick(ag.Next, ok, ag.Done{False{}, "stopped: " ++ stop, 1},
-          Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(agy, status, why), 3})))
+          Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(wire, status, why), 3})))
     case None{}:
       ag.Done{False{}, ag.busy(), 3}
 
 def ag.cc.done(+env: ag.Env, +s: ag.Cs) -> ag.Next:
-  Bool.pick(ag.Next, ag.cs.stop(s), ag.Done{False{}, "stopped", 2}, ag.cc.done.of(ag.cs.res(s), C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), T.tx.join(ag.cs.last(s), "\n\n")))
+  Bool.pick(ag.Next, ag.cs.stop(s), ag.Done{False{}, "stopped", 2}, ag.cc.done.of(ag.cs.res(s), C.cc.cfg.wire(A.ap.cfg.cc(ag.cfg(env))), T.tx.join(ag.cs.last(s), "\n\n")))
 
-# Claude Code's complaint (or agy's), shown when it ended with no result
+# Claude Code's complaint (or agy's, or codex's), shown when it ended with
+# no result
 def ag.cc.said(+env: ag.Env, +err: String) -> IO(Unit):
-  +who = Bool.pick(String, C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), "agy: ", "claude: ")
+  +who = C.cc.cli(A.ap.cfg.cc(ag.cfg(env))) ++ ": "
   Bool.pick(IO(Unit), String.is_empty(err), IO.pure(Unit, Unit{}), ag.show(env, "mind", who ++ String.take(err, 2000n)))
 
 def ag.cc.err(+env: ag.Env, +s: ag.Cs) -> IO(Unit):
@@ -1208,8 +1220,17 @@ def ag.ay.files(agy: Bool, +ws: String, +ask: A.ap.Ask, +ctl: String) -> IO(Unit
     case False{}:
       IO.pure(Unit, Unit{})
 
-# A call run on Claude Code (or agy, in its workspace) to its end, told to
-# the hub, as ag.api.run's
+# codex's prompt written (Codex.bend): the call's message, whole, in its
+# file (codex exec reads it as its stdin; nothing goes on the FIFO)
+def ag.cx.files(codex: Bool, +ask: A.ap.Ask, +ctl: String) -> IO(Unit):
+  match codex:
+    case True{}:
+      IO.bind(Result<&1, &1, U32 & String, Unit>, Unit, S.mu.save(C.cc.cx.file(ctl), C.cc.cx.prompt(A.ap.ask.blocks(ask)), 0), r => IO.pure(Unit, Unit{}))
+    case False{}:
+      IO.pure(Unit, Unit{})
+
+# A call run on Claude Code (or agy, in its workspace, or codex, on its
+# prompt's file) to its end, told to the hub, as ag.api.run's
 def ag.cc.run(+env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
   +cc = A.ap.cfg.cc(ag.cfg(env))
   +agy = C.cc.agy(cc)
@@ -1222,17 +1243,18 @@ def ag.cc.run(+env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
     Unit <- ag.cc.files(ctl, A.ap.ask.system(ask))
     mk : Result<&1, &1, U32 & String, Unit> <- S.mu.mkdirs(cwd)
     Unit <- ag.ay.files(agy, ws, ask, ctl)
+    Unit <- ag.cx.files(C.cc.codex(cc), ask, ctl)
     +u : String <- C.cc.uuid()
     +sid : String = Bool.pick(String, keep, u, "")
     +debug : String <- Bool.pick(IO(String), keep, C.cc.debug.file(cc, ag.cc.name(ag.who(env)), u), IO.pure(String, ""))
     +tools : String = Bool.pick(String, U32.is_eq(ag.ask.searches(ask), 0), "", "WebSearch")
     +run : C.cc.Run = C.cc.Run{A.ap.pick.id(p), A.ap.pick.effort(p), ctl ++ ".cc.system", tools, C.cc.mcp(ctl), sid, debug, False{}, String.eq(A.ap.pick.speed(p), "fast")}
-    o : S.mu.Out <- C.cc.start(cc, ctl, Bool.pick(String, agy, ws, cwd), C.cc.argv(cc, run, ws))
+    o : S.mu.Out <- C.cc.start(cc, ctl, Bool.pick(String, agy, ws, cwd), C.cc.argv(cc, run, ws, ctl, C.cc.cx.seed(cc, ag.who(env))))
     Unit <- ag.cc.failed(Bool.not(U32.is_eq(ag.out.status(o), 0)), ctl)
     +ch : Chan(ag.Cv) <- Chan.new(ag.Cv, 4096)
     +texts : Chan(String) <- Chan.new(String, 256)
     +quit : Chan(Unit) <- Chan.new(Unit, 1)
-    Unit <- IO.spawn(Unit, ag.ay.start(agy, ch, quit, ctl))
+    Unit <- IO.spawn(Unit, ag.ay.start(C.cc.alien(cc), C.cc.codex(cc), ch, quit, ctl))
     Unit <- IO.spawn(Unit, IO.bind(Result<&1, &1, U32 & String, File>, Unit, File.open(ctl ++ ".cc.in", "w"), r => ag.hold.open(texts, r)))
     Unit <- IO.spawn(Unit, IO.bind(Maybe<&1, E.ev.Say>, Unit, Chan.recv(E.ev.Say, says), m => ag.fwd(U32.to_nat(4294967295), m, says, ch)))
     +first : String <- C.cc.uuid()

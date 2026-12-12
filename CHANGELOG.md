@@ -2,6 +2,43 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.39.0 (2026-12-11)
+
+- OpenAI's models, on OpenAI's Codex CLI (the user, 12-11: "add
+  integration for openai models into mugen. I want to test the new Astra
+  within mugen with codex. Use the equivalent to `claude -p` for `codex`"):
+  `/model gpt-6.3-astra` (or `gpt-6.2-sol`, `gpt-6-luna`, any `gpt-` id;
+  11 to 13 in `/model`'s list) runs the chat's calls on `codex exec`, on
+  either wire, with codex's own sign-in (`codex login`, a ChatGPT plan: no
+  API key of the environment's is passed on). codex runs each call's tool
+  loop and mugen serves its tools to it over MCP, as with Claude Code and
+  agy; codex's own shell, patches, apps, plugins, agents, images, browser,
+  memories and hooks are off, its sandbox read-only, and none of your
+  codex config is read (your `~/.codex/AGENTS.md` and codex's skills' list
+  still reach the model: codex has no switch for them). Its own web search
+  is on where Claude's is, and shows as a tool with what it found.
+  `/effort` is low to max, `/speed fast` is OpenAI's priority tier.
+  `MUGEN_CODEX` names the codex to run.
+- Summaries beside an OpenAI model are on `gpt-6-luna` at medium (the
+  user: "An equivalent to Haiku also has to be chosen for the openai
+  stack"), unless `MUGEN_COMPACTOR` is set; the status line and `/status`
+  say it.
+- The prompt cache on codex (the user: "you should also be able to show
+  cache hit and adjust for that"). Shown: a turn's line and `/cache` count
+  what codex says the cache gave (`cached_input_tokens`), as they do
+  Claude's. Adjusted: OpenAI keys its cache by codex's thread, and a new
+  thread a call (`codex exec`'s way) read 3 to 8 thousand tokens of a view
+  of 119 thousand; so the chat's turns resume one thread kept for them,
+  and the summaries and goal checks share eight (codex lets one process
+  write a thread at a time), each put back to its first message before a
+  call: the same view then read 111 of 116 thousand from the cache. The
+  threads are sessions of codex's (`~/.codex/sessions`, one a thread, its
+  file put back each call) kept under `~/.mugen/run/codex`.
+- What codex can't do yet: a message sent while it works is taken when its
+  turn ends, not between its tool calls (`codex exec` reads one prompt);
+  an image is named, not sent; a usage limit of the plan's is said as
+  codex says it, and mugen does not go on by itself when it resets.
+
 ## 0.38.2 (2026-12-11)
 
 - The status line says which model writes the memory's summaries (the

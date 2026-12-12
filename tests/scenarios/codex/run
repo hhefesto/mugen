@@ -1,0 +1,46 @@
+#!/bin/sh
+# /model gpt-6.3-astra moves the chat to codex (a stand-in for it here) on
+# codex's own sign-in, with summaries on gpt-6-luna: each runs in a thread
+# kept for it (a seed made once, then resumed), the turn's and a summary's;
+# nothing is asked of Claude, and the pick is kept with its vendor.
+cat > "$PWD/fakecodex" <<'EOF'
+#!/bin/sh
+if [ "$1" = "--version" ]; then echo "codex-cli 0.0.0-fake"; exit 0; fi
+if [ "$1" = "login" ]; then exit 0; fi
+shift
+mode=new
+id=fake-$$
+if [ "$1" = "resume" ]; then mode=resume; id=$2; shift 2; fi
+model=""
+effort=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ephemeral) mode=own; shift ;;
+    -m) model="$2"; shift 2 ;;
+    -c) case "$2" in model_reasoning_effort=*) effort=$(printf '%s' "${2#*=}" | tr -d '"') ;; esac; shift 2 ;;
+    *) shift ;;
+  esac
+done
+in=$(cat)
+printf '%s %s %s\n' "$mode" "$model" "$effort" >> "$FAKE_CODEX_LOG"
+if [ "$mode" = new ]; then
+  mkdir -p "$CODEX_HOME/sessions/2026/01/01"
+  printf 'seed\n' > "$CODEX_HOME/sessions/2026/01/01/rollout-2026-01-01T00-00-00-$id.jsonl"
+  ans="ok"
+elif [ "$model" = "gpt-6-luna" ]; then
+  ans="user: long message"
+else
+  ans="Hello from Astra."
+fi
+printf '{"type":"thread.started","thread_id":"%s"}\n' "$id"
+printf '{"type":"turn.started"}\n'
+printf '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"%s","phase":"final_answer"}}\n' "$ans"
+printf '{"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":80,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}\n'
+EOF
+chmod +x "$PWD/fakecodex"
+
+export FAKE_CODEX_LOG="$PWD/codex.log"
+export CODEX_HOME="$PWD/codexhome"
+export MUGEN_CODEX="$PWD/fakecodex"
+long=$(printf 'B%.0s' $(seq 1 600))
+( printf '/model gpt-6.3-astra\n%s\n' "$long"; sleep 2; printf 'second\n'; sleep 2 ) | timeout 60 "$MUGEN"

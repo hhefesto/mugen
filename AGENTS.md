@@ -20,6 +20,7 @@ owns.
 | `Api`, `Compact` | a call's step, by curl (`--api`) or Claude Code's CLI (one turn); compaction jobs |
 | `Code`, `Mcp` | Claude Code's CLI (`claude -p`, the default wire): argv, stream-json, the launch; our tools as an MCP server |
 | `Agy` | Google's Antigravity CLI (`agy`, for a Gemini model, `/model gemini-4-carbon`, on the Gemini API key only: Api.bend `ap.cfg.for`), run by Code as Claude Code is: the key's wrapper (`ay.sh`) and agy's own home, its argv, its workspace (the system prompt as a custom agent's, our MCP server), its messages, and its events read as Claude Code's (`ay.feed`; Agent.bend's relay `ag.ay.relay`, and `ag.cc.said.id` for the messages it takes) |
+| `Codex` | OpenAI's Codex CLI (`codex exec`, for an OpenAI model, `/model gpt-6.3-astra`, on codex's own sign-in: Api.bend `ap.cfg.for`), run by Code as Claude Code is (wire 3): its argv (the model, effort and speed, the system prompt as its instructions, a read-only sandbox, codex's own features off, our MCP server approved), the wrapper (`cx.sh`: the call's thread kept and resumed so that OpenAI's prompt cache, keyed by the thread, is read; the chat's own thread, eight shared by the summaries, a lock each), the prompt (one, in a file: a later message goes as the next turn), and its events read as Claude Code's (`cx.feed`, through Agent.bend's relay `ag.ay.relay`; the usage with what the cache gave) |
 | `Tail` | an agent's log read from its end (pure, on Base alone, with laws in `LAWS.bend`): where the tail starts, its whole lines, the rest's lines; Store's `st.agent.tail` and `st.agent.rest` read the files, Screen's agent's tab shows the tail at once and puts the rest, read in the background, before it |
 | `Cache`, `Usage` | the prompt cache: its arithmetic (pure, on Base alone: a request's tokens sent anew, read, written; the share read; sums), with laws (`LAWS.bend`, `PROOF.bend`); each request kept as a line of `run/usage/DAY.jsonl` as it is made (Code's one-turn calls, Agent's outputs, Api's steps), the days read side by side, `/cache`'s page and the line said after a turn |
 | `Ev`, `Tools`, `Diff`, `Agent` | events to the hub; local tools; unified diffs; the tool loop (`ag.api.run`), or Claude Code's call (`ag.cc.run`) |
@@ -94,6 +95,18 @@ owns.
   has no stand-in yet (the scenarios run on `claude` and `api`): a live run
   is `MUGEN_AGY=... MUGEN_PICK=gemini-4-carbon:low:slow mugen` in pipe mode,
   with the key in `~/.config/mugen/gemini-api-key`.
+- `codex`: Codex.bend (`bend/tests/CodexCheck.bend`): codex's events read
+  as Claude Code's (`codex exec --json`'s own lines: an answer, our tool,
+  its thoughts, its web search and what it found, a model it has not, the
+  API's error and status), the usage with the cache's share, the prompt,
+  the arguments (a thread of its own, the chat's, one of the summaries',
+  fast, a search, our MCP server), the wrapper's lines. The scenario
+  `codex` runs the wire end to end against a stand-in (`fakecodex`, in its
+  `run`): the threads made once and resumed, the summaries on gpt-6-luna.
+  A live run is `MUGEN_PICK=gpt-6-luna:low:slow mugen` in pipe mode, signed
+  in with `codex login`; after a codex upgrade, check there that a thread
+  put back still resumes (`run/codex/*/*/status` is 0) and that `/cache`
+  shows the view read.
 - `emacs`: Emacs's asks read as what they are, the velocity's round, the
   keys around them (Shift-Tab, M-m, M-e) and what emacs mode lets through,
   the status line's effort and speed, and the asks taken from a dir in
@@ -158,6 +171,10 @@ that can be written in bend"). What is not:
   fakeclaude.ts, not alone.
 - Shell (`tools/*.sh`, `tools/memdiff/run.sh`): thin drivers of the checks
   (they start the programs and compare what they print and leave).
+- The wrappers a CLI starts in (`cc.launch`, `ay.sh`, `cx.sh`: strings in
+  Code.bend, Agy.bend, Codex.bend): what must happen in the call's own
+  process before the CLI takes its place (its group and files, agy's key
+  into its environment, codex's thread locked, put back and resumed).
 - `tools/usage-import.sh` and `tools/usage-import.jq`: the import's
   driver, and jq taking a few fields from each line of Claude Code's
   transcripts (a transcript holds the whole view at every turn: 5 GB a

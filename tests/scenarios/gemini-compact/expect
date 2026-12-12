@@ -10,7 +10,10 @@ Choose a model (now opus-5.5:xhigh:slow · summaries on haiku-5.5):
   8. gemini-3.8-flash   Gemini 3.8 Flash · fast 3.8 · API key (low..high)
   9. gemini-3.1-pro     Gemini 3.1 Pro · 3.1 pro · API key (low, high)
  10. fable-5.2          Claude Fable 5.2 · toughest challenges · usage credits (low..max)
-Type 1-10 (or /model NAME) to switch; anything else cancels.
+ 11. gpt-6.3-astra      GPT-6.3 Astra · OpenAI's most capable · codex sign-in (low..max)
+ 12. gpt-6.2-sol        GPT-6.2 Sol · OpenAI's fast go-to · codex sign-in (low..max)
+ 13. gpt-6-luna         GPT-6 Luna · OpenAI's light one · codex sign-in (low..max)
+Type 1-13 (or /model NAME) to switch; anything else cancels.
 [the chat now runs on gemini-4-carbon:high (Gemini, summaries on gemini-4-hydrogen, on the Gemini API key in @DIR@/gem-key; never a Google sign-in)]
 user: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 mugen: Hello from Gemini Carbon.
