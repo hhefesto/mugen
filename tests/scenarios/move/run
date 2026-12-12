@@ -1,0 +1,24 @@
+#!/bin/sh
+# `mugen move KIND`: a data dir whose replies are kept under another kind
+# (here "robo") given the kind "mugen"; the move again, refused (the
+# backup is there); a kind that is none, and none at all; then mugen on
+# the moved dir: a zoom reads the reply back under its new kind
+d="$MUGEN_DIR"
+mkdir -p "$d/main" "$d/tree"
+cat > "$d/main/2026-01-02.jsonl" <<'END'
+{"kind":"user","text":"hello there","i":0,"size":17,"date":"2026-01-02T10:00:00.000Z"}
+{"kind":"robo","text":"hi, I am here","i":1,"size":19,"date":"2026-01-02T10:00:01.000Z"}
+END
+cat > "$d/tree/2026-01-02.jsonl" <<'END'
+{"l":0,"i":0,"text":"user: hello there","size":17}
+{"l":0,"i":1,"text":"robo: hi, I am here","size":19}
+END
+{
+  timeout 60 "$MUGEN" move robo; echo "exit $?"
+  timeout 60 "$MUGEN" move robo; echo "exit $?"
+  timeout 60 "$MUGEN" move Robo; echo "exit $?"
+  timeout 60 "$MUGEN" move mugen; echo "exit $?"
+  timeout 60 "$MUGEN" move user; echo "exit $?"
+  timeout 60 "$MUGEN" move; echo "exit $?"
+} 2>&1
+echo "what did you say?" | timeout 120 "$MUGEN"

@@ -166,6 +166,7 @@
           askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
           metacheck = bendBinary pkgs "metacheck" "tests/MetaCheck.bend";
           tailcheck = bendBinary pkgs "tailcheck" "tests/TailCheck.bend";
+          movecheck = bendBinary pkgs "movecheck" "tests/MoveCheck.bend";
           usagecheck = bendBinary pkgs "usagecheck" "tests/UsageCheck.bend";
           # the requests mugen's calls made before mugen kept them (0.35.0),
           # from Claude Code's transcripts, for /cache: `nix run
@@ -377,8 +378,10 @@
             export HOME=$TMPDIR
             cp -r ${bendSrc}/bend src
             chmod -R u+w src
+            set -o pipefail
             bend src/PROOF.bend --verdict 2>&1 | tee result
             grep -qx "ALL PROOFS CHECK" result
+            if grep -q 'SOME PROOFS FAIL' result; then exit 1; fi
             touch $out
           '';
           # agy's wire (bend/tests/AgyCheck.bend): its events read as Claude
@@ -430,6 +433,16 @@
           # whole log's blocks (the lines' part is proved: the check laws)
           tail = pkgs.runCommand "tail" { } ''
             ${self.packages.${system}.tailcheck}/bin/tailcheck $TMPDIR/w | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # `mugen move OLD` (bend/tests/MoveCheck.bend): the lines as
+          # Move.bend makes them, and a data dir moved: its files the ones
+          # Store writes for the kind "mugen", its indexes Store's own slot
+          # for slot, the backup what the dir held (mv, sync and rmdir are
+          # coreutils'; the scenario move runs the command and its refusals)
+          move = pkgs.runCommand "move" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
+            ${self.packages.${system}.movecheck}/bin/movecheck $TMPDIR/w | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

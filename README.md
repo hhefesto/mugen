@@ -611,6 +611,65 @@ tmux's history, not the chat.
 The data dir holds the log and the tree as JSON lines, a file per local day
 (see AGENTS.md).
 
+## Moving a data dir
+
+Until 0.36.0 mugen kept its replies under the kind `unii`, UniiChat's name
+for them. Since then a reply's kind is `mugen`, and the view, a zoom, the
+screens and mugen-app know a reply by that alone. A data dir written
+before 0.36.0 is moved once, with mugen quit:
+
+```sh
+mugen move unii        # the dir is MUGEN_DIR, or ~/.mugen
+```
+
+It writes `main/`, `tree/` and the agents' logs (`docs/agent/`) anew, under
+`move.new/` in the dir:
+
+- a reply's record gets the kind `mugen`, and its size (the bytes of
+  `kind: text`) the difference between the two kinds;
+- a message's own line in the tree (level 0) that begins `unii: ` begins
+  `mugen: `, its size likewise;
+- every other line is copied as it is, a line a crash cut short too.
+
+`main.idx` and `tree.idx` are made for the new files, a slot a line as
+mugen's own indexing gives it, and `idx.json` says where each log ends.
+Every line changed is read back as JSON beside the line it was: the kind
+and the size differ, and nothing else. Only when no line fails that are
+the old logs and indexes renamed into `before-move/` (the backup: never
+written to, read by nothing) and the new ones put in their place. If a
+line fails, nothing is moved: the dir is as it was, with what was written
+in `move.new/`.
+
+What it leaves alone:
+
+- The summaries (the tree's lines above a message's own). Their words are
+  the model's, and they say `unii` both as a tag (`unii: ...`) and of the
+  program by the name it had, which no rule tells apart: the view shows
+  them as they were written.
+- `view.json`, the input's history, the reminders, the images, the work
+  dirs and `run/`.
+
+It refuses to start while a mugen runs on the dir (it takes the dir's
+lock), when `move.new/` or `before-move/` is there already, and when
+`main/`, `tree/` or `docs/agent/` hold anything but `.jsonl` files. It also
+refuses to relabel a user, tool, echo, work, ai or note record. It handles
+the older five-field sorted layout and refuses an old reply in a layout
+it cannot convert. With no replies of that kind, the files are copied
+unchanged and the backup is still made. The renames at its end take a
+moment; cut during them, each log or index is whole under one of its two
+names: the old one in `before-move/`, the new one in `move.new/` until it
+is in place.
+
+The files are taken sixteen at a time and each one's lines turned in four
+parts at once, side by side; the reads, the writes and the indexes' slots
+are sequential: later entries must win if two records use the same slot.
+Before moving a real chat, use a private copy to check the conversion
+and allow space for both the originals and the new logs.
+
+After a move, restart mugen-app's server if it runs on the dir (it keeps
+the indexes' slots in memory). Keep `before-move/` until you have verified
+the result. Do not reopen a moved dir with an older binary.
+
 ## Develop
 
 `nix develop`, then see [AGENTS.md](AGENTS.md) for the layout, the tests

@@ -1,0 +1,62 @@
+#!/bin/sh
+set -e
+# the reply under its new kind, its size the kinds' difference more; the
+# user's line as it was
+diff -u - "$1/main/2026-01-02.jsonl" <<'END'
+{"kind":"user","text":"hello there","i":0,"size":17,"date":"2026-01-02T10:00:00.000Z"}
+{"kind":"mugen","text":"hi, I am here","i":1,"size":20,"date":"2026-01-02T10:00:01.000Z"}
+END
+diff -u - "$1/tree/2026-01-02.jsonl" <<'END'
+{"l":0,"i":0,"text":"user: hello there","size":17}
+{"l":0,"i":1,"text":"mugen: hi, I am here","size":20}
+END
+# the backup holds what the dir held
+diff -u - "$1/before-move/main/2026-01-02.jsonl" <<'END'
+{"kind":"user","text":"hello there","i":0,"size":17,"date":"2026-01-02T10:00:00.000Z"}
+{"kind":"robo","text":"hi, I am here","i":1,"size":19,"date":"2026-01-02T10:00:01.000Z"}
+END
+diff -u - "$1/before-move/tree/2026-01-02.jsonl" <<'END'
+{"l":0,"i":0,"text":"user: hello there","size":17}
+{"l":0,"i":1,"text":"robo: hi, I am here","size":19}
+END
+test ! -e "$1/move.new"
+# nothing of the old kind is left in the logs, the chat after the move included
+if grep -rq '"kind":"robo"' "$1/main" "$1/docs" ||
+   grep -rq '"text":"robo: ' "$1/tree"; then exit 1; fi
+
+# Refusals must fail without replacing the input. No real chat here.
+reject() {
+  if MUGEN_DIR="$1" timeout 30 "$MUGEN" move "$2" > refusal 2>&1; then
+    echo "unexpected success: $1 $2"
+    exit 1
+  else
+    test "$?" = 1
+  fi
+  test ! -e "$1/before-move"
+}
+d=$1-refuse
+mkdir -p "$d/main"
+f=$d/main/2026-01-04.jsonl
+printf '%s\n' '{"i":0,"kind":"robo","size":8,"text":"hi","date":"d"}' > "$f"
+cp "$f" original
+for k in user tool echo work note ai; do
+  reject "$d" "$k"
+  test ! -e "$d/move.new"
+done
+(
+  flock -n 9
+  reject "$d" robo
+  grep -q 'is open' refusal
+  test ! -e "$d/move.new"
+) 9>"$d/lock"
+reject "$d" robo
+grep -q '1 line of the old kind' refusal
+cmp "$f" original
+
+# Directory listing errors must never mean "no logs".
+mkdir -p "$d-bad"
+printf 'not a directory\n' > "$d-bad/main"
+reject "$d-bad" robo
+grep -q 'cannot list' refusal
+test -f "$d-bad/main"
+test ! -e "$d-bad/move.new"

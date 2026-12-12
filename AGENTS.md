@@ -22,6 +22,7 @@ owns.
 | `Agy` | Google's Antigravity CLI (`agy`, for a Gemini model, `/model gemini-4-carbon`, on the Gemini API key only: Api.bend `ap.cfg.for`), run by Code as Claude Code is: the key's wrapper (`ay.sh`) and agy's own home, its argv, its workspace (the system prompt as a custom agent's, our MCP server), its messages, and its events read as Claude Code's (`ay.feed`; Agent.bend's relay `ag.ay.relay`, and `ag.cc.said.id` for the messages it takes) |
 | `Codex` | OpenAI's Codex CLI (`codex exec`, for an OpenAI model, `/model gpt-6.3-astra`, on codex's own sign-in: Api.bend `ap.cfg.for`), run by Code as Claude Code is (wire 3): its argv (the model, effort and speed, the system prompt as its instructions, a read-only sandbox, codex's own features off, our MCP server approved), the wrapper (`cx.sh`: the call's thread kept and resumed so that OpenAI's prompt cache, keyed by the thread, is read; the chat's own thread, eight shared by the summaries, a lock each), the prompt (one, in a file: a later message goes as the next turn), and its events read as Claude Code's (`cx.feed`, through Agent.bend's relay `ag.ay.relay`; the usage with what the cache gave) |
 | `Tail` | an agent's log read from its end (pure, on Base alone, with laws in `LAWS.bend`): where the tail starts, its whole lines, the rest's lines; Store's `st.agent.tail` and `st.agent.rest` read the files, Screen's agent's tab shows the tail at once and puts the rest, read in the background, before it |
+| `Move`, `MoveRun` | `mugen move OLD`, for a data dir from before 0.36.0 (README, Moving a data dir): a log's lines with the replies' kind made `mugen` (Move: pure, on Base alone; the kind and the size of a message's record, of a message's own line in the tree; a summary left as it is), and the dir's move (MoveRun: the logs written anew under `move.new/`, their indexes made as Store's indexing makes them, every line changed read back as JSON beside the one it was, then the old ones renamed into `before-move/` and the new ones into place; sixteen files at once, a file's lines in four parts) |
 | `Cache`, `Usage` | the prompt cache: its arithmetic (pure, on Base alone: a request's tokens sent anew, read, written; the share read; sums), with laws (`LAWS.bend`, `PROOF.bend`); each request kept as a line of `run/usage/DAY.jsonl` as it is made (Code's one-turn calls, Agent's outputs, Api's steps), the days read side by side, `/cache`'s page and the line said after a turn |
 | `Ev`, `Tools`, `Diff`, `Agent` | events to the hub; local tools; unified diffs; the tool loop (`ag.api.run`), or Claude Code's call (`ag.cc.run`) |
 | `Hub`, `Term`, `Main` | the chat (Server.ts Chat); the terminal off the full screen (lines, pipes); settings from the environment |
@@ -79,7 +80,7 @@ owns.
   transcripts of its own (`tests/usage-import`: jq's fields, a line cut
   short, the day files, an import done again, a transcript gone). The
   scenario `basic` checks the lines a chat's turns leave.
-- `laws`: `bend/PROOF.bend --verdict`, the laws of Cache.bend and Tail.bend
+- `laws`: `bend/PROOF.bend --verdict`, the laws of Cache, Tail, Print and Move
   (below, Laws).
 - `tail`: an agent's tab read from its log's end (`bend/tests/TailCheck.bend`):
   the tail and the rest read at every byte of a log with wide characters,
@@ -87,6 +88,17 @@ owns.
   from the background put before it with a call taken meanwhile, the tail's
   ids kept; an answer of no load under way, two switches, a tab left
   before its rest came; a short log whole at once.
+- `move`: `mugen move OLD` (`bend/tests/MoveCheck.bend`): the lines as
+  Move.bend makes them (the kind, a size that gains or loses a digit,
+  a sorted-key record, text naming a kind and size, another kind, one starting
+  like the old one, a summary, a line with no size), and a dir moved: two
+  days of `main/` and `tree/` and two agents' logs, with a slot written
+  twice, a line a crash cut short in a file and at its end; the files are
+  the ones Store writes for the kind `mugen`, the indexes Store's own slot
+  for slot, the backup what the dir held. The scenario `move` runs the
+  command, its refusals, and mugen on the moved dir. The laws cover
+  the unselected and missing-size branches, not the parser or the I/O.
+  Each changed line is also checked as the move runs.
 - `agy`: Agy.bend (`bend/tests/AgyCheck.bend`): agy's events read as
   Claude Code's (headless mode's own examples, our tools and agy's, errors
   and their status), a message as agy takes it, its arguments (the key's
@@ -149,9 +161,11 @@ kernel built in the store), and by hand it is `nix run
 github:hhefesto/bend-frp#bend -- bend/PROOF.bend --verdict`. A law is
 proved only when that says ALL PROOFS CHECK; what a check or a scenario
 shows is tested, not proved. Laws go where a module is pure and imports
-no Sys (a foreign def is a promise the kernel refuses): Cache.bend and
-Tail.bend, and Print.bend (the gate for `mugen agy -p`: only one
-successful result on a clean exit; not a proof of the CLI or its I/O).
+no Sys (a foreign def is a promise the kernel refuses): Cache.bend,
+Tail.bend, Print.bend (the gate for `mugen agy -p`: only one
+successful result on a clean exit), and Move.bend (the outcomes after
+selecting a record or failing to find its size). Not proofs of the
+CLI, the JSON parser, or I/O.
 
 ## What is not Bend, and why
 

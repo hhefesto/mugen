@@ -2,6 +2,13 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.41.0 (2026-12-12)
+
+- `mugen move KIND`: with the chat closed, convert pre-0.36 replies
+  and their level-zero tree labels, rebuild both indexes and keep the
+  original logs and indexes in `before-move/`. Summaries stay intact.
+  See README, Moving a data dir. This also works on a copy via MUGEN_DIR.
+
 ## 0.40.0 (2026-12-12)
 
 - `mugen agy [--model gemini-ID] -p [PROMPT]` asks Google's official

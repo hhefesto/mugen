@@ -3,6 +3,7 @@ import Base
 import ./Cache.bend as C
 import ./Tail.bend as Ta
 import ./Print.bend as P
+import ./Move.bend as Mv
 
 # The laws of the prompt cache's arithmetic (Cache.bend), which /cache
 # shows (Usage.bend): each an open claim here, proved in PROOF.bend
@@ -214,3 +215,36 @@ law print_many:
 law print_empty:
   for exit: Bool
   {P.op.answer(exit, []) == None{} : Maybe<&2, String>}
+
+# A move changes only a selected reply. Unselected records, including
+# summaries, survive literally. A selected record without a new size
+# must block the swap, never masquerade as a successful rewrite.
+law move_other:
+  for +line: String
+  for n: Nat
+  for src: String
+  for dst: String
+  {Mv.mv.root.on(False{}, line, n, src, dst) == Mv.mv.Line{line, 0} : Mv.mv.Line}
+
+law move_summary:
+  for +line: String
+  for src: String
+  for dst: String
+  {Mv.mv.node.on(False{}, line, src, dst) == Mv.mv.Line{line, 0} : Mv.mv.Line}
+
+law move_other_tag:
+  for digits: String
+  for tail: String
+  for +line: String
+  for src: String
+  for dst: String
+  {Mv.mv.node.fin(False{}, digits, tail, line, src, dst) == Mv.mv.Line{line, 0} : Mv.mv.Line}
+
+law move_unsized:
+  for +line: String
+  {Mv.mv.line.of(line, None{}) == Mv.mv.Line{line, 2} : Mv.mv.Line}
+
+law move_sized:
+  for line: String
+  for +next: String
+  {Mv.mv.line.of(line, Some{next}) == Mv.mv.Line{next, 1} : Mv.mv.Line}

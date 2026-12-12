@@ -1,0 +1,20 @@
+mugen: @DIR@: the replies of kind "robo" are "mugen" now.
+  main/ (the messages): 1 line moved, in 1 file
+  tree/ (the messages' own lines): 1 line moved, in 1 file
+  docs/agent/ (the agents' logs): 0 lines moved, in 0 files
+The logs and indexes as they were: @DIR@/before-move (keep this backup).
+exit 0
+mugen: @DIR@/before-move is there already: an earlier move's backup. Move it away (or delete it), then move again.
+exit 1
+mugen: move takes the kind the replies have now, in small letters (README.md, Moving a data dir): mugen move KIND
+exit 1
+mugen: move takes the kind the replies have now, in small letters (README.md, Moving a data dir): mugen move KIND
+exit 1
+mugen: move takes the kind the replies have now, in small letters (README.md, Moving a data dir): mugen move KIND
+exit 1
+usage: mugen move KIND
+exit 2
+user: what did you say?
+tool: zoom {"id":1,"n":1}
+echo: 1+0|mugen: hi, I am here
+mugen: I said hi.

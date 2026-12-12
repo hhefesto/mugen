@@ -11,6 +11,7 @@ import ./Agy.bend as Y
 # bend-text's hhefesto-text@1.4.0.0 (also pinned in flake.nix)
 import 0xd540f80fb3fc67996fd02d84dd2be6c5/Utf8.bend as U
 import ./Usage.bend as Us
+import ./MoveRun.bend as Mr
 
 # mugen: one chat with an AI that never ends, in the terminal (a port, in
 # Bend). It runs on Claude Code's CLI (`claude -p`, the login of a Claude
@@ -97,10 +98,10 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.40.0"
+  "0.41.0"
 
 def mn.usage() -> String:
-  "usage: mugen [--api | login | logout | cache [DAYS] | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); no chat or login\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen --version  says mugen's version"
+  "usage: mugen [--api | login | logout | cache [DAYS] | move KIND | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with the Gemini API key in ~/.config/mugen/gemini-api-key only; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); no chat or login\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen move KIND  migrate old replies with mugen stopped (README: Moving a data dir)\n  mugen --version  says mugen's version"
 
 # a wire's flag (w) after what came before (v): w, unless another came
 # before it (the usage)
@@ -357,10 +358,23 @@ def mn.command(agy: Bool, +cmd: String, xs: List<String>, +home: String, +wire: 
     case False{} rest:
       mn.go(mn.flags(cmd <> rest, 0), home, wire, prog)
 
+# Only this subcommand opens the offline migration path. The one-shot
+# agy command keeps its own argument parser and never opens a data dir.
+def mn.choose(move: Bool, +cmd: String, xs: List<String>, +home: String, +wire: String, +prog: String) -> IO(Unit):
+  match move xs:
+    case True{} kind <> Nil{}:
+      do IO<Unit>:
+        dir : String <- S.mu.env("MUGEN_DIR", home ++ "/.mugen")
+        Mr.mr.run(dir, kind, "mugen")
+    case True{} _:
+      IO.die(Unit, 2, "usage: mugen move KIND")
+    case False{} rest:
+      mn.command(String.eq(cmd, "agy"), cmd, rest, home, wire, prog)
+
 def mn.dispatch(xs: List<String>, +home: String, +wire: String, +prog: String) -> IO(Unit):
   match xs:
     case exe <> +cmd <> rest:
-      mn.command(String.eq(cmd, "agy"), cmd, rest, home, wire, prog)
+      mn.choose(String.eq(cmd, "move"), cmd, rest, home, wire, prog)
     case _:
       mn.go(0, home, wire, prog)
 
