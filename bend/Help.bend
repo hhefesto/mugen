@@ -148,6 +148,7 @@ def hl.commands() -> String:
     "- `/plan`, `/auto`: plan mode, auto mode; `M-m`",
     "- `/status`: the account, limits, view, model, mode, summaries and agents",
     "- `/cache [DAYS]`: the prompt cache: what the last turn, the turns before it and each day read from it (`/help cache`)",
+    "- `/yes [MORE]`: say yes: sends, as your message, \"Yes, and use your own judgment. You may commit, push, update Nix inputs, rebuild this workstation and deploy.\", then MORE if you add it",
     "- `/login`: sign Claude Code in again, to switch accounts (`/login claude` when on Gemini; `/login CODE` gives it the code its page shows). Gemini uses `agy`'s own sign-in (`agy` in a terminal) (`/help setup`)",
     "- `/tree`: the memory tree as a page; `/export`: the memory as `./mugen-memory.json`",
     "- `/mouse`: the mouse to the terminal (and back)",

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+# the model was told the go-ahead, then the go-ahead and the words after it
+jq -s -e '[.[] | select(.kind == "user") | .text] == ["Yes, and use your own judgment. You may commit, push, update Nix inputs, rebuild this workstation and deploy.", "Yes, and use your own judgment. You may commit, push, update Nix inputs, rebuild this workstation and deploy. but leave xty alone"]' "$1"/main/*.jsonl > /dev/null

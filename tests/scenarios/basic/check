@@ -5,3 +5,9 @@ set -e
 # the first one its turn's first
 f=$(ls "$1"/run/usage/*.jsonl)
 jq -s -e 'length == 2 and all(.[]; .who == "main" and .kind == "turn" and .in == 1 and .read == 0 and .made == 0) and .[0].first == true' $f > /dev/null
+# the line after each turn (the share read from the cache), for mugen-app
+# too: run/said.jsonl, kind usage, one a turn (on Claude Code's wire, whose
+# results say their tokens; the API's says none)
+if grep -q '"wire":"claude"' log/*.json; then
+  jq -s -e '[.[] | select(.kind == "usage")] | length == 2 and all(.[]; .text | startswith("cache "))' "$1/run/said.jsonl" > /dev/null
+fi

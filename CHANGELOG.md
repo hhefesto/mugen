@@ -2,6 +2,22 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.43.0 (2026-12-12)
+
+- The usage-limit note shows reset and automatic retry side by side on
+  the same 24-hour clock, including the date across midnight.
+- `/yes [MORE]` sends the user's go-ahead as their message: "Yes, and use
+  your own judgment. You may commit, push, update Nix inputs, rebuild this
+  workstation and deploy.", then MORE if given (the user, 12-12: "I want a
+  mugen command '/yes' that tells the working model 'Yes and use your
+  criteria. You can commit, push, update nix inputs, build current
+  workstation and deploy'"). Tab completes it, Emacs' `mugen-command`
+  offers it, `/help` names it; scenario `yes`.
+- The line after a turn (the share read from the prompt cache, as the
+  screen shows it dimmed) is written to `run/said.jsonl` too, as kind
+  `usage`, so mugen-app shows it (the user, 12-12: "I'm also not seeing the
+  cache hits in mugen-app"). Scenario `basic` checks one a turn.
+
 ## 0.42.0 (2026-12-12)
 
 - Gemini models (`/model gemini-4-neon`, `gemini-4-carbon`, etc., and

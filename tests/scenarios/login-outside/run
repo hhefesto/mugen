@@ -5,6 +5,6 @@
 # who is signed in, and goes on as after /login. The limit resets a day away
 # (the note's time masked). With --api, Claude Code's sign-in plays no part
 [ "$MUGEN_WIRE" = api ] && exit 0
-( echo "start"; sleep 3; printf 'c0de\n' | MUGEN_FAKE_LOGIN=c0de "$MUGEN" login > /dev/null 2>&1; sleep 9 ) | timeout 60 "$MUGEN" | sed 's/goes on by itself at [0-9:-]* *[0-9:]*,/goes on by itself at @TIME@,/'
+( echo "start"; sleep 3; printf 'c0de\n' | MUGEN_FAKE_LOGIN=c0de "$MUGEN" login > /dev/null 2>&1; sleep 9 ) | timeout 60 "$MUGEN" | sed -E 's/resets at [0-9-]+ [0-9]{2}:[0-9]{2}\. Mugen retries at [0-9-]+ [0-9]{2}:[0-9]{2}/resets at @RESET@. Mugen retries at @RETRY@/'
 # the limit's wake (a day's sleep)
 pkill -f '^sleep 864[0-9][0-9]$' || true

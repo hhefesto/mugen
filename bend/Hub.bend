@@ -1114,13 +1114,27 @@ def hb.limit.said(m: Maybe<&2, St.st.Root>) -> Bool:
 def hb.limit.noted(m: Maybe<&2, St.st.Root>) -> Bool:
   match m:
     case Some{+r}:
-      Bool.and(String.eq(St.st.root.kind(r), "note"), String.starts_with(St.st.root.text(r), "Usage limit: mugen goes on by itself"))
+      Bool.and(String.eq(St.st.root.kind(r), "note"), Bool.or(
+        String.starts_with(St.st.root.text(r), "Usage limit: resets at "),
+        String.starts_with(St.st.root.text(r), "Usage limit: mugen goes on by itself")))
     case None{}:
       False{}
 
-# a local time as HH:MM, or as YYYY-MM-DD HH:MM when it is 20 hours or more away
-def hb.limit.when(+wake: Nat, +now: Nat, +tz: U32) -> String:
-  Bool.pick(String, Nat.is_ge(Nat.sub(wake, now), 72000000n), String.take(C.ck.show(wake, tz), 16n), hb.hm(wake, tz))
+# Use the same local clock for reset and retry. Show the date whenever it
+# changes, even for a one-minute wait across midnight.
+def hb.limit.when(+wake: Nat, now: Nat, +tz: U32) -> String:
+  +time = C.ck.show(wake, tz)
+  Bool.pick(String, String.eq(String.take(time, 10n), String.take(C.ck.show(now, tz), 10n)),
+    hb.hm(wake, tz), String.take(time, 16n))
+
+def hb.limit.note(known: Bool, at: Nat, +wake: Nat, +now: Nat, +tz: U32) -> String:
+  match known:
+    case True{}:
+      "Usage limit: resets at " ++ hb.limit.when(at, now, tz) ++ ". Mugen retries at "
+        ++ hb.limit.when(wake, now, tz) ++ " (one minute later). Send a message to try sooner."
+    case False{}:
+      "Usage limit: mugen goes on by itself at " ++ hb.limit.when(wake, now, tz)
+        ++ " (reset time unknown; retries every 30 minutes). Send a message to try sooner."
 
 # (a computation of its own: sleeps, then tells the hub)
 def hb.limit.wait(+inbox: Chan(E.ev.Ev), +at: U32, +secs: U32) -> IO(Unit):
@@ -1196,8 +1210,7 @@ def hb.limited(+s: hb.S, +now: Nat, +tz: U32, +at: Nat) -> IO(hb.S):
   +known = Nat.is_gt(at, now)
   +wake = Bool.pick(Nat, known, Nat.add(at, 60000n), Nat.add(now, 1800000n))
   do IO<hb.S>:
-    +s2 : hb.S <- hb.note(s, "Usage limit: mugen goes on by itself at " ++ hb.limit.when(wake, now, tz)
-      ++ Bool.pick(String, known, ", a minute after it resets", " (it tries again every 30 minutes)") ++ ". A message of yours goes on sooner.")
+    +s2 : hb.S <- hb.note(s, hb.limit.note(known, at, wake, now, tz))
     Unit <- IO.spawn(Unit, hb.limit.wait(hb.inbox(s2), M.me.count(hb.mem(s2)), U32.from_nat(Nat.div(Nat.sub(wake, now), 1000n))))
     Unit <- hb.limit.watch(Cc.cc.claude(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s2)))), s2, Nat.div(wake, 1000n))
     return s2
@@ -2161,7 +2174,15 @@ def hb.cmd.code(+w: String) -> Nat:
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
         Bool.pick(Nat, String.eq(w, "/tree"), 11n, Bool.pick(Nat, String.eq(w, "/plan"), 12n, Bool.pick(Nat, String.eq(w, "/auto"), 13n, Bool.pick(Nat, String.eq(w, "/now"), 14n,
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
-            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))))
+            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.eq(w, "/yes"), 26n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))))))
+
+# /yes [MORE]: the user's go-ahead, said as their message (the user, 12-12:
+# "I want a mugen command '/yes' that tells the working model 'Yes and use
+# your criteria. You can commit, push, update nix inputs, build current
+# workstation and deploy'"); MORE, if any, follows it as their own words
+def hb.yes.text(+rest: String) -> String:
+  "Yes, and use your own judgment. You may commit, push, update Nix inputs, rebuild this workstation and deploy."
+    ++ Bool.pick(String, String.is_empty(rest), "", " " ++ rest)
 
 # whose model a pick names: Gemini's (on agy, with its own sign-in),
 # OpenAI's (on codex, with its own sign-in) or Claude's (on the API or
@@ -3155,6 +3176,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
         return s
     case 25n:
       hb.meta.cmd(s, rest)
+    case 26n:
+      hb.said.user(s, hb.yes.text(rest))
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
@@ -3273,6 +3296,10 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
       do IO<hb.S>:
         Unit <- hb.print(s, who, kind, text)
         Unit <- Bool.pick(IO(Unit), Bool.and(String.eq(kind, "mind"), String.is_empty(who)), hb.thought.pub(s, text), IO.pure(Unit, Unit{}))
+        # the chat's line after a turn (the prompt cache's share read), for
+        # mugen-app too (the user, 12-12: "I'm also not seeing the cache hits
+        # in mugen-app"): kind usage in run/said.jsonl
+        Unit <- Bool.pick(IO(Unit), Bool.and(String.eq(kind, "usage"), String.is_empty(who)), hb.said.pub(s, "usage", text), IO.pure(Unit, Unit{}))
         return s
     case Some{E.ev.Req{who, name, input, reply}}:
       hb.req(s, who, name, input, reply)

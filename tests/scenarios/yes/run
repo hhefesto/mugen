@@ -1,0 +1,6 @@
+#!/bin/sh
+# /yes: the user's go-ahead said as their message, the words they add after
+# it kept (the user, 12-12: "I want a mugen command '/yes' that tells the
+# working model 'Yes and use your criteria. You can commit, push, update nix
+# inputs, build current workstation and deploy'")
+( echo "/yes"; sleep 3; echo "/yes but leave xty alone"; sleep 3 ) | timeout 60 "$MUGEN"

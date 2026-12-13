@@ -407,6 +407,9 @@ Commands:
   session comes back as its output, and `/stop !` cuts it.
 - `/cache [DAYS]`: the prompt cache, as each request found it (above, The
   cache, seen).
+- `/yes [MORE]`: your go-ahead, sent as your message: "Yes, and use your own
+  judgment. You may commit, push, update Nix inputs, rebuild this
+  workstation and deploy.", then MORE if you add it.
 - `/status`, `/mouse`, `/tree`, `/export`, `/quit`.
 
 **Fresh agents.** A subagent sees the view (the chat's summaries) and
@@ -468,7 +471,7 @@ browser) and Emacs, mugen writes its state beside the log, in
 `~/.mugen/run/`: `state.json` (mode, model, effort, speed, room left,
 goal, agents, the messages waiting, account, limits; `"emacs": 1`),
 `said.jsonl` (what it shows only on its screen: commands' replies,
-`/status`, `/help`, `/cache`), `thoughts.jsonl` (its thoughts), `term.json`
+`/status`, `/help`, `/cache`, and the line after each turn, kind `usage`), `thoughts.jsonl` (its thoughts), `term.json`
 while a `!` command runs in a window of its own, and `usage/DAY.jsonl`
 (each request's tokens, for `/cache`).
 
