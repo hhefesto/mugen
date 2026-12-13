@@ -50,6 +50,12 @@ codex login                          # once; then, in the chat:
 mugen --version                      # e.g. `mugen 0.1.0`
 ```
 
+**One chat, several terminals (Linux).** Start `mugen serve` once, then
+run plain `mugen` or `mugen attach` in each local or SSH terminal as the
+same Unix user. Each has its own draft, scroll position and size.
+`/quit` detaches a client; the server and its work continue.
+[Server operation, web console and limits](docs/server.md).
+
 **One Gemini prompt.** `mugen agy [--model gemini-ID] -p [PROMPT]` uses
 `gemini-4-carbon` by default. Omit the argument to send stdin (up to 4 MiB) as
 one prompt, preserving line breaks. Prefer that for text you don't want
@@ -507,9 +513,10 @@ terminal under tmux sends it apart (many don't: use `Alt-Enter`). It names its w
 `mugen …` while mugen works, and rings the window's bell when a reply comes
 while you look at another window.
 
-A data dir is one chat, and one mugen holds it: a second one on it says
-where the first runs (its tmux pane) and stops. For a separate chat beside
-it, give it another dir: `MUGEN_DIR=~/.mugen-2 mugen`.
+A data dir is one chat, with one owner. A second interactive `mugen`
+attaches to `mugen serve`; if the owner is a standalone terminal instead,
+it reports which one holds the lock. For a separate chat, give it another
+dir: `MUGEN_DIR=~/.mugen-2 mugen`.
 
 `MUGEN_PLAIN=1` (or `TERM=dumb`, as in Emacs' shell) goes without the full
 screen: lines as they come, a `λ` prompt, and a message of many lines

@@ -4,6 +4,24 @@ import ./Cache.bend as C
 import ./Tail.bend as Ta
 import ./Print.bend as P
 import ./Move.bend as Mv
+import ./Peer.bend as Pe
+
+law peer_round_trip:
+  for +f: Pe.pe.Frame
+  {Pe.pe.read(Pe.pe.write(f)) == f : Pe.pe.Frame}
+
+law peer_own:
+  for +id: Nat
+  for +t: String
+  {Pe.pe.mine(id, Pe.pe.Held{id, t}) == Some{t} : Maybe<&2, String>}
+
+law peer_other:
+  for +id: Nat
+  for +other: Nat
+  for t: String
+  for diff: {Nat.is_eq(id, other) == False{} : Bool}
+  {Pe.pe.mine(id, Pe.pe.Held{other, t}) == None{} : Maybe<&2, String>}
+
 
 # The laws of the prompt cache's arithmetic (Cache.bend), which /cache
 # shows (Usage.bend): each an open claim here, proved in PROOF.bend

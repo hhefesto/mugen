@@ -391,6 +391,11 @@
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';
+          # One owner, three independent terminal clients and the web console.
+          screens = pkgs.runCommand "mugen-screens" { nativeBuildInputs = [ pkgs.tmux pkgs.bun ]; } ''
+            FAKE_API=${./tools/fakeapi.ts} MUGEN=${self.packages.${system}.mugen}/bin/mugen bash ${./tests/screens.sh}
+            touch "$out"
+          '';
           # A single Gemini prompt; the real app, an offline CLI stand-in
           agy-print = pkgs.runCommand "agy-print" { nativeBuildInputs = [ pkgs.jq pkgs.diffutils ]; } ''
             bash ${./tests/agy-print.sh} ${self.packages.${system}.mugen-unwrapped}/bin/mugen "$TMPDIR/test"

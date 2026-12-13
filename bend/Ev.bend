@@ -58,6 +58,9 @@ type ev.Say is Data:
 #                   (Hub.bend hb.rd.fire)
 type ev.Ev is Data:
   ev.Line{text: String}
+  ev.Join{id: Nat, out: Chan(String)}
+  ev.Gone{id: Nat}
+  ev.Remote{id: Nat, text: String}
   ev.Eof{}
   ev.Built{l: U32, i: U32, line: Maybe<&2, String>}
   ev.Entry{who: String, kind: String, text: String}

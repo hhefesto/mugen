@@ -109,6 +109,25 @@ def mu.pid() -> IO(U32):
 def mu.fg() -> IO(U32):
   import "./effs/mu.c"
 
+# Local Linux sequenced packets, anchored at a data dir's lock.
+# link: listener (1) or connection (0). accept: 0 if none.
+# read: "" would block (empty packets forbidden), failure on EOF.
+# send: 0 ok, 11 would block, else errno. Descriptors are close-on-exec.
+def mu.link(lock: String, listen: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./effs/mu.c"
+
+def mu.accept(fd: U32) -> IO(U32):
+  import "./effs/mu.c"
+
+def mu.packet(fd: U32) -> IO(Result<&1, &1, U32 & String, String>):
+  import "./effs/mu.c"
+
+def mu.post(fd: U32, s: String) -> IO(U32):
+  import "./effs/mu.c"
+
+def mu.drop(fd: U32) -> IO(Unit):
+  import "./effs/mu.c"
+
 # Results -------------------------------------------------------------------
 
 # a fallible effect's answer, or exit 1 with "mugen: <what>: <error>"

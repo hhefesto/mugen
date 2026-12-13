@@ -2,6 +2,13 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.44.0
+
+- `mugen serve` owns a chat on Linux. Use `mugen attach` or just
+  `mugen` in each terminal, local or over SSH. Independent screens
+  share turns and status; /quit detaches an attached screen, and
+  attached screens reattach by themselves after a /restart.
+
 ## 0.43.0 (2026-12-12)
 
 - The usage-limit note shows reset and automatic retry side by side on

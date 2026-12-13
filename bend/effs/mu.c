@@ -457,6 +457,90 @@ static void __attribute__((constructor)) mu_lock_use(void) {
 }
 #endif
 
+// Linux abstract address: no socket files or stale names to replace.
+// Identity follows the lock inode even through alternate directory names.
+// Only a peer with our uid can join or impersonate the owner. These
+// effects never block the event loop; Bend owns framing and backpressure.
+#ifdef CID(mu.link)
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <stddef.h>
+
+static int mu_peer(int fd) {
+  struct { pid_t pid; uid_t uid; gid_t gid; } p;
+  socklen_t len = sizeof(p);
+  return getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &p, &len) == 0
+      && len == sizeof(p) && p.uid == geteuid();
+}
+
+Term mu_link_run(Env e, Term* f, IoWork* w) {
+  Term fail;
+  int file = mu_open(e, f[0], O_RDONLY | O_NONBLOCK | O_NOFOLLOW, &fail);
+  if (file < 0) return fail;
+  struct stat st;
+  int ok = fstat(file, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == geteuid();
+  close(file);
+  if (!ok) return io_fail(e, EACCES, NULL);
+  struct sockaddr_un addr = {.sun_family = AF_UNIX};
+  int n = snprintf(addr.sun_path + 1, sizeof(addr.sun_path) - 1,
+      "mugen.v1.%lu.%llu.%llu", (unsigned long)geteuid(),
+      (unsigned long long)st.st_dev, (unsigned long long)st.st_ino);
+  if (n < 0 || n >= (int)sizeof(addr.sun_path) - 1) return io_fail(e, EINVAL, NULL);
+  socklen_t len = offsetof(struct sockaddr_un, sun_path) + 1 + n;
+  int fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+  if (fd < 0) return mu_errno(e);
+  if (f[1]) {
+    ok = bind(fd, (struct sockaddr*)&addr, len) == 0 && listen(fd, 16) == 0;
+  } else {
+    ok = connect(fd, (struct sockaddr*)&addr, len) == 0;
+    if (ok && !mu_peer(fd)) { errno = EACCES; ok = 0; }
+  }
+  if (ok) return io_done(e, (Term)(u32)fd);
+  int code = errno;
+  close(fd);
+  return io_fail(e, code, NULL);
+}
+
+Term mu_accept_run(Env e, Term* f, IoWork* w) {
+  int fd = accept4((int)f[0], NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
+  if (fd < 0) return 0;
+  if (fd > 0 && mu_peer(fd)) return (Term)(u32)fd;
+  close(fd);
+  return 0;
+}
+
+Term mu_packet_run(Env e, Term* f, IoWork* w) {
+  char buf[1 + 4 * 8192];
+  ssize_t n = recv((int)f[0], buf, sizeof(buf), MSG_TRUNC);
+  if (n < 0 && (errno == EAGAIN || errno == EINTR)) return io_done(e, io_str(e, "", 0));
+  if (n < 0) return mu_errno(e);
+  if (!n || n > (ssize_t)sizeof(buf)) return io_fail(e, ECONNRESET, NULL);
+  return io_done(e, io_str(e, buf, n));
+}
+
+Term mu_post_run(Env e, Term* f, IoWork* w) {
+  u64 len = 0;
+  char* text = io_cstr(e, f[1], &len);
+  ssize_t n = send((int)f[0], text, len, MSG_NOSIGNAL);
+  int code = n < 0 ? errno : ((u64)n == len ? 0 : EIO);
+  free(text);
+  return (Term)(u32)(code == EINTR ? EAGAIN : code);
+}
+
+Term mu_drop_run(Env e, Term* f, IoWork* w) {
+  close((int)f[0]);
+  return mu_unit();
+}
+
+static void __attribute__((constructor)) mu_link_use(void) {
+  io_eff(CID(mu.link), mu_link_run);
+  io_eff(CID(mu.accept), mu_accept_run);
+  io_eff(CID(mu.packet), mu_packet_run);
+  io_eff(CID(mu.post), mu_post_run);
+  io_eff(CID(mu.drop), mu_drop_run);
+}
+#endif
+
 // mu.isatty(fd): 1 when the descriptor is a terminal, else 0.
 #ifdef CID(mu.isatty)
 Term mu_isatty_run(Env e, Term* f, IoWork* w) {

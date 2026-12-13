@@ -5,6 +5,7 @@ import ./Text.bend as T
 import ./Json.bend as J
 import ./Api.bend as A
 import ./Hub.bend as H
+import ./Client.bend as Cl
 import ./Tools.bend as L
 import ./Code.bend as C
 import ./Agy.bend as Y
@@ -95,10 +96,10 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.43.0"
+  "0.44.0"
 
 def mn.usage() -> String:
-  "usage: mugen [--api | login | logout | cache [DAYS] | move KIND | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen        runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with agy's own sign-in; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); uses agy's own sign-in, no chat\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen move KIND  migrate old replies with mugen stopped (README: Moving a data dir)\n  mugen --version  says mugen's version"
+  "usage: mugen [serve | attach | --api | login | logout | cache [DAYS] | move KIND | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen serve   own one chat, accepting local terminal clients (no network port)\n  mugen attach  attach a terminal to that chat; /quit detaches only this terminal\n  mugen        attaches when a server is running; otherwise runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with agy's own sign-in; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); uses agy's own sign-in, no chat\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen move KIND  migrate old replies with mugen stopped (README: Moving a data dir)\n  mugen --version  says mugen's version"
 
 # a wire's flag (w) after what came before (v): w, unless another came
 # before it (the usage)
@@ -160,7 +161,7 @@ def mn.wire(+v: U32, +env: String) -> U32:
 def mn.trans(+s: String) -> U32:
   Bool.pick(U32, String.eq(s, "none"), 0, Bool.pick(U32, String.eq(s, "all"), 2, 1))
 
-def mn.run(+home: String, +wr: U32) -> IO(Unit):
+def mn.run(+home: String, +wr: U32, +server: Bool) -> IO(Unit):
   +api = U32.is_eq(wr, 0)
   do IO<Unit>:
     +dir : String <- S.mu.env("MUGEN_DIR", home ++ "/.mugen")
@@ -195,7 +196,7 @@ def mn.run(+home: String, +wr: U32) -> IO(Unit):
     +tty : Bool = Bool.and(U32.is_eq(i, 1), U32.is_eq(o, 1))
     +screen : Bool = Bool.and(tty, Bool.not(Bool.or(String.eq(plain, "1"), String.eq(term, "dumb"))))
     +cfg : H.hb.Cfg = H.hb.Cfg{wire, dir, work, host, shell, mn.text.of(rules), mn.comp.of(comp), tty, mn.nat(jobs, 48), mn.nat(sync, 1), home, acct, screen, mn.version()}
-    H.hb.start(cfg, mn.pick(pick))
+    H.hb.start(cfg, mn.pick(pick), server)
 
 # the account Claude Code is signed in with: its email (else "an
 # account"), its plan
@@ -241,7 +242,7 @@ def mn.go(+v: U32, +home: String, +wire: String, +prog: String) -> IO(Unit):
   Bool.pick(IO(Unit), U32.is_eq(v, 2), IO.print(mn.usage()),
     Bool.pick(IO(Unit), U32.is_eq(v, 4), IO.print("mugen " ++ mn.version()),
     Bool.pick(IO(Unit), U32.is_eq(v, 3), mn.login(prog),
-    Bool.pick(IO(Unit), U32.is_eq(v, 5), mn.logout(prog), mn.run(home, mn.wire(v, wire)))))))
+    Bool.pick(IO(Unit), U32.is_eq(v, 5), mn.logout(prog), mn.run(home, mn.wire(v, wire), False{}))))))
 
 # mugen agy -p ------------------------------------------------------------
 #
@@ -364,12 +365,47 @@ def mn.choose(move: Bool, +cmd: String, xs: List<String>, +home: String, +wire: 
     case False{} rest:
       mn.command(String.eq(cmd, "agy"), cmd, rest, home, wire, prog)
 
+# An interactive bare invocation prefers the running owner. Managed
+# hosts require it (an override data dir is still useful for standalone
+# tests); explicit attach never takes a lock or calls a provider.
+def mn.linked(+home: String, +dir: String, +wire: String, +required: Bool, r: Result<&1,&1,U32 & String,U32>) -> IO(Unit):
+  match r:
+    case Done{fd}:
+      Cl.cl.run(home,dir,fd)
+    case Fail{(+code,err)}:
+      +absent = U32.is_eq(code,2) || U32.is_eq(code,111)
+      Bool.pick(IO(Unit),required || Bool.not(absent),
+        IO.die(Unit,1,"mugen: cannot attach to server (" ++ err ++ "); check mugen.service or start mugen serve"),
+        mn.run(home,mn.wire(0,wire),False{}))
+
+def mn.terminal(tty: Bool, +attach: Bool, +home: String, +wire: String) -> IO(Unit):
+  match tty:
+    case False{}:
+      Bool.pick(IO(Unit),attach,IO.die(Unit,2,"mugen attach requires a terminal"),mn.run(home,mn.wire(0,wire),False{}))
+    case True{}:
+      do IO<Unit>:
+        +dir : String <- S.mu.env("MUGEN_DIR",home ++ "/.mugen")
+        require : String <- S.mu.env("MUGEN_SERVER","")
+        mode : Bool = attach || (String.eq(require,"required") && String.eq(dir,home ++ "/.mugen"))
+        result : Result<&1,&1,U32 & String,U32> <- S.mu.link(dir ++ "/lock",0)
+        mn.linked(home,dir,wire,mode,result)
+
+def mn.interactive(+attach: Bool, home: String, wire: String) -> IO(Unit):
+  do IO<Unit>:
+    i : U32 <- S.mu.isatty(0)
+    o : U32 <- S.mu.isatty(1)
+    mn.terminal(U32.is_eq(i,1) && U32.is_eq(o,1),attach,home,wire)
+
 def mn.dispatch(xs: List<String>, +home: String, +wire: String, +prog: String) -> IO(Unit):
   match xs:
+    case exe <> "serve" <> Nil{}:
+      mn.run(home,mn.wire(0,wire),True{})
+    case exe <> "attach" <> Nil{}:
+      mn.interactive(True{},home,wire)
     case exe <> +cmd <> rest:
       mn.choose(String.eq(cmd, "move"), cmd, rest, home, wire, prog)
     case _:
-      mn.go(0, home, wire, prog)
+      mn.interactive(False{},home,wire)
 
 def main() -> IO(Unit):
   do IO<Unit>:

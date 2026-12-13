@@ -4,7 +4,23 @@ import ./Cache.bend as C
 import ./Tail.bend as Ta
 import ./Print.bend as P
 import ./Move.bend as Mv
+import ./Peer.bend as Pe
 import ./LAWS.bend as Laws
+
+def Laws.peer_round_trip(f):
+  match f:
+    case Pe.pe.More{t}: {==}
+    case Pe.pe.Last{t}: {==}
+    case Pe.pe.Bad{}: {==}
+
+def Laws.peer_own(id, t):
+  match id:
+    case 0n: {==}
+    case 1n+p: Laws.peer_own(p, t)
+
+def Laws.peer_other(id, other, t, diff):
+  %Equal.sym(Bool, Nat.is_eq(id, other), False{}, diff) : {Bool.pick(Maybe<&2, String>, _, Some{t}, None{}) == None{} : Maybe<&2, String>}
+  {==}
 
 # The proofs of LAWS.bend. Nothing here is trusted: `bend bend/PROOF.bend`
 # checks every def, and `--verdict` rechecks them with BendTT's kernel.

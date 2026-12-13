@@ -21,6 +21,8 @@ import ./Export.bend as X
 import ./Code.bend as Cc
 import ./Pic.bend as Pc
 import ./Screen.bend as Sc
+import ./Session.bend as Sn
+import ./Peer.bend as Pe
 import ./Pretty.bend as Pp
 import ./Emacs.bend as Em
 import ./Remind.bend as Rd
@@ -98,7 +100,7 @@ type hb.W is Data:
 # What /now last said of messages waiting on summaries, keyed by the first
 # of them (said once, not on every press: hb.now.wait).
 type hb.Ui is Data:
-  hb.Ui{mode: U32, due: Bool, busy: Bool, scr: Maybe<&2, Chan(Sc.sc.In)>, force: Bool, what: String, t0: Nat, lead: U32, held: List<&2, String>, bang: Bool, term: String, late: Nat, said: String, pick: Bool}
+  hb.Ui{mode: U32, due: Bool, busy: Bool, scr: Maybe<&2, Chan(Sc.sc.In)>, force: Bool, what: String, t0: Nat, lead: U32, held: List<&2, Pe.pe.Held>, bang: Bool, term: String, late: Nat, said: String, pick: Nat}
 
 type hb.S is Data:
   hb.S{cfg: hb.Cfg, mem: M.me.Mem, inbox: Chan(E.ev.Ev), junk: Chan(String), pick: A.ap.Pick, turn: hb.T, wait: List<&2, hb.Msg>, sent: List<&2, hb.Msg>, halt: String, agents: List<&2, hb.Ag>, reqs: List<&2, hb.W>, eof: Bool, quit: Bool, shown: String, ui: hb.Ui}
@@ -285,7 +287,7 @@ def hb.ui.set(u: hb.Ui, +k: Nat, +m2: U32, +b2: Bool, +wh2: String, +t2: Nat) ->
     case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, +hd, +bg, +tw, +lt, +sd, +pk}:
       hb.Ui{Bool.pick(U32, Nat.is_eq(k, 0n), m2, m), Bool.pick(Bool, Nat.is_eq(k, 1n), b2, d), Bool.pick(Bool, Nat.is_eq(k, 2n), b2, b), sc,
         Bool.pick(Bool, Nat.is_eq(k, 3n), b2, fo), Bool.pick(String, Nat.is_eq(k, 4n), wh2, wh), Bool.pick(Nat, Nat.is_eq(k, 4n), t2, t0), Bool.pick(U32, Nat.is_eq(k, 5n), m2, ld), hd,
-        Bool.pick(Bool, Nat.is_eq(k, 6n), b2, bg), Bool.pick(String, Nat.is_eq(k, 7n), wh2, tw), lt, sd, Bool.pick(Bool, Nat.is_eq(k, 8n), b2, pk)}
+        Bool.pick(Bool, Nat.is_eq(k, 6n), b2, bg), Bool.pick(String, Nat.is_eq(k, 7n), wh2, tw), lt, sd, Bool.pick(Nat, Nat.is_eq(k, 8n), t2, pk)}
 
 def hb.ui.lead(u: hb.Ui) -> U32:
   match u:
@@ -295,17 +297,17 @@ def hb.ui.lead(u: hb.Ui) -> U32:
 def hb.with.lead(+s: hb.S, +n: U32) -> hb.S:
   hb.with.ui(s, hb.ui.set(hb.ui(s), 5n, n, False{}, "", 0n))
 
-def hb.ui.held(u: hb.Ui) -> List<&2, String>:
+def hb.ui.held(u: hb.Ui) -> List<&2, Pe.pe.Held>:
   match u:
     case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       hd
 
-def hb.ui.with.held(u: hb.Ui, +h2: List<&2, String>) -> hb.Ui:
+def hb.ui.with.held(u: hb.Ui, +h2: List<&2, Pe.pe.Held>) -> hb.Ui:
   match u:
     case hb.Ui{+m, +d, +b, sc, +fo, +wh, +t0, +ld, hd, +bg, +tw, +lt, +sd, +pk}:
       hb.Ui{m, d, b, sc, fo, wh, t0, ld, h2, bg, tw, lt, sd, pk}
 
-def hb.held(+s: hb.S) -> List<&2, String>:
+def hb.held(+s: hb.S) -> List<&2, Pe.pe.Held>:
   hb.ui.held(hb.ui(s))
 
 # whether the user's own shell command (`!command`) runs
@@ -329,7 +331,7 @@ def hb.ui.term(u: hb.Ui) -> String:
 def hb.with.term(+s: hb.S, +t: String) -> hb.S:
   hb.with.ui(s, hb.ui.set(hb.ui(s), 7n, 0, False{}, t, 0n))
 
-def hb.with.held(+s: hb.S, +h: List<&2, String>) -> hb.S:
+def hb.with.held(+s: hb.S, +h: List<&2, Pe.pe.Held>) -> hb.S:
   hb.with.ui(s, hb.ui.with.held(hb.ui(s), h))
 
 # since when (IO.now) a message of the user's waits for mugen's call to read
@@ -366,13 +368,13 @@ def hb.now.said(+s: hb.S) -> String:
 def hb.with.now.said(+s: hb.S, +k: String) -> hb.S:
   hb.with.ui(s, hb.ui.with.said(hb.ui(s), k))
 
-def hb.ui.pick(u: hb.Ui) -> Bool:
+def hb.ui.pick(u: hb.Ui) -> Nat:
   match u:
     case hb.Ui{m, d, b, sc, fo, wh, t0, ld, hd, bg, tw, lt, sd, pk}:
       pk
 
-def hb.with.pick.ask(+s: hb.S, +b: Bool) -> hb.S:
-  hb.with.ui(s, hb.ui.set(hb.ui(s), 8n, 0, b, "", 0n))
+def hb.with.pick.ask(+s: hb.S, id: Nat) -> hb.S:
+  hb.with.ui(s, hb.ui.set(hb.ui(s), 8n, 0, False{}, "", id))
 
 def hb.with.mode(+s: hb.S, +m2: U32) -> hb.S:
   hb.with.ui(s, hb.ui.set(hb.ui(s), 0n, m2, False{}, "", 0n))
@@ -2057,7 +2059,7 @@ def hb.stop(+s: hb.S, +name: String) -> IO(hb.S):
 # them) and those handed to the running turn after its call started (the
 # sent past its lead)
 def hb.cut.n(+s: hb.S) -> Nat:
-  +waiting = Nat.add(List.length(&2, hb.Msg, hb.wait(s)), List.length(&2, String, hb.held(s)))
+  +waiting = Nat.add(List.length(&2, hb.Msg, hb.wait(s)), List.length(&2, Pe.pe.Held, hb.held(s)))
   Nat.add(waiting, Nat.sub(List.length(&2, hb.Msg, hb.sent(s)), U32.to_nat(hb.ui.lead(hb.ui(s)))))
 
 def hb.cut.msgs(+n: Nat) -> String:
@@ -2444,8 +2446,8 @@ def hb.model.menu(+s: hb.S) -> String:
     ++ T.tx.join(hb.model.rows(Em.em.models(), hb.pick.model(p), 1n), "\n")
     ++ "\nType 1-" ++ Nat.show(List.length(&2, Em.em.Md, Em.em.models())) ++ " (or /model NAME) to switch; anything else cancels."
 
-def hb.model.prompt(+s: hb.S) -> IO(hb.S):
-  +s1 = hb.with.pick.ask(s, True{})
+def hb.model.prompt(+s: hb.S, id: Nat) -> IO(hb.S):
+  +s1 = hb.with.pick.ask(s, id)
   IO.bind(Unit, hb.S, hb.info(s1, hb.model.menu(s1)), u => IO.pure(hb.S, s1))
 
 def hb.with.effort(p: A.ap.Pick, +e2: String) -> A.ap.Pick:
@@ -2495,7 +2497,7 @@ def hb.late.arm(+s: hb.S) -> IO(hb.S):
 # a tool returned: the messages it was handed are read; those still held or
 # waiting keep the clock
 def hb.late.heard(+s: hb.S, +kind: String) -> hb.S:
-  +none = Bool.and(List.is_empty(&2, String, hb.held(s)), List.is_empty(&2, hb.Msg, hb.wait(s)))
+  +none = Bool.and(List.is_empty(&2, Pe.pe.Held, hb.held(s)), List.is_empty(&2, hb.Msg, hb.wait(s)))
   Bool.pick(hb.S, Bool.and(String.eq(kind, "echo"), none), hb.with.late(s, 0n), s)
 
 # the user's words logged, taken by the turn
@@ -2522,15 +2524,15 @@ def hb.shown.user(m: Maybe<&2, Chan(Sc.sc.In)>, +t: String) -> IO(Unit):
 def hb.said.shown(+s: hb.S, +t: String) -> IO(hb.S):
   IO.bind(Unit, hb.S, hb.shown.user(hb.scr(s), t), u => hb.said(s, t))
 
-def hb.said.user(+s: hb.S, +t: String) -> IO(hb.S):
-  Bool.pick(IO(hb.S), Bool.and(hb.on.screen(s), Bool.not(Nat.is_eq(hb.turn.k(hb.turn(s)), 0n))), hb.late.arm(hb.with.held(s, List.append(&2, String, hb.held(s), [t]))),
+def hb.said.user(+s: hb.S, +t: String, id: Nat) -> IO(hb.S):
+  Bool.pick(IO(hb.S), Bool.and(hb.on.screen(s), Bool.not(Nat.is_eq(hb.turn.k(hb.turn(s)), 0n))), hb.late.arm(hb.with.held(s, List.append(&2, Pe.pe.Held, hb.held(s), [Pe.pe.Held{id,t}]))),
     hb.said.shown(s, t))
 
-def hb.release.go(+ts: List<&2, String>, +s: hb.S) -> IO(hb.S):
+def hb.release.go(+ts: List<&2, Pe.pe.Held>, +s: hb.S) -> IO(hb.S):
   match ts:
     case []:
       IO.pure(hb.S, s)
-    case +t <> rest:
+    case Pe.pe.Held{id,t} <> rest:
       do IO<hb.S>:
         +s2 : hb.S <- hb.said.shown(s, t)
         hb.release.go(rest, s2)
@@ -2618,20 +2620,33 @@ def hb.late.over(+s: hb.S) -> IO(hb.S):
     +pid : U32 <- IO.bind(Result<&1, &1, U32 & String, String>, U32, S.mu.read_file(hb.ctl(s, "") ++ ".pid"), r => IO.pure(U32, hb.pid.of(r)))
     hb.late.fire(hb.late.k(s, now, secs, pid), s, secs, pid)
 
-def hb.back.tell(m: Maybe<&2, Chan(Sc.sc.In)>, +t: String) -> IO(Unit):
+def hb.display(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S, x: Sc.sc.In) -> IO(hb.S):
   match m:
-    case Some{+c}:
-      Sc.sc.tell(c, Sc.sc.Back{t})
+    case Some{c}:
+      IO.bind(Unit,hb.S,Sc.sc.tell(c,x),u => IO.pure(hb.S,s))
     case None{}:
-      IO.pure(Unit, Unit{})
+      IO.pure(hb.S,s)
 
-# /back: the newest message held, back to the screen's editor, as if never sent
-def hb.back(+s: hb.S) -> IO(hb.S):
+def hb.back.mine(+s: hb.S, +id: Nat, n: Nat, m: Maybe<&2,String>) -> IO(hb.S):
+  match m:
+    case None{}:
+      hb.tell.user(s, "the newest queued message is another screen's; it stays queued")
+    case Some{+t}:
+      +x = Bool.pick(Sc.sc.In,Nat.is_eq(id,1n),Sc.sc.Back{t},Sc.sc.Return{id,t})
+      hb.display(hb.scr(s),hb.with.held(s,List.take(&2,Pe.pe.Held,hb.held(s),n)),x)
+
+def hb.back.at(+s: hb.S, +id: Nat, n: Nat, m: Maybe<&2,Pe.pe.Held>) -> IO(hb.S):
+  match m:
+    case None{}:
+      hb.tell.user(s, "nothing waiting can be edited: mugen has it already")
+    case Some{msg}:
+      hb.back.mine(s,id,n,Pe.pe.mine(id,msg))
+
+# Only the screen that sent the last held message may take it back.
+def hb.back(+s: hb.S, id: Nat) -> IO(hb.S):
   +hs = hb.held(s)
-  +n = List.length(&2, String, hs)
-  Bool.pick(IO(hb.S), Nat.is_eq(n, 0n), hb.tell.user(s, "nothing waiting can be edited: mugen has it already"),
-    IO.bind(Unit, hb.S, hb.back.tell(hb.scr(s), Maybe.default(&2, String, List.get(&2, String, hs, Nat.sub(n, 1n)), "")),
-      u => IO.pure(hb.S, hb.with.held(s, List.take(&2, String, hs, Nat.sub(n, 1n))))))
+  +i = Nat.sub(List.length(&2,Pe.pe.Held,hs),1n)
+  hb.back.at(s,id,i,List.get(&2,Pe.pe.Held,hs,i))
 
 def hb.view.texts(ps: List<&2, R.tr.P>, +nodes: I.im.M<V.vw.Node>) -> List<&2, String>:
   match ps:
@@ -3095,10 +3110,10 @@ def hb.meta.cmd(+s: hb.S, +rest: String) -> IO(hb.S):
     +why : String = Mt.mt.ask.why(a, hb.meta.there(p), hb.meta.there(l), hb.meta.there(b))
     hb.meta.go(String.is_empty(why), s, a, why)
 
-def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
+def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat) -> IO(hb.S):
   match k:
     case 0n:
-      Bool.pick(IO(hb.S), String.is_empty(t), Bool.pick(IO(hb.S), hb.busy(hb.turn(s)), hb.stop(s, "turn"), IO.pure(hb.S, s)), hb.said.user(s, t))
+      Bool.pick(IO(hb.S), String.is_empty(t), Bool.pick(IO(hb.S), hb.busy(hb.turn(s)), hb.stop(s, "turn"), IO.pure(hb.S, s)), hb.said.user(s, t, id))
     case 1n:
       do IO<hb.S>:
         Unit <- hb.help.on(hb.scr(s), Hl.hl.page(rest))
@@ -3115,7 +3130,7 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
         Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/goal needs one: /goal <message>."),
           IO.bind(hb.S, hb.S, hb.set.goal(s, Some{rest}), s2 => hb.said(s2, t))))
     case 6n:
-      Bool.pick(IO(hb.S), String.is_empty(rest), hb.model.prompt(s), hb.set.pick(s, hb.with.model(hb.pick(s), rest)))
+      Bool.pick(IO(hb.S), String.is_empty(rest), hb.model.prompt(s, id), hb.set.pick(s, hb.with.model(hb.pick(s), rest)))
     case 7n:
       +mod = hb.pick.model(hb.pick(s))
       +es = Em.em.efforts.for(mod)
@@ -3143,7 +3158,7 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
     case 14n:
       IO.bind(hb.S, hb.S, hb.release(s), s2 => hb.now(s2))
     case 15n:
-      hb.back(s)
+      hb.back(s,id)
     case 16n:
       hb.bang(s, T.tx.trim(String.drop(t, 1n)))
     case 17n:
@@ -3177,27 +3192,26 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String) -> IO(hb.S):
     case 25n:
       hb.meta.cmd(s, rest)
     case 26n:
-      hb.said.user(s, hb.yes.text(rest))
+      hb.said.user(s, hb.yes.text(rest), id)
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
-def hb.line.plain(+s: hb.S, +t: String) -> IO(hb.S):
+def hb.line.plain(+s: hb.S, +t: String, +id: Nat) -> IO(hb.S):
   +w = hb.word.go(t, "")
-  hb.cmd(Bool.pick(Nat, String.starts_with(t, "!"), 16n, hb.cmd.code(w)), hb.with.due(s, True{}), t, w, T.tx.trim(String.drop(t, String.length(w))))
+  hb.cmd(Bool.pick(Nat, String.starts_with(t, "!"), 16n, hb.cmd.code(w)), hb.with.due(s, True{}), t, w, T.tx.trim(String.drop(t, String.length(w))), id)
 
-def hb.line.picked(m: Maybe<&2, String>, +s: hb.S, +t: String) -> IO(hb.S):
+def hb.line.picked(m: Maybe<&2, String>, +s: hb.S, +t: String, +peer: Nat) -> IO(hb.S):
   match m:
     case Some{+id}:
       hb.set.pick(hb.with.due(s, True{}), hb.with.model(hb.pick(s), id))
     case None{}:
-      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "model kept: " ++ hb.pick.label(hb.pick(s))), hb.line.plain(s, t))
+      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "model kept: " ++ hb.pick.label(hb.pick(s))), hb.line.plain(s, t, peer))
 
 # a line the user typed (a prompt is due once the hub is idle again)
-def hb.line(+s: hb.S, +text: String) -> IO(hb.S):
+def hb.line(+s: hb.S, +text: String, +id: Nat) -> IO(hb.S):
   +t = T.tx.trim(text)
-  +asking = hb.ui.pick(hb.ui(s))
-  +s1 = hb.with.pick.ask(s, False{})
-  Bool.pick(IO(hb.S), asking, hb.line.picked(Em.em.model.at(t), s1, t), hb.line.plain(s1, t))
+  +asking = Nat.is_eq(id,hb.ui.pick(hb.ui(s)))
+  Bool.pick(IO(hb.S), asking, hb.line.picked(Em.em.model.at(t), hb.with.pick.ask(s,0n), t, id), hb.line.plain(s,t,id))
 
 # Events ------------------------------------------------------------------------------
 
@@ -3285,7 +3299,14 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
     case None{}:
       IO.pure(hb.S, hb.with.quit(s))
     case Some{E.ev.Line{t}}:
-      hb.line(s, t)
+      hb.line(s, t, 1n)
+    case Some{E.ev.Join{id,out}}:
+      hb.display(hb.scr(s),s,Sc.sc.Join{id,out,M.me.count(hb.mem(s))})
+    case Some{E.ev.Gone{id}}:
+      hb.display(hb.scr(s),s,Sc.sc.Gone{id})
+    case Some{E.ev.Remote{+id,+t}}:
+      # Even a client that bypasses its editor cannot end the owner.
+      Bool.pick(IO(hb.S),String.eq(hb.word.go(T.tx.trim(t),""),"/quit"),IO.pure(hb.S,s),hb.line(s,t,id))
     case Some{E.ev.Eof{}}:
       IO.bind(hb.S, hb.S, hb.release(s), +s2 => IO.pure(hb.S, Bool.pick(hb.S, hb.tty(s2), hb.with.quit(s2), hb.with.eof(s2))))
     case Some{E.ev.Built{l, i, line}}:
@@ -3352,7 +3373,7 @@ def hb.after.go(+s: hb.S) -> IO(hb.S):
 # (messages held while mugen worked, logged first, once it is free)
 def hb.after(+s: hb.S) -> IO(hb.S):
   +free = Bool.or(hb.is.idle(hb.turn(s)), hb.is.settle(hb.turn(s)))
-  Bool.pick(IO(hb.S), Bool.and(free, Bool.not(List.is_empty(&2, String, hb.held(s)))), IO.bind(hb.S, hb.S, hb.release(s), s2 => hb.after.go(s2)), hb.after.go(s))
+  Bool.pick(IO(hb.S), Bool.and(free, Bool.not(List.is_empty(&2, Pe.pe.Held, hb.held(s)))), IO.bind(hb.S, hb.S, hb.release(s), s2 => hb.after.go(s2)), hb.after.go(s))
 
 # stdin ended (a pipe) and nothing runs or waits: done
 def hb.alive(+s: hb.S) -> Bool:
@@ -3463,11 +3484,11 @@ def hb.peeks(ms: List<&2, hb.Msg>) -> List<&2, String>:
     case hb.Msg{i, e, +pk} <> rest:
       pk <> hb.peeks(rest)
 
-def hb.held.peeks(ts: List<&2, String>) -> List<&2, String>:
+def hb.held.peeks(ts: List<&2, Pe.pe.Held>) -> List<&2, String>:
   match ts:
     case []:
       []
-    case +t <> rest:
+    case Pe.pe.Held{id,t} <> rest:
       hb.peek("user", t) <> hb.held.peeks(rest)
 
 def hb.state.send(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S) -> IO(Unit):
@@ -3733,15 +3754,15 @@ def hb.recent.one(+c: Chan(Sc.sc.In), m: Maybe<&2, St.st.Root>) -> IO(Unit):
       IO.pure(Unit, Unit{})
 
 # On the full screen: the last messages of the chat, shown as it opens
-def hb.recent(n: Nat, +s: hb.S, +c: Chan(Sc.sc.In), +i: U32) -> IO(Unit):
+def hb.recent(n: Nat, +dir: String, +c: Chan(Sc.sc.In), +i: U32) -> IO(Unit):
   match n:
     case 0n:
       IO.pure(Unit, Unit{})
     case 1n+f:
       do IO<Unit>:
-        m : Maybe<&2, St.st.Root> <- St.st.message(hb.dir(s), i)
+        m : Maybe<&2, St.st.Root> <- St.st.message(dir, i)
         Unit <- hb.recent.one(c, m)
-        hb.recent(f, s, c, (i + 1 : U32))
+        hb.recent(f, dir, c, (i + 1 : U32))
 
 def hb.recent.on(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S) -> IO(Unit):
   match m:
@@ -3750,19 +3771,21 @@ def hb.recent.on(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S) -> IO(Unit):
       +from = (count - U32.min(count, 60) : U32)
       do IO<Unit>:
         Unit <- Sc.sc.tell(c, Sc.sc.Since{from})
-        hb.recent(U32.to_nat((count - from : U32)), s, c, from)
+        hb.recent(U32.to_nat((count - from : U32)), hb.dir(s), c, from)
     case None{}:
       IO.pure(Unit, Unit{})
 
 # the screen started (its own reader of the keys), or the line reader
-def hb.screen.open(on: Bool, +c: hb.Cfg, +inbox: Chan(E.ev.Ev)) -> IO(Maybe<&2, Chan(Sc.sc.In)>):
-  match on:
-    case True{}:
+def hb.screen.open(on: Bool, server: Bool, +c: hb.Cfg, +inbox: Chan(E.ev.Ev)) -> IO(Maybe<&2, Chan(Sc.sc.In)>):
+  match on server:
+    case False{} True{}:
+      Sn.sn.open(hb.cfg.dir(c),inbox,None{})
+    case True{} +serve:
       do IO<Maybe<&2, Chan(Sc.sc.In)>>:
         +me : Chan(Sc.sc.In) <- Chan.new(Sc.sc.In, 4096)
         Unit <- IO.spawn(Unit, Sc.sc.run(inbox, me, hb.cfg.home(c), hb.cfg.dir(c) ++ "/history", hb.cfg.dir(c)))
-        return Some{me}
-    case False{}:
+        Bool.pick(IO(Maybe<&2, Chan(Sc.sc.In)>),serve,Sn.sn.open(hb.cfg.dir(c),inbox,Some{me}),IO.pure(Maybe<&2, Chan(Sc.sc.In)>,Some{me}))
+    case False{} False{}:
       IO.bind(Unit, Maybe<&2, Chan(Sc.sc.In)>, IO.spawn(Unit, Tm.tm.reader(inbox)), u => IO.pure(Maybe<&2, Chan(Sc.sc.In)>, None{}))
 
 # Emacs (Emacs.bend): its asks in run/emacs/in, looked for five times a
@@ -3838,7 +3861,7 @@ def hb.tmux.keys(on: Bool) -> IO(Unit):
 # stdin ends and nothing runs). Groups an earlier mugen left running (it
 # died, or was killed) are killed first; a watchdog kills this one's if it
 # dies.
-def hb.start(+c: hb.Cfg, +chat: A.ap.Pick) -> IO(Unit):
+def hb.start(+c: hb.Cfg, +chat: A.ap.Pick, +server: Bool) -> IO(Unit):
   +dir = hb.cfg.dir(c)
   +groups = dir ++ "/run/groups"
   do IO<Unit>:
@@ -3855,8 +3878,8 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick) -> IO(Unit):
     +pick : A.ap.Pick = hb.pick.of(M.me.kept.pick(M.me.kept(mem)), chat)
     pane : String <- S.mu.env("TMUX_PANE", "")
     Unit <- hb.tmux.keys(Bool.and(hb.cfg.screen(c), Bool.not(String.is_empty(pane))))
-    +scr : Maybe<&2, Chan(Sc.sc.In)> <- hb.screen.open(hb.cfg.screen(c), c, inbox)
-    +s0 : hb.S = hb.S{c, mem, inbox, junk, pick, hb.Idle{}, [], [], "", [], [], False{}, False{}, "", hb.Ui{0, True{}, False{}, scr, False{}, "", 0n, 0, [], False{}, "", 0n, "", False{}}}
+    +scr : Maybe<&2, Chan(Sc.sc.In)> <- hb.screen.open(hb.cfg.screen(c), server, c, inbox)
+    +s0 : hb.S = hb.S{c, mem, inbox, junk, pick, hb.Idle{}, [], [], "", [], [], False{}, False{}, "", hb.Ui{0, True{}, False{}, scr, False{}, "", 0n, 0, [], False{}, "", 0n, "", 0n}}
     w : hb.When <- hb.when()
     r : M.me.Mem & List<&2, M.me.Job> <- M.me.pump(mem, hb.when.day(w))
     +s1 : hb.S <- hb.mem.jobs(s0, r)

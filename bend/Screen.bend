@@ -92,10 +92,16 @@ type sc.In is Data:
   sc.State{st: sc.St}
   sc.Tick{}
   sc.Eof{}
+  # Server multiplexer only, never keys or drafts on the wire.
+  sc.Join{id: Nat, out: Chan(String), count: U32}
+  sc.Gone{id: Nat}
+  sc.Return{id: Nat, text: String}
   sc.Bye{done: Chan(Unit)}
   sc.Back{text: String}
   sc.Spelt{words: List<&2, String>, out: S.mu.Out}
   sc.Since{from: U32}
+  # An attached screen (re)joining: its transcript starts over at from.
+  sc.Fresh{from: U32}
   sc.Old{before: U32, from: U32, ms: List<&2, sc.OldM>}
   sc.Emacs{ask: Em.em.Ask}
   sc.AgRest{name: String, gen: U32, rs: List<&2, St.st.Root>}
@@ -5168,12 +5174,20 @@ def sc.on(+s: sc.S, m: Maybe<&1, sc.In>) -> IO(sc.S):
       IO.pure(sc.S, sc.dirty(sc.with.hint(sc.with.ed(s, D.ed.taken(sc.ed(s), text)), "taken back from the queue: edit it, Enter sends it"), 1))
     case Some{sc.Since{+from}}:
       IO.pure(sc.S, sc.with.tr(s, sc.tr.with.old(sc.tr(s), from)))
+    case Some{sc.Fresh{+from}}:
+      IO.pure(sc.S, sc.dirty(sc.with.tr(s, sc.Tr{[], 16777216, 0, [], sc.An{0, 0, 0}, [], [], from}), 2))
     case Some{sc.Old{+before, +from, ms}}:
       sc.old.got(s, before, from, ms)
     case Some{sc.Emacs{a}}:
       sc.em.ask(s, a)
     case Some{sc.AgRest{+name, +gen, +rs}}:
       IO.pure(sc.S, sc.ag.rest.got(s, name, gen, rs))
+    case Some{sc.Join{id, out, count}}:
+      IO.pure(sc.S, s)
+    case Some{sc.Gone{id}}:
+      IO.pure(sc.S, s)
+    case Some{sc.Return{id, text}}:
+      IO.pure(sc.S, s)
 
 # what more came meanwhile, taken before drawing
 def sc.drain(n: Nat, p: Poll<&1, &1, Maybe<&1, sc.In>, Unit>, +s: sc.S) -> IO(sc.S):
