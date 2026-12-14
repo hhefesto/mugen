@@ -62,12 +62,12 @@ type ev.Ev is Data:
   ev.Gone{id: Nat}
   ev.Remote{id: Nat, pid: U32, text: String}
   ev.Eof{}
-  ev.Built{l: U32, i: U32, line: Maybe<&2, String>}
+  ev.Built{epoch: Nat, l: U32, i: U32, quota: Bool, line: Maybe<&2, String>}
   ev.Entry{who: String, kind: String, text: String}
   ev.Show{who: String, kind: String, text: String}
   ev.Req{who: String, name: String, input: J.Json, reply: Chan(ev.Out)}
   ev.End{who: String, ok: Bool, text: String, stop: U32, left: U32}
-  ev.Goal{goal: String, ok: Bool, text: String}
+  ev.Goal{goal: String, ok: Bool, text: String, wire: Nat, quota: Bool}
   ev.Ran{command: String, out: String, turn: Bool}
   ev.Login{step: U32, out: String, status: String}
   ev.Older{before: U32, n: U32}

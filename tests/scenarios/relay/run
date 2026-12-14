@@ -1,0 +1,93 @@
+#!/bin/sh
+# All credentials, CLI calls and API replies here are local doubles.
+# The real chat loop, command inbox, job slots and view file run unchanged.
+set -eu
+base=$MUGEN_DIR
+export MUGEN_PICK=gpt-6.3-astra:high:slow MUGEN_COMPACTOR=haiku-5.5
+export MUGEN_CODEX="$PWD/codex" MUGEN_AGY="$PWD/agy" CODEX_HOME="$PWD/home"
+export MUGEN_GEMINI_KEY="$PWD/missing" MUGEN_JOBS=1
+cat > codex <<'EOF'
+#!/bin/sh
+case "$1" in login|--version) exit 0;; esac
+shift
+mode=new
+id=fake-$$
+if [ "$1" = resume ]; then mode=resume; id=$2; shift 2; fi
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ephemeral) mode=own; shift;;
+    -m) model=$2; shift 2;;
+    *) shift;;
+  esac
+done
+cat >/dev/null
+printf '{"type":"thread.started","thread_id":"%s"}\n{"type":"turn.started"}\n' "$id"
+ans=ok
+if [ "$mode" = new ]; then
+  mkdir -p "$CODEX_HOME/sessions/2026/01/01"
+  echo seed > "$CODEX_HOME/sessions/2026/01/01/rollout-2026-01-01T00-00-00-$id.jsonl"
+else
+  echo "$model" >> "$MUGEN_DIR/trace"
+  case "$WHY:$model" in
+    busy:gpt-6.3-astra)
+      echo '{"type":"turn.failed","error":{"message":"HTTP 429: server busy"}}'
+      exit 1;;
+    sum:gpt-6.3-astra) ans="reply before folding";;
+    sum:gpt-6-luna|chat:gpt-6.3-astra)
+      echo '{"type":"turn.failed","error":{"message":"{\"status\":429,\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"Plan exhausted\"}}"}}'
+      exit 1;;
+  esac
+fi
+printf '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"%s","phase":"final_answer"}}\n' "$ans"
+echo '{"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":80,"output_tokens":5}}'
+EOF
+cat > agy <<'EOF'
+#!/bin/sh
+case "$1" in
+  models) printf 'gemini-3.8-flash-low\tFlash (Low)\n'; exit 0;;
+  usage) exit 0;;
+esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --model) model=$2; shift 2;;
+    *) shift;;
+  esac
+done
+IFS= read -r first || exit 1
+echo "$model" >> "$MUGEN_DIR/trace"
+echo '{"event":"step_update","step_update":{"conversation_id":"c1","step_index":0,"state":"DONE","step_type":"user_input"}}'
+if [ "$WHY:$model" = chat:gemini-4-neon ]; then
+  echo '{"event":"result","result":{"conversation_id":"c1","status":"ERROR","error":"429 QUOTA_EXHAUSTED"}}'
+  exit 1
+fi
+echo '{"event":"step_update","step_update":{"conversation_id":"c1","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"Gemini result"}}'
+echo '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"Gemini result","usage":{"input_tokens":20,"output_tokens":3}}}'
+EOF
+chmod +x codex agy
+export WHY=busy
+printf '/relay on\nhello\n' | timeout 40 "$MUGEN" > busy.out
+grep -q 'Relay 1/3 .*gpt-6.3-astra + gpt-6-luna' busy.out
+jq -e '.compactor.relay and .pick.model == "gpt-6.3-astra"' "$base/view.json" >/dev/null
+if grep -q 'gemini-' "$base/trace"; then exit 1; fi
+
+# Restart at stage 1. Two hard failures, then just one real reply (Opus).
+export WHY=chat
+printf 'continue the work\n' | timeout 40 "$MUGEN" > chain.out
+grep -q 'Relay 2/3 .*gemini-4-neon + gemini-3.8-flash' chain.out
+grep -q 'Relay 3/3 .*opus-5.5 + haiku-5.5' chain.out
+grep -q 'mugen: continued on Opus' chain.out
+test "$(grep -c '^gemini-4-neon$' "$base/trace")" = 1
+jq -e '.compactor.relay and .pick.model == "opus-5.5"' "$base/view.json" >/dev/null
+printf '/relay off\n' | timeout 40 "$MUGEN" > off.out
+jq -e '.compactor == {auto:true} and .pick.model == "opus-5.5"' "$base/view.json" >/dev/null
+
+# Exhaustion from Luna, not the main call. Retry the slot with Flash.
+export MUGEN_DIR="$base-sum" WHY=sum
+long=$(printf '%0600d' 0)
+printf '/relay on\n%s\nnext\n' "$long" | timeout 40 "$MUGEN" > sum.out
+grep -q '^gpt-6-luna$' "$MUGEN_DIR/trace"
+grep -q '^gemini-3.8-flash$' "$MUGEN_DIR/trace"
+jq -e '.compactor.relay and .pick.model == "gemini-4-neon"' "$MUGEN_DIR/view.json" >/dev/null
+printf '/compactor gpt-6-luna\n' | timeout 40 "$MUGEN" > pin.out
+jq -e '.compactor.model == "gpt-6-luna" and (.compactor.relay | not)' "$MUGEN_DIR/view.json" >/dev/null
+echo 'Relay: busy stays, hard quota advances twice, summary quota retries, off and pin persist.'

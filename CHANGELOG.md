@@ -2,6 +2,20 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.46.0 (2026-12-14)
+
+- Add opt-in provider Relay (`/relay on`): OpenAI + Luna, Neon +
+  Flash, then Opus + Haiku. Hard quota failures advance the route;
+  ordinary service errors and stops do not. Publish the stage in the
+  terminal and to mugen-app.
+
+- Keep auto summaries on the chat provider: Claude Haiku, OpenAI Luna,
+  Gemini 3.1 Flash-Lite with a configured paid key, otherwise 3.8 Flash
+  if listed by agy or the signed-in Gemini chat model at low effort.
+- Start unfinished summaries on a newly selected model immediately.
+  Discard late results from the old model. Let the app switch models via
+  the command inbox even on a headless server or with a busy terminal.
+
 ## 0.45.1 (2026-12-13)
 
 - Restore the `!ns` password window beside the attached terminal that

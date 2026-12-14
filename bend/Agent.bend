@@ -14,6 +14,7 @@ import ./Agy.bend as Y
 import ./Codex.bend as X
 import ./Usage.bend as Us
 import ./Cache.bend as Ca
+import ./Compactor.bend as Cm
 
 # Agent: a call in mugen's own loop (the original's Agent.ts), for mugen's turn or
 # an agent: each step sends every item and reads one output; its tool calls
@@ -1130,7 +1131,8 @@ def ag.cc.done.of(r: Maybe<&2, C.cc.Res>, +wire: U32, +replies: String) -> ag.Ne
     case Some{C.cc.Res{g, +ok, +status, +stop, +why}}:
       Bool.pick(ag.Next, Bool.and(ok, C.cc.fine(stop)), ag.Done{True{}, replies, 0},
         Bool.pick(ag.Next, ok, ag.Done{False{}, "stopped: " ++ stop, 1},
-          Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(wire, status, why), 3})))
+          Bool.pick(ag.Next, Cm.cm.quota(why), ag.Done{False{}, A.ap.cc.why(wire, status, why), 7},
+            Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(wire, status, why), 3}))))
     case None{}:
       ag.Done{False{}, ag.busy(), 3}
 

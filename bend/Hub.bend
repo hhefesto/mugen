@@ -30,6 +30,7 @@ import ./Usage.bend as Us
 import ./Meta.bend as Mt
 import ./Codex.bend as Cx
 import ./Compactor.bend as Cm
+import ./Agy.bend as Ay
 
 # Hub: the chat (the original's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -59,7 +60,7 @@ def hb.searches() -> U32:
 # whether this is a terminal (stdin and stdout), the jobs at once, fsync,
 # home, the account, whether the terminal is a full screen (Screen.bend).
 type hb.Cfg is Data:
-  hb.Cfg{api: A.ap.Cfg, dir: String, work: String, host: String, shell: String, rules: String, compactor: Maybe<&2, A.ap.Pick>, tty: Bool, jobs: U32, sync: U32, home: String, acct: String, screen: Bool, version: String}
+  hb.Cfg{api: A.ap.Cfg, dir: String, work: String, host: String, shell: String, rules: String, compactor: Maybe<&2, A.ap.Pick>, tty: Bool, jobs: U32, sync: U32, home: String, acct: String, screen: Bool, version: String, access: Cm.cm.Access, epoch: Nat}
 
 # a message logged: its pages [id, end), and a line of it for the screen
 type hb.Msg is Data:
@@ -76,7 +77,7 @@ type hb.Ag is Data:
 type hb.T is Data:
   hb.Idle{}
   hb.Settle{}
-  hb.Call{says: Chan(E.ev.Say)}
+  hb.Call{says: Chan(E.ev.Say), wire: Nat}
   hb.Check{goal: String}
 
 # a spawn or tell waiting on summaries
@@ -404,37 +405,37 @@ def hb.plan(+s: hb.S) -> Bool:
 
 def hb.cfg.api(c: hb.Cfg) -> A.ap.Cfg:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       a
 
 def hb.cfg.dir(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       d
 
 def hb.cfg.work(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       w
 
 def hb.cfg.host(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       h
 
 def hb.cfg.shell(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       sh
 
 def hb.cfg.rules(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       r
 
 def hb.cfg.compactor(c: hb.Cfg) -> Maybe<&2, A.ap.Pick>:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       cp
 
 def hb.on.gem(+s: hb.S) -> Bool:
@@ -485,6 +486,18 @@ def hb.comp.choice(+s: hb.S) -> Cm.cm.Choice:
   +j = M.me.kept.compactor(M.me.kept(hb.mem(s)))
   hb.comp.choice.of(J.js.bool(j, "auto"), J.js.str(j, "model"), j)
 
+# Relay lives with the auto choice in view.json. An explicit pin replaces
+# that record. A missing flag (old chat) never opts in to a new provider.
+def hb.relay(+s: hb.S) -> Bool:
+  +j = M.me.kept.compactor(M.me.kept(hb.mem(s)))
+  Maybe.default(&2, Bool, J.js.bool(j, "auto"), False{}) && Maybe.default(&2, Bool, J.js.bool(j, "relay"), False{})
+
+def hb.relay.live(+s: hb.S) -> Bool:
+  hb.relay(s) && hb.on.ext(s)
+
+def hb.relay.label(+s: hb.S) -> String:
+  Bool.pick(String, hb.relay(s), Bool.pick(String, hb.on.oai(s), "Relay 1/3", Bool.pick(String, hb.on.gem(s), "Relay 2/3", "Relay 3/3")), "Off")
+
 def hb.comp.pinned.of(ch: Cm.cm.Choice, env: Maybe<&2, A.ap.Pick>) -> Bool:
   match ch:
     case Cm.cm.Set{p}:
@@ -497,34 +510,52 @@ def hb.comp.pinned.of(ch: Cm.cm.Choice, env: Maybe<&2, A.ap.Pick>) -> Bool:
 def hb.comp.pinned(+s: hb.S) -> Bool:
   hb.comp.pinned.of(hb.comp.choice(s), hb.cfg.compactor(hb.cfg(s)))
 
+def hb.cfg.access(c: hb.Cfg) -> Cm.cm.Access:
+  match c:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
+      ga
+
+def hb.cfg.epoch(c: hb.Cfg) -> Nat:
+  match c:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
+      ep
+
+def hb.cfg.route(c: hb.Cfg, access: Cm.cm.Access, epoch: Nat) -> hb.Cfg:
+  match c:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
+      hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, access, epoch}
+
 # the compactor in force now: live /compactor Set > /compactor auto >
 # MUGEN_COMPACTOR env > vendor auto (Compactor.bend cm.resolve)
 def hb.compactor(+s: hb.S) -> A.ap.Pick:
-  hb.from.cm(Cm.cm.resolve(hb.comp.choice(s), hb.env.cm(hb.cfg.compactor(hb.cfg(s))), hb.stack(A.ap.pick.id(hb.pick(s)))))
+  +id = A.ap.pick.id(hb.pick(s))
+  +w = hb.stack(id)
+  +p = Cm.cm.resolve(hb.comp.choice(s), hb.env.cm(hb.cfg.compactor(hb.cfg(s))), w)
+  hb.from.cm(Cm.cm.effective(hb.comp.pinned(s), w, hb.cfg.access(hb.cfg(s)), id, p))
 
 def hb.cfg.tty(c: hb.Cfg) -> Bool:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       t
 
 def hb.cfg.home(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       ho
 
 def hb.cfg.acct(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       ac
 
 def hb.cfg.with.acct(c: hb.Cfg, ac2: String) -> hb.Cfg:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
-      hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac2, sr, ve}
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
+      hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac2, sr, ve, ga, ep}
 
 def hb.cfg.version(c: hb.Cfg) -> String:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       ve
 
 def hb.dir(+s: hb.S) -> String:
@@ -666,8 +697,8 @@ def hb.info.w(+s: hb.S, +text: String) -> IO(Unit):
 
 # Compactions -----------------------------------------------------------------------
 
-def hb.compact.ctl(+dir: String, +l: U32, +i: U32) -> String:
-  dir ++ "/run/compact." ++ U32.show(l) ++ "." ++ U32.show(i)
+def hb.compact.ctl(+dir: String, +epoch: Nat, +l: U32, +i: U32) -> String:
+  dir ++ "/run/compact." ++ U32.show(l) ++ "." ++ U32.show(i) ++ "." ++ Nat.show(epoch)
 
 def hb.compact.clean(+ctl: String) -> IO(Unit):
   do IO<Unit>:
@@ -677,12 +708,17 @@ def hb.compact.clean(+ctl: String) -> IO(Unit):
     return Unit{}
 
 # a job run: its line told to the hub
-def hb.compact(+api: A.ap.Cfg, +cp: A.ap.Pick, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +system: String, +ctl: String, j: M.me.Job) -> IO(Unit):
+def hb.compact.ev(o: P.cp.Outcome, epoch: Nat, l: U32, i: U32) -> E.ev.Ev:
+  match o:
+    case P.cp.Outcome{q, line}:
+      E.ev.Built{epoch, l, i, q, line}
+
+def hb.compact(+relay: Bool, +epoch: Nat, +api: A.ap.Cfg, +cp: A.ap.Pick, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +system: String, +ctl: String, j: M.me.Job) -> IO(Unit):
   match j:
     case M.me.Job{+l, +i, b, t}:
       do IO<Unit>:
-        line : Maybe<&2, String> <- P.cp.build.ctl(api, cp, system, junk, ctl, M.me.Job{l, i, b, t})
-        E.ev.send(inbox, E.ev.Built{l, i, line})
+        out : P.cp.Outcome <- P.cp.build.ctl(relay, api, cp, system, junk, ctl, M.me.Job{l, i, b, t})
+        E.ev.send(inbox, hb.compact.ev(out, epoch, l, i))
 
 # a call's control files made fresh: no stop asked, no pid
 def hb.fresh(+ctl: String) -> IO(Unit):
@@ -696,11 +732,12 @@ def hb.fresh(+ctl: String) -> IO(Unit):
 def hb.job.start(+s: hb.S, j: M.me.Job) -> IO(Unit):
   match j:
     case M.me.Job{+l, +i, b, t}:
-      +ctl = hb.compact.ctl(hb.dir(s), l, i)
+      +epoch = hb.cfg.epoch(hb.cfg(s))
+      +ctl = hb.compact.ctl(hb.dir(s), epoch, l, i)
       do IO<Unit>:
         Unit <- hb.fresh(ctl)
         a : Result<&1, &1, U32 & String, Unit> <- S.mu.save(ctl ++ ".active", "", 0)
-        IO.spawn(Unit, hb.compact(hb.cfg.api(hb.cfg(s)), hb.compactor(s), hb.inbox(s), hb.junk(s), hb.system(s, hb.master()), ctl, M.me.Job{l, i, b, t}))
+        IO.spawn(Unit, hb.compact(hb.relay.live(s), epoch, hb.cfg.api(hb.cfg(s)), hb.compactor(s), hb.inbox(s), hb.junk(s), hb.system(s, hb.master()), ctl, M.me.Job{l, i, b, t}))
 
 def hb.jobs(js: List<&2, M.me.Job>, +s: hb.S) -> IO(Unit):
   match js:
@@ -726,17 +763,23 @@ def hb.built(+s: hb.S, +l: U32, +i: U32, line: Maybe<&2, String>) -> IO(hb.S):
   match line:
     case Some{x}:
       do IO<hb.S>:
-        Unit <- hb.compact.clean(hb.compact.ctl(hb.dir(s), l, i))
         w : hb.When <- hb.when()
         r : M.me.Mem & List<&2, M.me.Job> <- M.me.done.job(hb.mem(s), hb.when.day(w), l, i, x)
         hb.mem.jobs(s, r)
     case None{}:
       do IO<hb.S>:
-        Unit <- hb.compact.clean(hb.compact.ctl(hb.dir(s), l, i))
         w : hb.When <- hb.when()
         r : M.me.Mem & List<&2, M.me.Job> <- M.me.pump(M.me.unbusy(hb.mem(s), R.tr.slot(l, i)), hb.when.day(w))
         r2 : M.me.Mem & List<&2, M.me.Job> <- M.me.built.fin(r)
         hb.mem.jobs(s, r2)
+
+# Retired completions may clean up only their own control files.
+def hb.complete(m: Maybe<&2, Maybe<&2, String>>, +s: hb.S, +l: U32, +i: U32) -> IO(hb.S):
+  match m:
+    case None{}:
+      IO.pure(hb.S, s)
+    case Some{line}:
+      hb.built(s, l, i, line)
 
 def hb.when.now(w: hb.When) -> Nat:
   match w:
@@ -947,7 +990,7 @@ def hb.call(+s: hb.S, +from: U32) -> IO(hb.S):
     +says : Chan(E.ev.Say) <- Chan.new(E.ev.Say, 256)
     Unit <- hb.fresh(hb.ctl(s, ""))
     Unit <- IO.spawn(Unit, G.ag.run(hb.env(s, ""), hb.turn.ask(s, from, T.tx.join(texts, "\n\n"), pics), says))
-    return hb.with.lead(hb.with.shown(hb.with.halt(hb.with.sent(hb.with.wait(hb.with.turn(hb.with.late(s, 0n), hb.Call{says}), []), msgs), ""), ""), U32.from_nat(List.length(&2, hb.Msg, msgs)))
+    return hb.with.lead(hb.with.shown(hb.with.halt(hb.with.sent(hb.with.wait(hb.with.turn(hb.with.late(s, 0n), hb.Call{says, hb.stack(A.ap.pick.id(hb.pick(s)))}), []), msgs), ""), ""), U32.from_nat(List.length(&2, hb.Msg, msgs)))
 
 def hb.wait.first(ws: List<&2, hb.Msg>, +d: U32) -> U32:
   match ws:
@@ -994,7 +1037,7 @@ def hb.send.call(+s: hb.S, +says: Chan(E.ev.Say), +msg: hb.Msg) -> IO(hb.S):
 
 def hb.take.on(t: hb.T, +s: hb.S, +msg: hb.Msg) -> IO(hb.S):
   match t:
-    case hb.Call{+says}:
+    case hb.Call{+says, wire}:
       do IO<hb.S>:
         +w : U32 <- M.me.whole(hb.mem(s), hb.msg.id(msg))
         Bool.pick(IO(hb.S), U32.is_eq(w, hb.msg.id(msg)), hb.send.call(s, says, msg), IO.pure(hb.S, hb.queue(s, msg)))
@@ -1055,15 +1098,15 @@ def hb.lines(n: Nat, +s: hb.S, +i: U32, acc: List<&2, String>) -> IO(List<&2, St
         m : Maybe<&2, St.st.Root> <- St.st.message(hb.dir(s), i)
         hb.lines(f, s, (i + 1 : U32), hb.line.of(i, m) <> acc)
 
-def hb.goal.ev(+goal: String, e: P.cp.End) -> E.ev.Ev:
+def hb.goal.ev(+goal: String, wire: Nat, e: P.cp.End) -> E.ev.Ev:
   match e:
     case P.cp.End{ok, text, stop}:
-      E.ev.Goal{goal, ok, text}
+      E.ev.Goal{goal, ok, text, wire, U32.is_eq(stop, 7)}
 
 def hb.goal.run(+c: A.ap.Cfg, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +ctl: String, +a: A.ap.Ask, +goal: String) -> IO(Unit):
   do IO<Unit>:
     s : A.ap.Step <- A.ap.step(c, a, [A.ap.User{A.ap.ask.blocks(a)}], junk, ctl)
-    E.ev.send(inbox, hb.goal.ev(goal, P.cp.end.of(s)))
+    E.ev.send(inbox, hb.goal.ev(goal, hb.stack(A.ap.pick.id(A.ap.ask.pick(a))), P.cp.route(True{}, s)))
 
 # the note of a goal that waits on the user (the check answered wait): no
 # nudge, so no turn asks the same questions again; the goal stays
@@ -2014,7 +2057,7 @@ def hb.say.stop(m: Maybe<&2, Chan(E.ev.Say)>) -> IO(Unit):
 
 def hb.turn.says(t: hb.T) -> Maybe<&2, Chan(E.ev.Say)>:
   match t:
-    case hb.Call{c}:
+    case hb.Call{c, wire}:
       Some{c}
     case _:
       None{}
@@ -2122,7 +2165,7 @@ def hb.turn.k(t: hb.T) -> Nat:
       0n
     case hb.Settle{}:
       1n
-    case hb.Call{c}:
+    case hb.Call{c, wire}:
       2n
     case hb.Check{g}:
       3n
@@ -2201,7 +2244,7 @@ def hb.now(+s: hb.S) -> IO(hb.S):
 def hb.goal.off(+r: String) -> Bool:
   Bool.or(String.eq(r, "clear"), String.eq(r, "off"))
 
-def hb.cmd.code(+w: String) -> Nat:
+def hb.cmd.other(+w: String) -> Nat:
   Bool.pick(Nat, String.eq(w, "/help"), 1n, Bool.pick(Nat, String.eq(w, "/quit"), 2n, Bool.pick(Nat, String.eq(w, "/stop"), 3n,
     Bool.pick(Nat, String.eq(w, "/halt"), 4n, Bool.pick(Nat, String.eq(w, "/goal"), 5n, Bool.pick(Nat, String.eq(w, "/model"), 6n,
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
@@ -2209,6 +2252,9 @@ def hb.cmd.code(+w: String) -> Nat:
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
             Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.eq(w, "/yes"), 26n,
               Bool.pick(Nat, Bool.or(String.eq(w, "/compactor"), String.eq(w, "/summaries")), 27n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))))))
+
+def hb.cmd.code(+w: String) -> Nat:
+  Bool.pick(Nat, String.eq(w, "/relay"), 28n, hb.cmd.other(w))
 
 # /yes [MORE]: the user's go-ahead, said as their message (the user, 12-12:
 # "I want a mugen command '/yes' that tells the working model 'Yes and use
@@ -2279,6 +2325,156 @@ def hb.stop.compactions(stop: Bool, +dir: String) -> IO(Unit):
     case False{}:
       IO.pure(Unit, Unit{})
 
+# Cache only capabilities, never keys. Probe on start, /model and
+# /compactor auto, not on every status redraw or every summary.
+def hb.access.list(o: S.mu.Out) -> Cm.cm.Access:
+  match o:
+    case S.mu.Out{0, out, err}:
+      Bool.pick(Cm.cm.Access, Cm.cm.listed(String.lines(out)), Cm.cm.AgyFlash{}, Cm.cm.Chat{})
+    case _:
+      Cm.cm.Chat{}
+
+def hb.access.key(o: S.mu.Out, +agy: String) -> IO(Cm.cm.Access):
+  match o:
+    case S.mu.Out{0, out, err}:
+      IO.pure(Cm.cm.Access, Cm.cm.Paid{})
+    case _:
+      +args = List.append(&2, String, Ay.ay.env(), [agy, "models"])
+      IO.bind(S.mu.Out, Cm.cm.Access, S.mu.run("env", Cc.cc.list(args), "", 65536, 4000), r => IO.pure(Cm.cm.Access, hb.access.list(r)))
+
+def hb.key.probe(+path: String) -> IO(S.mu.Out):
+  S.mu.run("sh", ["-c", "[ -f \"$0\" ] && [ -r \"$0\" ] && [ -s \"$0\" ] && LC_ALL=C grep -q '[^[:space:]]' \"$0\"", path], "", 4096, 5000)
+
+def hb.refresh.on(on: Bool, +s: hb.S) -> IO(hb.S):
+  match on:
+    case False{}:
+      IO.pure(hb.S, s)
+    case True{}:
+      +c = hb.cfg(s)
+      do IO<hb.S>:
+        o : S.mu.Out <- hb.key.probe(A.ap.cfg.gkey(hb.cfg.api(c)))
+        a : Cm.cm.Access <- hb.access.key(o, hb.agy.prog(s))
+        return hb.with.cfg(s, hb.cfg.route(c, a, hb.cfg.epoch(c)))
+
+def hb.refresh(+s: hb.S) -> IO(hb.S):
+  hb.refresh.on(Bool.and(hb.on.gem(s), Bool.not(hb.comp.pinned(s))), s)
+
+def hb.fallback.of(on: Bool, access: Cm.cm.Access) -> String:
+  match on access:
+    case True{} Cm.cm.Chat{}:
+      "; Flash unavailable: no paid key or listed agy Flash; using the Gemini chat model at low effort (shared quota). /compactor auto rechecks"
+    case _ _:
+      ""
+
+def hb.fallback(+s: hb.S) -> String:
+  hb.fallback.of(Bool.and(hb.on.gem(s), Bool.not(hb.comp.pinned(s))), hb.cfg.access(hb.cfg(s)))
+
+# A running provider may be inside a long Process.run. Do not wait for
+# its response. Signal cancellation, release the slots, then start a fresh
+# generation before accepting another event. Late results cannot win.
+def hb.restart.sums(changed: Bool, +s: hb.S) -> IO(hb.S):
+  match changed:
+    case False{}:
+      IO.pure(hb.S, s)
+    case True{}:
+      +c = hb.cfg(s)
+      +next = hb.with.cfg(s, hb.cfg.route(c, hb.cfg.access(c), 1n+hb.cfg.epoch(c)))
+      do IO<hb.S>:
+        Unit <- hb.stop.compactions(True{}, hb.dir(s))
+        w : hb.When <- hb.when()
+        r : M.me.Mem & List<&2, M.me.Job> <- M.me.pump(M.me.retire(hb.mem(s)), hb.when.day(w))
+        hb.mem.jobs(next, r)
+
+def hb.switched(+before: hb.S, +after: hb.S) -> IO(hb.S):
+  do IO<hb.S>:
+    +next : hb.S <- hb.refresh(after)
+    Unit <- M.me.save(hb.mem(next))
+    hb.restart.sums(Bool.pick(Bool, hb.relay.live(before), Bool.not(hb.relay.live(next)), hb.relay.live(next)) || Cm.cm.changed(hb.to.cm(hb.compactor(before)), hb.to.cm(hb.compactor(next))), next)
+
+# The chat pick and auto summary policy are one saved update. Never
+# request a priority tier from a different provider on a handoff.
+def hb.relay.auto(+on: Bool) -> J.Json:
+  Bool.pick(J.Json, on, J.JObj{[J.JKv{"auto", J.JBool{True{}}}, J.JKv{"relay", J.JBool{True{}}}]}, J.JObj{[J.JKv{"auto", J.JBool{True{}}}]})
+
+def hb.relay.pick(+s: hb.S, +name: String) -> A.ap.Pick:
+  A.ap.Pick{name, Em.em.effort.fit(name, A.ap.pick.effort(hb.pick(s))), "slow"}
+
+def hb.relay.use(+s: hb.S, +p: A.ap.Pick, +on: Bool) -> IO(hb.S):
+  +k = hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(p), p))
+  +m = M.me.with.kept(hb.mem(s), hb.kept.compactor(k, hb.relay.auto(on)))
+  hb.switched(s, hb.with.pick(hb.with.mem(s, m), p))
+
+def hb.relay.pair(+s: hb.S) -> String:
+  hb.relay.label(s) ++ " · " ++ hb.pick.model(hb.pick(s)) ++ " + " ++ hb.pick.model(hb.compactor(s)) ++ hb.fallback(s)
+
+def hb.relay.cmd(+s: hb.S, +arg: String) -> IO(hb.S):
+  +on = String.eq(arg, "on")
+  +off = String.eq(arg, "off") && hb.relay(s)
+  +p = Bool.pick(A.ap.Pick, on && Bool.not(hb.on.oai(s)), hb.relay.pick(s, "gpt-6.3-astra"), hb.pick(s))
+  do IO<hb.S>:
+    +next : hb.S <- Bool.pick(IO(hb.S), on || off, hb.relay.use(s, p, on), IO.pure(hb.S, s))
+    hb.tell.user(next, "Provider Relay: " ++ hb.relay.pair(next) ++ ". /relay on starts OpenAI + Luna → Neon + Flash (or Neon low) → Opus + Haiku on quota exhaustion. /relay off stays here.")
+
+# One transition at most per quota. If a summary hit the limit first,
+# its chat call can still end; resume there without advancing twice.
+def hb.relay.advance(target: Maybe<&2, String>, +s: hb.S, +which: String) -> IO(hb.S):
+  match target:
+    case None{}:
+      IO.pure(hb.S, s)
+    case Some{+name}:
+      do IO<hb.S>:
+        +next : hb.S <- hb.relay.use(s, hb.relay.pick(s, name), True{})
+        hb.note(next, hb.relay.pair(next) ++ " · " ++ which ++ " quota reached on " ++ hb.pick.model(hb.pick(s)) ++ ". /relay off stays here.")
+
+def hb.relay.next(+s: hb.S, +hit: Bool) -> Maybe<&2, String>:
+  Cm.cm.next(hb.relay(s), hb.stack(A.ap.pick.id(hb.pick(s))), hit)
+
+def hb.relay.built(+current: Bool, +quota: Bool, +s: hb.S, +l: U32, +i: U32, line: Maybe<&2, String>) -> IO(hb.S):
+  +target = hb.relay.next(s, current && quota)
+  Bool.pick(IO(hb.S), Maybe.is_some(&2, String, target), hb.relay.advance(target, s, "summary"), hb.complete(Cm.cm.accept(current, line), s, l, i))
+
+def hb.relay.from(t: hb.T) -> Nat:
+  match t:
+    case hb.Call{c, wire}:
+      wire
+    case _:
+      0n
+
+# Carry the original input, including attachments, if no output has
+# been logged. Otherwise continue from the durable transcript rather
+# than pretending an already executed tool request was just sent.
+def hb.relay.fresh(ms: List<&2, hb.Msg>, +n: U32) -> Bool:
+  match ms:
+    case [m]:
+      U32.is_eq(hb.msg.end(m), n)
+    case _:
+      False{}
+
+def hb.relay.resume(+s: hb.S, +left: U32) -> IO(hb.S):
+  +sent = hb.sent(s)
+  +fresh = hb.relay.fresh(sent, M.me.count(hb.mem(s)))
+  +wait = hb.requeue(sent, Bool.pick(U32, fresh, 1, left), hb.wait(s))
+  +wire = hb.relay.from(hb.turn(s))
+  +same = Nat.is_eq(wire, hb.stack(A.ap.pick.id(hb.pick(s))))
+  +next = hb.with.due(hb.with.sent(s, []), True{})
+  do IO<hb.S>:
+    +after : hb.S <- hb.relay.advance(hb.relay.next(next, same), next, "chat")
+    +p : hb.P <- hb.push(after, "note", "(mugen, not the user) Continue the interrupted turn. Check the transcript first; do not repeat completed actions.")
+    +q : hb.S = hb.with.wait(hb.p.s(p), wait)
+    hb.go.on(hb.queue(q, hb.p.msg(p)))
+
+def hb.relay.end(+s: hb.S, +ok: Bool, +text: String, +stop: U32, +left: U32) -> IO(hb.S):
+  +eligible = hb.relay(s) && String.is_empty(hb.halt(s)) && Bool.not(hb.quit(s)) && Bool.not(ok) && U32.is_eq(stop, 7)
+  +target = Cm.cm.next(eligible, hb.relay.from(hb.turn(s)), True{})
+  Bool.pick(IO(hb.S), Maybe.is_some(&2, String, target), hb.relay.resume(s, left), hb.ended(s, ok, text, left))
+
+def hb.relay.goal(+s: hb.S, +goal: String, +ok: Bool, +text: String, +wire: Nat, +quota: Bool) -> IO(hb.S):
+  +on = String.is_empty(hb.halt(s)) && Bool.not(hb.quit(s)) && List.is_empty(&2, hb.Msg, hb.wait(s)) && hb.goal.is(hb.goal(s), goal)
+  +same = Nat.is_eq(wire, hb.stack(A.ap.pick.id(hb.pick(s))))
+  +target = hb.relay.next(s, on && same && quota)
+  Bool.pick(IO(hb.S), Maybe.is_some(&2, String, target),
+    IO.bind(hb.S, hb.S, hb.relay.advance(target, s, "goal check"), s2 => hb.check(s2, goal)), hb.checked(s, goal, ok, text))
+
 def hb.comp.warn.cdx(o: S.mu.Out, +sum: String) -> String:
   match o:
     case S.mu.Out{+st, out, err}:
@@ -2310,19 +2506,17 @@ def hb.set.pick.go(gapi: Bool, +s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
     case True{}:
       hb.tell.user(s, hb.pick.model(p) ++ " runs on the Gemini Developer REST API for /compactor summaries only (no tool calling); use /compactor " ++ hb.pick.model(p))
     case False{}:
-      +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(p), p)))
-      +s1 = hb.with.pick(hb.with.mem(s, m), p)
-      +cp0 = hb.compactor(s)
-      +cp1 = hb.compactor(s1)
-      +changed = Cm.cm.changed(hb.to.cm(cp0), hb.to.cm(cp1))
+      +k = hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(p), p))
+      +manual = hb.relay(s) && Bool.not(String.eq(hb.pick.model(hb.pick(s)), hb.pick.model(p)))
+      +m = M.me.with.kept(hb.mem(s), Bool.pick(M.me.Kept, manual, hb.kept.compactor(k, hb.relay.auto(False{})), k))
       +chatk = hb.stack(A.ap.pick.id(p))
-      +compk = hb.stack(A.ap.pick.id(cp1))
       do IO<hb.S>:
-        Unit <- M.me.save(m)
-        Unit <- hb.stop.compactions(changed, hb.dir(s1))
+        +s1 : hb.S <- hb.switched(s, hb.with.pick(hb.with.mem(s, m), p))
+        +cp1 : A.ap.Pick = hb.compactor(s1)
+        +compk : Nat = hb.stack(A.ap.pick.id(cp1))
         note : String <- hb.key.note(chatk, hb.agy.prog(s1), hb.pick.model(cp1), Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s1)))))
         warn : String <- hb.comp.warn(Nat.is_eq(chatk, compk), compk, s1, hb.pick.model(cp1))
-        hb.tell.user(s1, "the chat now runs on " ++ hb.pick.label(p) ++ note ++ warn)
+        hb.tell.user(s1, "the chat now runs on " ++ hb.pick.label(p) ++ note ++ warn ++ hb.fallback(s1) ++ Bool.pick(String, manual, "; Relay off", ""))
 
 def hb.set.pick(+s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
   hb.set.pick.go(A.ap.gapi(A.ap.pick.id(p)), s, p)
@@ -2463,6 +2657,7 @@ def hb.status.lines(+s: hb.S, +lim: String) -> String:
   hb.row(s, "account", hb.acct(s))
     ++ hb.row(s, "limits", lim)
     ++ hb.row(s, "chat", U32.show(M.me.count(m)) ++ " messages · view " ++ U32.show(U32.div(M.me.v.size(M.me.view(m)), 1000)) ++ " KB, " ++ U32.show(hb.left(s)) ++ "% left before it folds · " ++ U32.show(M.me.nbusy(m)) ++ " summarizing")
+    ++ Bool.pick(String, hb.relay(s), hb.row(s, "relay", hb.relay.label(s) ++ " · OpenAI → Neon → Opus · /relay off"), "")
     ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ spd ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ Bool.pick(String, hb.comp.pinned(s), ", pinned", "") ++ ")")
     ++ hb.row(s, "mode", Bool.pick(String, hb.plan(s), hb.paint(hb.tty(s), "33", "plan") ++ ": mugen reads and proposes; /auto lets it act", hb.paint(hb.tty(s), "32", "auto") ++ ": mugen runs its tools as it needs them; /plan to plan first"))
     ++ hb.row(s, "work dir", hb.workdir(s))
@@ -2605,28 +2800,20 @@ def hb.comp.prompt(+s: hb.S, id: Nat) -> IO(hb.S):
 def hb.set.comp.go(auto: Bool, +s: hb.S, +arg: String) -> IO(hb.S):
   match auto:
     case True{}:
-      +j = {J.JObj{[J.JKv{"auto", J.JBool{True{}}}]} : J.Json}
+      +j = hb.relay.auto(hb.relay(s))
       +m = M.me.with.kept(hb.mem(s), hb.kept.compactor(M.me.kept(hb.mem(s)), j))
-      +s1 = hb.with.mem(s, m)
-      +cp0 = hb.compactor(s)
-      +cp1 = hb.compactor(s1)
-      +changed = Cm.cm.changed(hb.to.cm(cp0), hb.to.cm(cp1))
       do IO<hb.S>:
-        Unit <- M.me.save(m)
-        Unit <- hb.stop.compactions(changed, hb.dir(s1))
+        +s1 : hb.S <- hb.switched(s, hb.with.mem(s, m))
+        +cp1 : A.ap.Pick = hb.compactor(s1)
         note : String <- hb.comp.note(hb.stack(A.ap.pick.id(cp1)), s1)
-        hb.tell.user(s1, "summaries now follow the chat's vendor: " ++ hb.pick.label(cp1) ++ note)
+        hb.tell.user(s1, "summaries now follow the chat's vendor: " ++ hb.pick.label(cp1) ++ note ++ hb.fallback(s1))
     case False{}:
       +cp = hb.comp.parse(arg)
       +m = M.me.with.kept(hb.mem(s), hb.kept.compactor(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(cp), cp)))
-      +s1 = hb.with.mem(s, m)
-      +cp0 = hb.compactor(s)
-      +changed = Cm.cm.changed(hb.to.cm(cp0), hb.to.cm(cp))
       do IO<hb.S>:
-        Unit <- M.me.save(m)
-        Unit <- hb.stop.compactions(changed, hb.dir(s1))
+        +s1 : hb.S <- hb.switched(s, hb.with.mem(s, m))
         note : String <- hb.comp.note(hb.stack(A.ap.pick.id(cp)), s1)
-        hb.tell.user(s1, "summaries now run on " ++ hb.pick.label(cp) ++ note)
+        hb.tell.user(s1, "summaries now run on " ++ hb.pick.label(cp) ++ note ++ Bool.pick(String, hb.relay(s), "; Relay off", ""))
 
 # A missing key must not replace a working compactor. Check the file only.
 def hb.comp.ready(o: S.mu.Out, +s: hb.S, +arg: String, +path: String) -> IO(hb.S):
@@ -2642,7 +2829,7 @@ def hb.comp.choose(invalid: Bool, rest: Bool, +s: hb.S, +arg: String) -> IO(hb.S
       hb.tell.user(s, "summaries unchanged: /compactor takes a menu number, a model name or auto")
     case False{} True{}:
       +path = A.ap.cfg.gkey(hb.cfg.api(hb.cfg(s)))
-      IO.bind(S.mu.Out, hb.S, S.mu.run("sh", ["-c", "[ -f \"$0\" ] && [ -r \"$0\" ] && [ -s \"$0\" ]", path], "", 4096, 5000),
+      IO.bind(S.mu.Out, hb.S, hb.key.probe(path),
         o => hb.comp.ready(o, s, arg, hb.tilde(hb.cfg.home(hb.cfg(s)), path)))
     case False{} False{}:
       hb.set.comp.go(Cm.cm.is.auto(arg), s, arg)
@@ -3438,6 +3625,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat, +p
       hb.said.user(s, hb.yes.text(rest), id)
     case 27n:
       Bool.pick(IO(hb.S), String.is_empty(rest), hb.comp.prompt(s, id), hb.set.compactor(s, rest))
+    case 28n:
+      hb.relay.cmd(s, rest)
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
@@ -3489,7 +3678,7 @@ def hb.entry(+s: hb.S, +who: String, +kind: String, +text: String) -> IO(hb.S):
 
 def hb.is.call(t: hb.T) -> Bool:
   match t:
-    case hb.Call{c}:
+    case hb.Call{c, wire}:
       True{}
     case _:
       False{}
@@ -3571,8 +3760,10 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
       Bool.pick(IO(hb.S),String.eq(hb.word.go(T.tx.trim(t),""),"/quit"),IO.pure(hb.S,s),hb.line(s,t,id,pid))
     case Some{E.ev.Eof{}}:
       IO.bind(hb.S, hb.S, hb.release(s), +s2 => IO.pure(hb.S, Bool.pick(hb.S, hb.tty(s2), hb.with.quit(s2), hb.with.eof(s2))))
-    case Some{E.ev.Built{l, i, line}}:
-      hb.built(s, l, i, line)
+    case Some{E.ev.Built{+epoch, +l, +i, quota, line}}:
+      do IO<hb.S>:
+        Unit <- hb.compact.clean(hb.compact.ctl(hb.dir(s), epoch, l, i))
+        hb.relay.built(Nat.is_eq(epoch, hb.cfg.epoch(hb.cfg(s))), quota, s, l, i, line)
     case Some{E.ev.Entry{who, kind, text}}:
       hb.entry(s, who, kind, text)
     case Some{E.ev.Show{+who, +kind, +text}}:
@@ -3587,10 +3778,10 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
     case Some{E.ev.Req{who, name, input, reply}}:
       hb.req(s, who, name, input, reply)
     case Some{E.ev.End{+who, +ok, +text, stop, +left}}:
-      Bool.pick(IO(hb.S), String.is_empty(who), Bool.pick(IO(hb.S), hb.is.call(hb.turn(s)), hb.ended(s, ok, text, left), IO.pure(hb.S, s)),
+      Bool.pick(IO(hb.S), String.is_empty(who), Bool.pick(IO(hb.S), hb.is.call(hb.turn(s)), hb.relay.end(s, ok, text, stop, left), IO.pure(hb.S, s)),
         hb.agent.ended(s, hb.ag.find(hb.agents(s), who), ok, text, left))
-    case Some{E.ev.Goal{+goal, ok, text}}:
-      Bool.pick(IO(hb.S), hb.is.check(hb.turn(s), goal), hb.checked(s, goal, ok, text), IO.pure(hb.S, s))
+    case Some{E.ev.Goal{+goal, ok, text, wire, quota}}:
+      Bool.pick(IO(hb.S), hb.is.check(hb.turn(s), goal), hb.relay.goal(s, goal, ok, text, wire, quota), IO.pure(hb.S, s))
     case Some{E.ev.Ran{+cmd, +out, t}}:
       hb.ran(s, cmd, out, t)
     case Some{E.ev.Login{k, +out, +status}}:
@@ -3671,7 +3862,7 @@ def hb.status.sum(+model: String) -> String:
 
 def hb.status.line(+s: hb.S) -> String:
   +dot = Tm.tm.esc("2", " · ")
-  hb.status.term(hb.ui.term(hb.ui(s)), dot) ++ Tm.tm.esc("36", hb.pick.model(hb.pick(s))) ++ dot ++ A.ap.pick.pace(hb.pick(s)) ++ dot
+  Bool.pick(String, hb.relay(s), Tm.tm.esc("1;35", hb.relay.label(s)) ++ dot, "") ++ hb.status.term(hb.ui.term(hb.ui(s)), dot) ++ Tm.tm.esc("36", hb.pick.model(hb.pick(s))) ++ dot ++ A.ap.pick.pace(hb.pick(s)) ++ dot
     ++ hb.status.sum(hb.pick.model(hb.compactor(s))) ++ dot
     ++ U32.show(hb.left(s)) ++ "% left" ++ dot ++ hb.mode.text(hb.plan(s))
 
@@ -3734,7 +3925,7 @@ def hb.what.of(t: hb.T, +s: hb.S) -> String:
       ""
     case hb.Settle{}:
       Bool.pick(String, String.is_empty(hb.shown(s)), "mugen's turn starts", hb.shown(s))
-    case hb.Call{c}:
+    case hb.Call{c, wire}:
       "mugen works"
     case hb.Check{g}:
       "checking whether the goal is met"
@@ -3786,12 +3977,12 @@ def hb.pub.strs(xs: List<&2, String>) -> List<&2, J.Json>:
 def hb.pub.state(+s: hb.S, +lim: String) -> String:
   +p = hb.pick(s)
   J.js.write(J.JObj{[J.JKv{"plan", J.JBool{hb.plan(s)}}, J.JKv{"model", J.JStr{hb.pick.model(p)}}, J.JKv{"effort", J.JStr{A.ap.pick.effort(p)}}, J.JKv{"speed", J.JStr{A.ap.pick.speed(p)}},
-    J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"compactor_pinned", J.JBool{hb.comp.pinned(s)}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
+    J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"compactor_pinned", J.JBool{hb.comp.pinned(s)}}, J.JKv{"relay", J.JStr{hb.relay.label(s)}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
     J.JKv{"left", J.js.u32(hb.left(s))}, J.JKv{"goal", J.JStr{Maybe.default(&2, String, hb.goal(s), "")}},
     J.JKv{"agents", J.JArr{hb.pub.strs(hb.working(hb.agents(s)))}}, J.JKv{"blind", J.JArr{hb.pub.strs(hb.blind(hb.agents(s)))}}, J.JKv{"busy", J.JBool{hb.working.now(s)}},
     J.JKv{"held", J.JArr{hb.pub.strs(List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))))}},
     J.JKv{"account", J.JStr{hb.acct(s)}}, J.JKv{"limits", J.JStr{lim}}, J.JKv{"count", J.js.u32(M.me.count(hb.mem(s)))},
-    J.JKv{"work", J.JStr{hb.workdir(s)}}, J.JKv{"version", J.JStr{hb.cfg.version(hb.cfg(s))}}, J.JKv{"emacs", J.js.u32(Em.em.version())}]}) ++ "\n"
+    J.JKv{"work", J.JStr{hb.workdir(s)}}, J.JKv{"version", J.JStr{hb.cfg.version(hb.cfg(s))}}, J.JKv{"model_inbox", J.JBool{True{}}}, J.JKv{"emacs", J.js.u32(Em.em.version())}]}) ++ "\n"
 
 def hb.pub.same(r: Result<&1, &1, U32 & String, String>, +t: String) -> Bool:
   match r:
@@ -3975,12 +4166,12 @@ def hb.pick.of(+j: J.Json, +d: A.ap.Pick) -> A.ap.Pick:
 
 def hb.cfg.jobs(c: hb.Cfg) -> U32:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       j
 
 def hb.cfg.sync(c: hb.Cfg) -> U32:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       sy
 
 # A data dir is one chat, and one mugen holds it (flock on lock, which
@@ -4077,12 +4268,19 @@ def hb.em.one(m: Maybe<&2, Chan(Sc.sc.In)>, +inbox: Chan(E.ev.Ev), a: Em.em.Ask)
     case None{}:
       hb.em.plain(inbox, hb.em.line(a))
 
+# A complete model switch from the command inbox must not go through
+# a terminal's modal editor (or disappear on a headless server).
+def hb.em.dispatch(+inbox: Chan(E.ev.Ev), +scr: Maybe<&2, Chan(Sc.sc.In)>, +a: Em.em.Ask) -> IO(Unit):
+  +t = T.tx.trim(hb.em.line(a))
+  +direct = String.starts_with(t, "/relay ") || Bool.or(String.starts_with(t, "/model "), Bool.or(String.starts_with(t, "/compactor "), String.starts_with(t, "/summaries ")))
+  Bool.pick(IO(Unit), direct, hb.em.plain(inbox, t), hb.em.one(scr, inbox, a))
+
 def hb.em.give(xs: List<&2, Em.em.Ask>, +inbox: Chan(E.ev.Ev), +scr: Maybe<&2, Chan(Sc.sc.In)>) -> IO(Unit):
   match xs:
     case []:
       IO.pure(Unit, Unit{})
     case a <> rest:
-      IO.bind(Unit, Unit, hb.em.one(scr, inbox, a), u => hb.em.give(rest, inbox, scr))
+      IO.bind(Unit, Unit, hb.em.dispatch(inbox, scr, a), u => hb.em.give(rest, inbox, scr))
 
 def hb.em.watch(n: Nat, +dir: String, +inbox: Chan(E.ev.Ev), +scr: Maybe<&2, Chan(Sc.sc.In)>) -> IO(Unit):
   match n:
@@ -4097,7 +4295,7 @@ def hb.em.watch(n: Nat, +dir: String, +inbox: Chan(E.ev.Ev), +scr: Maybe<&2, Cha
 
 def hb.cfg.screen(c: hb.Cfg) -> Bool:
   match c:
-    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve}:
+    case hb.Cfg{a, d, w, h, sh, r, cp, t, j, sy, ho, ac, sr, ve, ga, ep}:
       sr
 
 def hb.tmux.keys.set(off: Bool) -> IO(Unit):
@@ -4145,7 +4343,8 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick, +server: Bool) -> IO(Unit):
     +s0 : hb.S = hb.S{c, mem, inbox, junk, pick, hb.Idle{}, [], [], "", [], [], False{}, False{}, "", hb.Ui{0, True{}, False{}, scr, False{}, "", 0n, 0, [], False{}, "", 0n, "", 0n}}
     w : hb.When <- hb.when()
     r : M.me.Mem & List<&2, M.me.Job> <- M.me.pump(mem, hb.when.day(w))
-    +s1 : hb.S <- hb.mem.jobs(s0, r)
+    +initial : hb.S <- hb.refresh(s0)
+    +s1 : hb.S <- hb.mem.jobs(initial, r)
     Unit <- hb.recent.on(scr, s1)
     r0 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(dir ++ "/run/restart")
     r1 : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(dir ++ "/run/term.json")

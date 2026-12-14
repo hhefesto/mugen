@@ -1,13 +1,19 @@
 #!/bin/sh
 # /model alone prompts the list; replying 4 selects gemini-4-carbon (fitting
 # xhigh -> high) on agy's own sign-in (unaffected by a rejected Claude 5-hour
-# limit in run/limits.json), while auto summaries stay on haiku-5.5 instead
-# of burning Antigravity's shared quota on gemini-4-hydrogen.
+# limit in run/limits.json). No REST key: the advertised Flash on agy
+# must handle summaries, never Claude or an unlisted Gemini id.
 mkdir -p "$MUGEN_DIR/run"
 printf '%s\n' '{"at":1,"info":{"status":"rejected","resetsAt":4102444800,"rateLimitType":"five_hour"}}' > "$MUGEN_DIR/run/limits.json"
 
 cat > "$PWD/fakeagy" <<'EOF'
 #!/bin/sh
+if [ "$1" = "models" ]; then
+  [ -z "${GEMINI_API_KEY+x}${GOOGLE_API_KEY+x}${AGY_ADC_AUTH+x}" ] || exit 1
+  if [ "${NO_FLASH:-}" = 1 ]; then printf 'gemini-4-neon-low\tNeon\n'; exit 0; fi
+  printf 'gemini-3.8-flash-low\tGemini 3.8 Flash (Low)\n'
+  exit 0
+fi
 if [ "$1" = "usage" ]; then
   [ -z "${GEMINI_API_KEY+x}${GOOGLE_API_KEY+x}${AGY_ADC_AUTH+x}" ] || exit 1
   exit 0
@@ -24,7 +30,13 @@ done
 [ -z "${GEMINI_API_KEY+x}${GOOGLE_API_KEY+x}${AGY_ADC_AUTH+x}" ] || exit 1
 printf '%s %s sign-in\n' "$model" "$effort" >> "${0%/*}/agy.log"
 IFS= read -r _line || exit 0
-if [ "$model" = "gemini-4-hydrogen" ]; then
+if [ "$model" = "gemini-4-neon" ]; then
+  in="$MUGEN_DIR/run/emacs/in"
+  printf '%s\n' '{"do":"send","text":"/compactor auto"}' > "$in/.switch"
+  mv "$in/.switch" "$in/switch.json"
+  IFS= read -r release < "$MUGEN_DIR/gate" || exit 1
+  ans="stale Neon result"
+elif [ "$model" = "gemini-3.8-flash" ]; then
   ans="user: long message"
 else
   ans="Hello from Gemini Carbon."
@@ -36,6 +48,46 @@ EOF
 chmod +x "$PWD/fakeagy"
 
 export GEMINI_API_KEY=should-be-unset
+export MUGEN_GEMINI_KEY="$MUGEN_DIR/missing"
 export MUGEN_AGY="$PWD/fakeagy"
 long=$(printf 'B%.0s' $(seq 1 600))
 ( printf '/effort xhigh\n/model\n4\n%s\n' "$long"; sleep 1; printf 'second\n' ) | timeout 60 "$MUGEN"
+
+# A pending summary on a stuck provider must not prevent the app from
+# switching. Fake Neon cannot finish until the new REST job has started.
+# Use one slot so queuing a new job behind the old one would deadlock.
+# The second run also checks re-selection when the key and agy Flash
+# are both absent.
+set -eu
+base=$MUGEN_DIR
+export MUGEN_DIR="$base-rescue" MUGEN_JOBS=1 MUGEN_PICK=gemini-4-carbon:low:slow
+export MUGEN_GEMINI_KEY="$MUGEN_DIR/gkey" MUGEN_COMPACTOR=gemini-4-neon:low
+mkdir -p "$MUGEN_DIR"
+printf 'fake-paid-gemini-key\n' > "$MUGEN_GEMINI_KEY"
+mkfifo "$MUGEN_DIR/gate"
+export MOCK_CURL="$MUGEN_CURL"
+cat > "$PWD/rescue-curl" <<'EOF'
+#!/bin/sh
+case "$*" in
+  *gemini-3.1-flash-lite:generateContent*)
+    if mkdir "$MUGEN_DIR/started" 2>/dev/null; then
+      printf 'release\n' > "$MUGEN_DIR/gate"
+    fi
+    ;;
+esac
+exec "$MOCK_CURL" "$@"
+EOF
+chmod +x "$PWD/rescue-curl"
+export MUGEN_CURL="$PWD/rescue-curl"
+printf '%s\nnext\n' "$long" | timeout 25 "$MUGEN" > rescue.out
+test -d "$MUGEN_DIR/started"
+jq -e '.compactor == {auto:true}' "$MUGEN_DIR/view.json" >/dev/null
+grep -q 'summaries now follow.*gemini-3.1-flash-lite' rescue.out
+grep -q '^mugen: Hello from Gemini Carbon.' rescue.out
+jq -se 'any(.[]; .model == "gemini-3.1-flash-lite" and .kind == "sum")' "$MUGEN_DIR"/run/usage/*.jsonl >/dev/null
+unset MUGEN_COMPACTOR
+export MUGEN_DIR="$base-fallback" MUGEN_GEMINI_KEY="$base/absent" NO_FLASH=1
+printf '/compactor auto\n%s\n' "$long" | timeout 25 "$MUGEN" > fallback.out
+grep -q 'summaries now follow.*gemini-4-carbon:low.*Flash unavailable' fallback.out
+jq -e '.compactor == {auto:true}' "$MUGEN_DIR/view.json" >/dev/null
+echo 'Flash rescue and same-provider fallback passed' > rescue.ok

@@ -1,0 +1,1 @@
+[{"body":{"id":"m","type":"message","role":"assistant","model":"m","content":[{"type":"text","text":"continued on Opus"}],"stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":5}}}]

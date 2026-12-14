@@ -97,19 +97,37 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   runs the chat's calls on the unmodified Google Antigravity CLI (`agy`), on
   either wire above, using `agy`'s own sign-in (`agy` in a terminal to sign
   in with your Google account, `/logout` inside `agy` to switch accounts),
-  while auto summaries default to `haiku-5.5:high` (avoiding Antigravity's
-  shared Gemini quota; `/compactor [MODEL | auto]` sets the summary model
-  live across Claude, Codex, `agy`, or the direct Paid-Tier Gemini Developer
-  REST API for `gemini-*-flash-lite` via `MUGEN_GEMINI_KEY`).
+  while automatic summaries stay with Gemini. Auto uses `gemini-3.1-flash-lite`
+  when you supply the dedicated paid key below. Otherwise it checks
+  `agy models` for `gemini-3.8-flash` at low effort. If unavailable it tells
+  you and uses the **Gemini chat model at low effort**, not Claude.
+  Both agy routes share Gemini quota. `/compactor auto` checks again.
   A plain `/compactor` opens the picker; `/compactor haiku-5.5` pins Haiku
   even when you switch chat vendors. `/compactor auto` restores the defaults
-  (Haiku beside Claude and Gemini, Luna beside OpenAI). Both settings persist
-  in `view.json`, taking precedence over `MUGEN_COMPACTOR`.
+  (Haiku beside Claude, Luna beside OpenAI, Flash beside Gemini). Both
+  settings persist in `view.json`, taking precedence over `MUGEN_COMPACTOR`.
+  A change starts unfinished summaries on the new model without waiting
+  for old calls. An old request already sent may finish and incur usage,
+  but its result cannot overwrite a new one or release its slot.
+
+  **Provider Relay** is off by default. `/relay on` starts on the current
+  OpenAI model (Astra if elsewhere) with Luna, replacing any summary pin.
+  If a chat, goal check or summary exhausts the provider's quota, it continues
+  on Gemini Neon + Flash, then Claude Opus + Haiku. Without Flash access,
+  the Gemini stage uses Neon at low effort for summaries. Each handoff
+  sends chat context to the next provider using your existing access.
+  No account rotation, no switch on a generic 429, no automatic loop.
+  The stage persists across restarts. `/relay` reports it; `/relay off`
+  stays with the current chat and auto summaries. Changing chat models or
+  pinning a compactor also leaves Relay. Use `/relay on` to return to the
+  first stage. The terminal status bar and mugen-app show the active pair.
 
   Flash-Lite is opt-in. It sends the summary input, including chat context,
   to Google. For eligible developer use only, supply a **separate** key file
   for a project with active billing under the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
-  Set `MUGEN_GEMINI_KEY` to its path, not the secret. The key itself does not
+  Use `~/.config/mugen/gemini-paid-api-key` or set `MUGEN_GEMINI_KEY` to
+  its path, not the secret. Supplying that file opts Gemini auto into
+  paid API calls. The key itself does not
   certify the billing tier. No key is read from agy or the old default file.
   Select `/compactor gemini-3.1-flash-lite` or, if your project has prior
   Gemini 2.5 access, `/compactor gemini-2.5-flash-lite`. A missing key file
@@ -616,7 +634,7 @@ tmux's history, not the chat.
 | `MUGEN_DIR` | `~/.mugen` | the chat: `main/`, `tree/`, `view.json`, agents' logs |
 | `MUGEN_WORK` | `$MUGEN_DIR/work` | the tools' work dir, a dir per agent |
 | `MUGEN_PICK` | `opus-5.5:medium:slow` | the chat's model, effort and speed |
-| `MUGEN_COMPACTOR` | auto (`haiku-5.5` on Claude/Gemini, `gpt-6-luna` on OpenAI) | initial summaries' model (overridden by `/compactor`) |
+| `MUGEN_COMPACTOR` | auto (Claude: Haiku, OpenAI: Luna, Gemini: Flash when available) | initial summaries' model (overridden by `/compactor`) |
 | `MUGEN_GEMINI_KEY` | `~/.config/mugen/gemini-paid-api-key` | Paid-Tier Gemini Developer REST API key file for `gemini-*-flash-lite` / `gemini-api:ID` summaries |
 | `MUGEN_RULES` | `$MUGEN_DIR/rules.md` | your instructions, appended to the system prompt |
 | `MUGEN_JOBS` | `8` (`48` with `--api`) | summaries at once (each is a `claude` process on Claude Code) |

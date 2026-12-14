@@ -762,6 +762,13 @@ def me.push(+m: me.Mem, +now: Nat, +day: U32, ms: List<&2, me.Msg>) -> IO(me.Mem
     r : me.Mem & List<&2, me.Job> <- me.pump(m2, day)
     return me.push.fin(rs, r)
 
+# Retire a generation of attempts. Ready nodes remain ready until store;
+# the next pump rebuilds their jobs. Never unbusy a retired attempt again.
+def me.retire(m: me.Mem) -> me.Mem:
+  match m:
+    case me.Mem{d, sy, jb, c, o, n, v, s, r, b, nb, k, e}:
+      me.Mem{d, sy, jb, c, o, n, v, s, r, I.im.new(Unit), 0, k, e}
+
 def me.unbusy(m: me.Mem, +slot: U32) -> me.Mem:
   match m:
     case me.Mem{d, sy, jb, c, o, n, v, s, r, b, nb, k, e}:

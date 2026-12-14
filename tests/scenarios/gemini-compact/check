@@ -1,6 +1,8 @@
 #!/bin/sh
 set -e
+test -f rescue.ok
 grep -q '^gemini-4-carbon high sign-in$' agy.log
 if grep -q '^gemini-4-hydrogen' agy.log; then exit 1; fi
-grep -q 'claude-haiku-5-5' log/*
+grep -q '^gemini-3.8-flash low sign-in$' agy.log
+if grep -qs 'claude-haiku-5-5' log/*; then exit 1; fi
 jq -e '.pick == {vendor: "gemini-agy", model: "gemini-4-carbon", effort: "high", speed: "slow"}' "$1/view.json" > /dev/null

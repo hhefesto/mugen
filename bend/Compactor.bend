@@ -13,11 +13,9 @@ import Base
 # labels route to the Gemini Developer REST API (wire 3) with the user's own
 # API key file; agy's OAuth sign-in is never touched outside agy.
 #
-# Auto defaults (cm.auto): haiku-5.5 beside Claude and Gemini (agy) so Gemini
-# summaries don't burn Antigravity's shared quota on gemini-4-hydrogen at
-# 0.4% cache hit; gpt-6-luna beside OpenAI; gemini-2.5-flash-lite beside a
-# Gemini API model. A live /compactor choice overrides both MUGEN_COMPACTOR
-# and the auto default (cross-vendor); /compactor auto restores the default.
+# Auto follows the chat provider. A pin (including MUGEN_COMPACTOR before
+# the first live choice) alone may cross providers. /compactor auto clears
+# the pin and rechecks Gemini availability, without storing the fallback.
 #
 # Every def is prefixed `cm.`.
 
@@ -85,20 +83,82 @@ def cm.wire(+label: String) -> Nat:
     Bool.pick(Nat, String.starts_with(label, "gemini-"), 1n,
       Bool.pick(Nat, cm.is.openai(label), 2n, 0n)))
 
-# The light auto compactor beside each chat wire (never gemini-4-hydrogen):
-# Haiku 5.5 on Claude and Gemini (agy) — 91% prompt cache hit, $0.10/$0.50
-# tier, avoiding Antigravity's shared Gemini quota; GPT-6 Luna on OpenAI;
-# gemini-2.5-flash-lite on Gemini Developer API.
+# A provider can advance only on an explicit exhaustion error from a
+# failed request. Wire 0 (Claude) is terminal: never wrap or retry a
+# different account. A manual selection exits the route.
+def cm.target(w: Nat) -> Maybe<&2, String>:
+  match w:
+    case 2n:
+      Some{"gemini-4-neon"}
+    case 1n:
+      Some{"opus-5.5"}
+    case _:
+      None{}
+
+def cm.next(on: Bool, w: Nat, hit: Bool) -> Maybe<&2, String>:
+  match on hit:
+    case True{} True{}:
+      cm.target(w)
+    case _ _:
+      None{}
+
+# This is for terminal provider errors, NOT conversation text, stderr
+# logs or a context-window/token-size error. 429 alone also means busy.
+def cm.quota(+why: String) -> Bool:
+  +s = String.to_lower(why)
+  +usage = String.contains(s, "usage_limit_reached") || String.contains(s, "usage limit reached") || String.contains(s, "hit your usage limit") || String.contains(s, "exceeded your usage limit")
+  +cap = String.contains(s, "quota_exhausted") || String.contains(s, "quota exhausted") || String.contains(s, "quota exceeded") || String.contains(s, "exceeded your current quota")
+  +plan = String.contains(s, "model quota limit") || String.contains(s, "hit your session limit") || String.contains(s, "weekly limit reached") || String.contains(s, "hit your token limit")
+  usage || cap || plan
+
+# Preferred models, before accounting for the user's available Gemini routes.
 def cm.auto(chat_wire: Nat) -> cm.Pick:
   match chat_wire:
     case 1n:
-      cm.Pick{"haiku-5.5", "high", "slow"}
+      cm.Pick{"gemini-3.1-flash-lite", "low", "slow"}
     case 2n:
       cm.Pick{"gpt-6-luna", "medium", "slow"}
     case 3n:
-      cm.Pick{"gemini-2.5-flash-lite", "low", "slow"}
+      cm.Pick{"gemini-3.1-flash-lite", "low", "slow"}
     case _:
       cm.Pick{"haiku-5.5", "high", "slow"}
+
+# Only auto Gemini may adapt. Without the dedicated key or a listed Flash
+# use the signed-in chat model at low effort, never an unrelated account.
+type cm.Access is Data:
+  cm.Paid{}
+  cm.AgyFlash{}
+  cm.Chat{}
+
+def cm.effective(pinned: Bool, wire: Nat, a: cm.Access, +chat: String, +preferred: cm.Pick) -> cm.Pick:
+  match pinned wire a:
+    case True{} _ _:
+      preferred
+    case False{} 1n cm.AgyFlash{}:
+      cm.Pick{"gemini-3.8-flash", "low", "slow"}
+    case False{} 1n cm.Chat{}:
+      cm.Pick{chat, "low", "slow"}
+    case _ _ _:
+      preferred
+
+# agy models: exact first column only (not a marketing name, high-only
+# variant or Flash-Lite REST id).
+def cm.listed(lines: List<&2, String>) -> Bool:
+  match lines:
+    case []:
+      False{}
+    case +h <> t:
+      +id = Maybe.default(&2, String, List.get(&2, String, String.split(h, Chr{9}), 0n), "")
+      Bool.or(Bool.or(String.eq(id, "gemini-3.8-flash"), String.eq(id, "gemini-3.8-flash-low")), cm.listed(t))
+
+# The outer Maybe is the right to complete this slot. Even a cancelled
+# job (inner None) must not release a replacement's slot.
+def cm.accept(current: Bool, line: Maybe<&2, String>) -> Maybe<&2, Maybe<&2, String>>:
+  match current:
+    case True{}:
+      Some{line}
+    case False{}:
+      None{}
 
 # Default effort when `/compactor MODEL` omits `:effort`
 def cm.default.effort(+label: String) -> String:

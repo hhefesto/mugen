@@ -559,7 +559,7 @@ def ap.cc.res(+cc: C.cc.Cfg, +exit: U32, +err: String, o: C.cc.Once) -> ap.Step:
       +said = String.take(T.tx.trim(err), 2000n)
       Bool.pick(ap.Step, Bool.not(got), ap.fail(Bool.pick(String, String.is_empty(said), C.cc.cli(cc) ++ " exited " ++ U32.show(exit), said), 3, 0),
         Bool.pick(ap.Step, ok, ap.step.of(J.JObj{[J.JKv{"content", J.JArr{out}}, J.JKv{"stop_reason", J.JStr{Bool.pick(String, String.is_empty(stop), "end_turn", stop)}}]}),
-          ap.fail(ap.cc.why(C.cc.cfg.wire(cc), status, why), Bool.pick(U32, ap.passing(status, ""), 3, 4), 0)))
+          ap.fail(ap.cc.why(C.cc.cfg.wire(cc), status, why), Bool.pick(U32, Cm.cm.quota(why), 4, Bool.pick(U32, ap.passing(status, ""), 3, 4)), 0)))
 
 def ap.cc.read(+cc: C.cc.Cfg, +id: String, o: S.mu.Out) -> ap.Step:
   match o:
@@ -666,7 +666,7 @@ def ap.read.gapi(r: ap.Res) -> ap.Step:
       Bool.pick(ap.Step, U32.is_eq(exit, 78), ap.fail(Bool.pick(String, String.is_empty(err), "missing Gemini API key", err), 4, 0),
         Bool.pick(ap.Step, Bool.not(U32.is_eq(exit, 0)), ap.fail(Bool.pick(String, String.is_empty(err), "curl exited " ++ U32.show(exit), err), 3, 0),
           Bool.pick(ap.Step, U32.is_eq(code, 200), ap.gapi.ok(Ga.ga.parse(body)),
-            ap.fail("HTTP " ++ U32.show(code) ++ ": " ++ ap.reason(body), Bool.pick(U32, ap.passing(code, should), 3, 4), after))))
+            ap.fail("HTTP " ++ U32.show(code) ++ ": " ++ ap.reason(body), Bool.pick(U32, Cm.cm.quota(ap.reason(body)), 4, Bool.pick(U32, ap.passing(code, should), 3, 4)), after))))
 
 def ap.send.gapi(+cfg: ap.Cfg, +id: String, +ctl: String, body: String) -> IO(ap.Res):
   IO.bind(S.mu.Out, ap.Res, S.mu.run("sh", Ga.ga.args(ap.cfg.curl(cfg), ap.cfg.gkey(cfg), ctl, id), body, 67108864, 960000), o => IO.pure(ap.Res, ap.res(o)))

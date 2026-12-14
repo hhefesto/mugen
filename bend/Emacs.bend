@@ -316,7 +316,7 @@ def em.model.index(+id: String) -> Nat:
 # Gemini Developer REST API, and agy). `/compactor NAME[:EFFORT]` also takes
 # any model id directly.
 def em.compactors() -> List<&2, em.Md>:
-  [em.Md{"auto", "Follow chat vendor (haiku-5.5 on Claude & Gemini, gpt-6-luna on OpenAI)"},
+  [em.Md{"auto", "Claude: Haiku · OpenAI: Luna · Gemini: Flash (or chat at low)"},
    em.Md{"haiku-5.5", "Claude Haiku 5.5 \u{b7} Claude sign-in or --api"},
    em.Md{"gpt-6-luna", "GPT-6 Luna \u{b7} codex sign-in"},
    em.Md{"gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite \u{b7} Paid Gemini API key"},

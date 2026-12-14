@@ -268,7 +268,9 @@ def cx.result(+ok: Bool, +id: String, +text: String, +status: Nat, +u: J.Json) -
 # with the error's message), else codex's
 def cx.why(+m: String) -> String:
   +w = Y.ay.s(Y.ay.obj(Maybe.default(&2, J.Json, J.js.read(m), J.JNull{}), "error"), "message")
-  Bool.pick(String, String.is_empty(w), m, w)
+  +e = Y.ay.obj(Maybe.default(&2, J.Json, J.js.read(m), J.JNull{}), "error")
+  +cap = String.eq(Y.ay.s(e, "type"), "usage_limit_reached") || String.eq(Y.ay.s(e, "code"), "usage_limit_reached")
+  Bool.pick(String, cap, "usage_limit_reached: ", "") ++ Bool.pick(String, String.is_empty(w), m, w)
 
 # its HTTP status: the API's error's, else 401 for words of no sign-in (0
 # none: codex's own words, a usage limit's too, are shown as they are)

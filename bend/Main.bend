@@ -42,8 +42,8 @@ import ./MoveRun.bend as Mr
 #                         gemini-4-carbon:high:slow and the like run on
 #                         agy with its own sign-in), till /model or /effort
 #                         picks another
-#   MUGEN_COMPACTOR    the summaries' (haiku-5.5:high:slow on Claude and Gemini,
-#                         gpt-6-luna:medium:slow on OpenAI;
+#   MUGEN_COMPACTOR    the summaries' (Haiku on Claude, Flash on Gemini,
+#                         Luna on OpenAI;
 #                         overridden live by /compactor)
 #   MUGEN_GEMINI_KEY   file holding a Paid-Tier Gemini API key for direct
 #                         Flash-Lite / gemini-api: calls (~/.config/mugen/gemini-paid-api-key)
@@ -118,7 +118,7 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.45.1"
+  "0.46.0"
 
 def mn.usage() -> String:
   "usage: mugen [serve | attach | --api | login | logout | cache [DAYS] | move KIND | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen serve   own one chat, accepting local terminal clients (no network port)\n  mugen attach  attach a terminal to that chat; /quit detaches only this terminal\n  mugen        attaches when a server is running; otherwise runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with agy's own sign-in; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); uses agy's own sign-in, no chat\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen move KIND  migrate old replies with mugen stopped (README: Moving a data dir)\n  mugen --version  says mugen's version"
@@ -218,7 +218,7 @@ def mn.run(+home: String, +wr: U32, +server: Bool) -> IO(Unit):
     +wire : A.ap.Cfg = A.ap.Cfg{curl, url, mn.nat(max, 16000), web, mn.nat(unit, 1000), cc, gkey}
     +tty : Bool = Bool.and(U32.is_eq(i, 1), U32.is_eq(o, 1))
     +screen : Bool = Bool.and(tty, Bool.not(Bool.or(String.eq(plain, "1"), String.eq(term, "dumb"))))
-    +cfg : H.hb.Cfg = H.hb.Cfg{wire, dir, work, host, shell, mn.text.of(rules), mn.comp.of(comp), tty, mn.nat(jobs, 48), mn.nat(sync, 1), home, acct, screen, mn.version()}
+    +cfg : H.hb.Cfg = H.hb.Cfg{wire, dir, work, host, shell, mn.text.of(rules), mn.comp.of(comp), tty, mn.nat(jobs, 48), mn.nat(sync, 1), home, acct, screen, mn.version(), Cm.cm.Chat{}, 0n}
     H.hb.start(cfg, mn.pick(pick), server)
 
 # the account Claude Code is signed in with: its email (else "an

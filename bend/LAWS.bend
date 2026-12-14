@@ -359,8 +359,66 @@ law compactor_auto_not_hydrogen:
   for +w: Nat
   {String.eq(Cm.cm.pick.model(Cm.cm.auto(w)), "gemini-4-hydrogen") == False{} : Bool}
 
-law compactor_auto_gemini_haiku:
-  {Cm.cm.auto(1n) == Cm.cm.Pick{"haiku-5.5", "high", "slow"} : Cm.cm.Pick}
+# Relay is an opt-in, finite route. Neither a normal reply, an ambiguous
+# HTTP 429 nor an old request may move the owner across providers.
+law relay_disabled:
+  for w: Nat
+  for hit: Bool
+  {Cm.cm.next(False{}, w, hit) == None{} : Maybe<&2, String>}
+
+law relay_no_limit:
+  for w: Nat
+  {Cm.cm.next(True{}, w, False{}) == None{} : Maybe<&2, String>}
+
+law relay_openai:
+  {Cm.cm.next(True{}, 2n, True{}) == Some{"gemini-4-neon"} : Maybe<&2, String>}
+
+law relay_gemini:
+  {Cm.cm.next(True{}, 1n, True{}) == Some{"opus-5.5"} : Maybe<&2, String>}
+
+law relay_terminal:
+  {Cm.cm.next(True{}, 0n, True{}) == None{} : Maybe<&2, String>}
+
+law relay_busy:
+  {Cm.cm.quota("HTTP 429: server busy") == False{} : Bool}
+
+law relay_codex_limit:
+  {Cm.cm.quota("You've hit your usage limit.") == True{} : Bool}
+
+law relay_agy_limit:
+  {Cm.cm.quota("QUOTA_EXHAUSTED") == True{} : Bool}
+
+law compactor_auto_claude:
+  {Cm.cm.auto(0n) == Cm.cm.Pick{"haiku-5.5", "high", "slow"} : Cm.cm.Pick}
+
+law compactor_auto_openai:
+  {Cm.cm.auto(2n) == Cm.cm.Pick{"gpt-6-luna", "medium", "slow"} : Cm.cm.Pick}
+
+law compactor_auto_gemini_flash:
+  {Cm.cm.auto(1n) == Cm.cm.Pick{"gemini-3.1-flash-lite", "low", "slow"} : Cm.cm.Pick}
+
+law compactor_paid_gemini:
+  for chat: String
+  {Cm.cm.effective(False{}, 1n, Cm.cm.Paid{}, chat, Cm.cm.auto(1n)) == Cm.cm.auto(1n) : Cm.cm.Pick}
+
+law compactor_agy_flash:
+  for chat: String
+  {Cm.cm.effective(False{}, 1n, Cm.cm.AgyFlash{}, chat, Cm.cm.auto(1n)) == Cm.cm.Pick{"gemini-3.8-flash", "low", "slow"} : Cm.cm.Pick}
+
+law compactor_unavailable:
+  for +chat: String
+  {Cm.cm.effective(False{}, 1n, Cm.cm.Chat{}, chat, Cm.cm.auto(1n)) == Cm.cm.Pick{chat, "low", "slow"} : Cm.cm.Pick}
+
+law compactor_pin_never_falls_back:
+  for w: Nat
+  for a: Cm.cm.Access
+  for chat: String
+  for +p: Cm.cm.Pick
+  {Cm.cm.effective(True{}, w, a, chat, p) == p : Cm.cm.Pick}
+
+law compactor_ignore_retired:
+  for +line: Maybe<&2, String>
+  {Cm.cm.accept(False{}, line) == None{} : Maybe<&2, Maybe<&2, String>>}
 
 law compactor_changed_model_diff:
   for ma: String

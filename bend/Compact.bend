@@ -6,6 +6,7 @@ import ./Tree.bend as R
 import ./View.bend as V
 import ./Api.bend as A
 import ./Memory.bend as M
+import ./Compactor.bend as Cm
 
 # Compact: a compaction job run (Memory.ts build): its blocks asked of the
 # compactor, patient (an outage only delays it), till a line fits, TRIES lines
@@ -57,7 +58,13 @@ def cp.end.text(e: cp.End) -> String:
 # asked anew, a minute later, while not answered, but by the model or a stop
 # (AskAI.ask patient)
 def cp.again(+e: cp.End) -> Bool:
-  Bool.and(Bool.not(cp.end.ok(e)), Bool.and(Bool.not(U32.is_eq(cp.end.stop(e), 1)), Bool.not(U32.is_eq(cp.end.stop(e), 2))))
+  Bool.not(cp.end.ok(e)) && U32.is_eq(cp.end.stop(e), 3)
+
+# Only the hub knows whether there is another Relay stage. On that
+# route a hard quota ends this attempt instead of an infinite busy retry.
+def cp.route(+relay: Bool, +s: A.ap.Step) -> cp.End:
+  +hit = relay && U32.is_eq(A.ap.step.stop(s), 4) && Cm.cm.quota(A.ap.step.why(s))
+  Bool.pick(cp.End, hit, cp.End{False{}, A.ap.step.why(s), 7}, cp.end.of(s))
 
 def cp.nap(b: Bool, +cfg: A.ap.Cfg, +ctl: String) -> IO(Unit):
   match b:
@@ -69,7 +76,7 @@ def cp.nap(b: Bool, +cfg: A.ap.Cfg, +ctl: String) -> IO(Unit):
 
 # a patient call of these blocks, no tools (one with none takes no step but
 # its own: a pause_turn, no server tool running, ends it as done)
-def cp.call.go(n: Nat, again: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String, +e: cp.End) -> IO(cp.End):
+def cp.call.go(n: Nat, again: Bool, +relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String, +e: cp.End) -> IO(cp.End):
   match n again:
     case 0n _:
       IO.pure(cp.End, e)
@@ -78,16 +85,16 @@ def cp.call.go(n: Nat, again: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(S
     case 1n+f True{}:
       do IO<cp.End>:
         s : A.ap.Step <- A.ap.step(cfg, a, [A.ap.User{A.ap.ask.blocks(a)}], notes, ctl)
-        +e2 : cp.End = cp.end.of(s)
+        +e2 : cp.End = cp.route(relay, s)
         Unit <- cp.nap(cp.again(e2), cfg, ctl)
         +st : Bool <- A.ap.stopped(ctl)
-        cp.call.go(f, Bool.and(Bool.not(st), cp.again(e2)), cfg, a, notes, ctl, Bool.pick(cp.End, st, cp.End{False{}, "stopped", 2}, e2))
+        cp.call.go(f, Bool.and(Bool.not(st), cp.again(e2)), relay, cfg, a, notes, ctl, Bool.pick(cp.End, st, cp.End{False{}, "stopped", 2}, e2))
 
-def cp.call.ctl(+cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String) -> IO(cp.End):
-  cp.call.go(U32.to_nat(4294967295), True{}, cfg, a, notes, ctl, cp.End{False{}, "", 0})
+def cp.call.ctl(+relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String) -> IO(cp.End):
+  cp.call.go(U32.to_nat(4294967295), True{}, relay, cfg, a, notes, ctl, cp.End{False{}, "", 0})
 
 def cp.call(+cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String)) -> IO(cp.End):
-  cp.call.ctl(cfg, a, notes, "")
+  cp.call.ctl(False{}, cfg, a, notes, "")
 
 # The tries ---------------------------------------------------------------------
 
@@ -119,31 +126,42 @@ def cp.with(a: A.ap.Ask, bs: List<&2, V.vw.B>) -> A.ap.Ask:
       A.ap.Ask{p, sy, bs, t, se, pa}
 
 # try t ended e, judged v; best: the shortest line so far
-def cp.tries.go(n: Nat, v: Nat, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String, +blocks: List<&2, V.vw.B>, +text: String, +t: U32, +e: cp.End, +best: Maybe<&2, String>) -> IO(Maybe<&2, String>):
+type cp.Outcome is Data:
+  cp.Outcome{quota: Bool, line: Maybe<&2, String>}
+
+def cp.out(+best: Maybe<&2, String>, +e: cp.End, +text: String) -> cp.Outcome:
+  cp.Outcome{U32.is_eq(cp.end.stop(e), 7), cp.best(best, e, text)}
+
+def cp.tries.go(n: Nat, v: Nat, +relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String, +blocks: List<&2, V.vw.B>, +text: String, +t: U32, +e: cp.End, +best: Maybe<&2, String>) -> IO(cp.Outcome):
   match n v:
     case 0n _:
-      IO.pure(Maybe<&2, String>, cp.best(best, e, text))
+      IO.pure(cp.Outcome, cp.out(best, e, text))
     case 1n+k 0n:
-      IO.pure(Maybe<&2, String>, cp.best(best, e, text))
+      IO.pure(cp.Outcome, cp.out(best, e, text))
     case 1n+k 1n:
-      IO.pure(Maybe<&2, String>, Some{cp.shorter(T.tx.trim(cp.end.text(e)), best)})
+      IO.pure(cp.Outcome, cp.Outcome{False{}, Some{cp.shorter(T.tx.trim(cp.end.text(e)), best)}})
     case 1n+k _:
       +line = T.tx.trim(cp.end.text(e))
       +b2 = {Some{cp.shorter(line, best)} : Maybe<&2, String>}
       +t2 = (t + 1 : U32)
-      do IO<Maybe<&2, String>>:
-        +e2 : cp.End <- cp.call.ctl(cfg, cp.with(a, List.append(&2, V.vw.B, blocks, [V.vw.B{R.tr.over(line), False{}}])), notes, ctl)
-        cp.tries.go(k, cp.verdict(e2, t2), cfg, a, notes, ctl, blocks, text, t2, e2, b2)
+      do IO<cp.Outcome>:
+        +e2 : cp.End <- cp.call.ctl(relay, cfg, cp.with(a, List.append(&2, V.vw.B, blocks, [V.vw.B{R.tr.over(line), False{}}])), notes, ctl)
+        cp.tries.go(k, cp.verdict(e2, t2), relay, cfg, a, notes, ctl, blocks, text, t2, e2, b2)
 
 # a job's line: its blocks asked of the compactor on `pick` with the chat's
 # system prompt, no tools; ctl stops it when the chat switches vendor
-def cp.build.ctl(+cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), +ctl: String, job: M.me.Job) -> IO(Maybe<&2, String>):
+def cp.build.ctl(+relay: Bool, +cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), +ctl: String, job: M.me.Job) -> IO(cp.Outcome):
   match job:
     case M.me.Job{l, i, +blocks, +text}:
       +a = {A.ap.Ask{pick, system, blocks, [], 0, True{}} : A.ap.Ask}
-      do IO<Maybe<&2, String>>:
-        +e : cp.End <- cp.call.ctl(cfg, a, notes, ctl)
-        cp.tries.go(6n, cp.verdict(e, 1), cfg, a, notes, ctl, blocks, text, 1, e, None{})
+      do IO<cp.Outcome>:
+        +e : cp.End <- cp.call.ctl(relay, cfg, a, notes, ctl)
+        cp.tries.go(6n, cp.verdict(e, 1), relay, cfg, a, notes, ctl, blocks, text, 1, e, None{})
+
+def cp.out.line(o: cp.Outcome) -> Maybe<&2, String>:
+  match o:
+    case cp.Outcome{q, l}:
+      l
 
 def cp.build(+cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), job: M.me.Job) -> IO(Maybe<&2, String>):
-  cp.build.ctl(cfg, pick, system, notes, "", job)
+  IO.bind(cp.Outcome, Maybe<&2, String>, cp.build.ctl(False{}, cfg, pick, system, notes, "", job), o => IO.pure(Maybe<&2, String>, cp.out.line(o)))

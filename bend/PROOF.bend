@@ -648,7 +648,37 @@ def Laws.compactor_auto_not_hydrogen(w):
     case 4n+k:
       {==}
 
-def Laws.compactor_auto_gemini_haiku():
+def Laws.relay_disabled(w, hit): {==}
+def Laws.relay_no_limit(w): {==}
+def Laws.relay_openai(): {==}
+def Laws.relay_gemini(): {==}
+def Laws.relay_terminal(): {==}
+def Laws.relay_busy(): {==}
+def Laws.relay_codex_limit(): {==}
+def Laws.relay_agy_limit(): {==}
+
+def Laws.compactor_auto_claude():
+  {==}
+
+def Laws.compactor_auto_openai():
+  {==}
+
+def Laws.compactor_auto_gemini_flash():
+  {==}
+
+def Laws.compactor_paid_gemini(chat):
+  {==}
+
+def Laws.compactor_agy_flash(chat):
+  {==}
+
+def Laws.compactor_unavailable(chat):
+  {==}
+
+def Laws.compactor_pin_never_falls_back(w, a, chat, p):
+  {==}
+
+def Laws.compactor_ignore_retired(line):
   {==}
 
 def Laws.compactor_changed_model_diff(ma, ea, sa, mb, eb, sb, diff):

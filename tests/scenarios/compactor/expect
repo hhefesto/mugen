@@ -1,5 +1,5 @@
 Choose a summary model (now sonnet-5.5:low:slow, pinned):
-  1. auto                   Follow chat vendor (haiku-5.5 on Claude & Gemini, gpt-6-luna on OpenAI)
+  1. auto                   Claude: Haiku · OpenAI: Luna · Gemini: Flash (or chat at low)
   2. haiku-5.5              Claude Haiku 5.5 · Claude sign-in or --api
   3. gpt-6-luna             GPT-6 Luna · codex sign-in
   4. gemini-2.5-flash-lite  Gemini 2.5 Flash-Lite · Paid Gemini API key
