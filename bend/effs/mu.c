@@ -470,7 +470,11 @@ static int mu_peer(int fd) {
   struct { pid_t pid; uid_t uid; gid_t gid; } p;
   socklen_t len = sizeof(p);
   return getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &p, &len) == 0
-      && len == sizeof(p) && p.uid == geteuid();
+      && len == sizeof(p) && p.uid == geteuid() && p.pid > 0 ? p.pid : 0;
+}
+
+Term mu_peer_pid_run(Env e, Term* f, IoWork* w) {
+  return (Term)(u32)mu_peer((int)f[0]);
 }
 
 Term mu_link_run(Env e, Term* f, IoWork* w) {
@@ -535,6 +539,7 @@ Term mu_drop_run(Env e, Term* f, IoWork* w) {
 static void __attribute__((constructor)) mu_link_use(void) {
   io_eff(CID(mu.link), mu_link_run);
   io_eff(CID(mu.accept), mu_accept_run);
+  io_eff(CID(mu.peer_pid), mu_peer_pid_run);
   io_eff(CID(mu.packet), mu_packet_run);
   io_eff(CID(mu.post), mu_post_run);
   io_eff(CID(mu.drop), mu_drop_run);

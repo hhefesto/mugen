@@ -307,12 +307,32 @@ def us.said.start(+all: Nat, +read: Nat) -> String:
 # a result's tokens: the share read from the cache and of how much, whether
 # the turn began warm or cold, what was written to the cache, sent anew,
 # written out
+def us.said.counts(+c: Ca.ca.U, out: Nat, first: Nat, read: Nat) -> String:
+  "cache " ++ Nat.show(Ca.ca.hit(c)) ++ "% read: " ++ us.k(Ca.ca.read(c)) ++ " of " ++ us.k(Ca.ca.total(c)) ++ " in"
+    ++ us.said.start(first, read)
+    ++ " \u{b7} " ++ us.k(Ca.ca.made(c)) ++ " written, " ++ us.k(Ca.ca.sent(c)) ++ " new \u{b7} " ++ us.k(out) ++ " out"
+
 def us.said(+j: J.Json) -> String:
   +u = Maybe.default(&2, J.Json, J.js.field(j, "usage"), J.JObj{[]})
   +c = {Ca.ca.U{us.n(u, "input_tokens"), us.n(u, "cache_read_input_tokens"), us.n(u, "cache_creation_input_tokens")} : Ca.ca.U}
-  "cache " ++ Nat.show(Ca.ca.hit(c)) ++ "% read: " ++ us.k(Ca.ca.read(c)) ++ " of " ++ us.k(Ca.ca.total(c)) ++ " in"
-    ++ us.said.start(us.n(j, "first_request_input_tokens"), us.n(j, "first_request_cache_read_input_tokens"))
-    ++ " \u{b7} " ++ us.k(Ca.ca.made(c)) ++ " written, " ++ us.k(Ca.ca.sent(c)) ++ " new \u{b7} " ++ us.k(us.n(u, "output_tokens")) ++ " out"
+  us.said.counts(c, us.n(u, "output_tokens"), us.n(j, "first_request_input_tokens"), us.n(j, "first_request_cache_read_input_tokens"))
+
+# --api gives usage per message, not a result for the whole turn. A
+# missing response's counts must not make a partial sum look like a hit.
+def us.meter.of(+j: J.Json) -> Ca.ca.Meter:
+  +u = Maybe.default(&2, J.Json, J.js.field(j, "usage"), J.JObj{[]})
+  +c = {Ca.ca.U{us.tok(u, "input_tokens"), us.tok(u, "cache_read_input_tokens"), us.tok(u, "cache_creation_input_tokens")} : Ca.ca.U}
+  +known = Bool.and(Maybe.is_some(&2, Nat, J.js.num(u, "input_tokens")), Nat.is_gt(Ca.ca.total(c), 0n))
+  Bool.pick(Ca.ca.Meter, known, Ca.ca.sample(c, us.tok(u, "output_tokens")), Ca.ca.Gap{})
+
+def us.meter.line(m: Ca.ca.Meter) -> String:
+  match m:
+    case Ca.ca.Empty{}:
+      ""
+    case Ca.ca.Gap{}:
+      "cache hit unavailable: incomplete turn usage"
+    case Ca.ca.Measured{+first, all, out}:
+      us.said.counts(all, out, Ca.ca.total(first), Ca.ca.read(first))
 
 # The page ------------------------------------------------------------------------
 #

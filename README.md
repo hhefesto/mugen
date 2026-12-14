@@ -171,7 +171,11 @@ the cache: `cache 98% read: 3.5M of 3.6M in · start cold 6% · 72.9k
 written, 40 new · 11.0k out`. The share is of all the turn's requests
 (each tool call is one, and reads what the request before it wrote);
 `start` is its first request, the one that finds the cache warm (half or
-more of its input read) or cold. `/cache` (or `mugen cache` from a shell,
+more of its input read) or cold. On `--api`, the counts come from each
+response: if any response omits its usage, that turn's rate is unavailable,
+not a percentage computed from only part of the turn.
+
+`/cache` (or `mugen cache` from a shell,
 whether a mugen runs or not) shows how it has been: the last turn, whole
 and its start, as bars; the eight turns before it; and a row a day, with
 how many of the chat's turns began warm and the share read by all
@@ -367,7 +371,10 @@ Commands:
   at a time; `/stop !` (or `/stop`) kills it.
   A command that asks for a password (`sudo` in it, or in the alias its
   first word names, as `!ns`) runs in a tmux window of its own beside
-  mugen's: type the password there, where only sudo reads it; mugen never
+  the screen that sent it. For `mugen attach` that is **your tmux session**,
+  not the server's private web console. The app shows only the console's
+  own password prompts. Type the password at the sudo prompt, never in
+  chat. Only sudo reads it; mugen never
   sees it, only what the command prints. mugen says which window (`0:2`:
   from another terminal, `tmux attach -t 0:2`), the window rings the bell,
   and while it runs the status line starts with "!ns waits for your

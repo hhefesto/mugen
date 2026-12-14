@@ -2,6 +2,17 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.45.1 (2026-12-13)
+
+- Restore the `!ns` password window beside the attached terminal that
+  sent the command, even across different tmux servers. A missing pane
+  refuses the command instead of silently opening it in the web console.
+  Commands from the web console keep their tailnet-only prompt.
+- Fix the missing end-of-turn cache report on `--api`. The screen and
+  mugen-app get one weighted hit rate across all requests in the turn,
+  including tool calls, and a separate first-request rate. A missing
+  measurement yields “unavailable”, not a partial hit rate.
+
 ## 0.45.0 (2026-12-13)
 
 - `/compactor [LABEL[:EFFORT] | auto]` (alias `/summaries`) sets the memory

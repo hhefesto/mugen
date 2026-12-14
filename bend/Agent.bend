@@ -13,6 +13,7 @@ import ./Pic.bend as Pc
 import ./Agy.bend as Y
 import ./Codex.bend as X
 import ./Usage.bend as Us
+import ./Cache.bend as Ca
 
 # Agent: a call in mugen's own loop (the original's Agent.ts), for mugen's turn or
 # an agent: each step sends every item and reads one output; its tool calls
@@ -240,7 +241,7 @@ def ag.replies(es: List<&2, A.ap.Entry>) -> List<&2, String>:
 # tools to run
 def ag.after(s: A.ap.Step) -> ag.Next:
   match s:
-    case A.ap.Step{out, +uses, +es, +stop, +why, after}:
+    case A.ap.Step{out, +uses, +es, +stop, +why, after, m}:
       Bool.pick(ag.Next, U32.is_eq(stop, 4), ag.Done{False{}, ag.busy(), 3},
         Bool.pick(ag.Next, U32.is_eq(stop, 5), ag.Done{False{}, why, 2},
           Bool.pick(ag.Next, U32.is_eq(stop, 6), ag.Done{False{}, why, 1},
@@ -248,17 +249,17 @@ def ag.after(s: A.ap.Step) -> ag.Next:
 
 def ag.step.out(s: A.ap.Step) -> List<&2, J.Json>:
   match s:
-    case A.ap.Step{out, u, e, st, w, a}:
+    case A.ap.Step{out, u, e, st, w, a, m}:
       out
 
 def ag.step.entries(s: A.ap.Step) -> List<&2, A.ap.Entry>:
   match s:
-    case A.ap.Step{o, u, es, st, w, a}:
+    case A.ap.Step{o, u, es, st, w, a, m}:
       es
 
 def ag.step.ends(s: A.ap.Step) -> Bool:
   match s:
-    case A.ap.Step{o, u, e, +st, w, a}:
+    case A.ap.Step{o, u, e, +st, w, a, m}:
       Bool.or(U32.is_eq(st, 4), Bool.or(U32.is_eq(st, 5), U32.is_eq(st, 6)))
 
 # a step's output joins the items, unless the step failed
@@ -294,7 +295,12 @@ def ag.bk(+id: String, o: E.ev.Out) -> A.ap.Bk:
     case E.ev.Out{t, f}:
       A.ap.Bk{id, t, f}
 
-def ag.loop(n: Nat, next: ag.Next, +env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say), +notes: Chan(String), +its: List<&2, A.ap.Item>, +ps: List<&2, ag.Pend>) -> IO(ag.Next):
+# One cache report per turn, before End. Calls on the CLI get their
+# separate result events instead; compactions never enter this loop.
+def ag.report(+env: ag.Env, +line: String) -> IO(Unit):
+  Bool.pick(IO(Unit), String.is_empty(line), IO.pure(Unit, Unit{}), ag.show(env, "usage", line))
+
+def ag.loop(n: Nat, next: ag.Next, +env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say), +notes: Chan(String), +its: List<&2, A.ap.Item>, +ps: List<&2, ag.Pend>, meter: Ca.ca.Meter) -> IO(ag.Next):
   match n next:
     case 0n _:
       IO.pure(ag.Next, ag.Done{False{}, "too many steps", 1})
@@ -303,21 +309,22 @@ def ag.loop(n: Nat, next: ag.Next, +env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.e
         st : Bool <- A.ap.stopped(ag.ctl(env))
         +s : A.ap.Step <- Bool.pick(IO(A.ap.Step), st, IO.pure(A.ap.Step, A.ap.fail("stopped", 5, 0)), A.ap.step(ag.cfg(env), ask, its, notes, ag.ctl(env)))
         +ps2 : List<&2, ag.Pend> <- ag.entries(ag.step.entries(s), env, ps)
-        ag.loop(f, ag.after(s), env, ask, says, notes, ag.turn(s, its), ps2)
+        ag.loop(f, ag.after(s), env, ask, says, notes, ag.turn(s, its), ps2, Ca.ca.follow(meter, A.ap.step.meter(s)))
     case 1n+f ag.Run{[], +replies, +backs}:
       do IO<ag.Next>:
         +g : ag.Got <- ag.got(says)
         Unit <- ag.took(env, List.length(&2, String, ag.got.texts(g)))
-        ag.loop(f, ag.batch(g, replies, backs), env, ask, says, notes, ag.more(its, backs, ag.got.texts(g)), ps)
+        ag.loop(f, ag.batch(g, replies, backs), env, ask, says, notes, ag.more(its, backs, ag.got.texts(g)), ps, meter)
     case 1n+f ag.Run{A.ap.Use{+id, +name, +input} <> rest, +replies, +backs}:
       do IO<ag.Next>:
         +st : Bool <- A.ap.stopped(ag.ctl(env))
         +o : E.ev.Out <- Bool.pick(IO(E.ev.Out), st, IO.pure(E.ev.Out, E.ev.Out{"(stopped)", True{}}), ag.use(env, name, input))
         Unit <- ag.result(env, Some{Maybe.default(&2, String, ag.pend.find(ps, id), ag.json.show(name, input))}, ag.err(o))
-        ag.loop(f, Bool.pick(ag.Next, st, ag.Done{False{}, "stopped", 2}, ag.Run{rest, replies, List.append(&2, A.ap.Bk, backs, [ag.bk(id, o)])}), env, ask, says, notes, its, ag.pend.del(ps, id))
+        ag.loop(f, Bool.pick(ag.Next, st, ag.Done{False{}, "stopped", 2}, ag.Run{rest, replies, List.append(&2, A.ap.Bk, backs, [ag.bk(id, o)])}), env, ask, says, notes, its, ag.pend.del(ps, id), meter)
     case 1n+f ag.Done{ok, text, stop}:
       do IO<ag.Next>:
         Unit <- ag.unanswered(ps, env)
+        Unit <- ag.report(env, Us.us.meter.line(meter))
         return ag.Done{ok, text, stop}
 
 # Running a call -----------------------------------------------------------------------
@@ -350,7 +357,7 @@ def ag.api.run(+env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
   do IO<Unit>:
     +notes : Chan(String) <- Chan.new(String, 64)
     Unit <- IO.spawn(Unit, IO.bind(Maybe<&1, String>, Unit, Chan.recv(String, notes), m => ag.forward(U32.to_nat(4294967295), m, env, notes)))
-    next : ag.Next <- ag.loop(U32.to_nat(4294967295), ag.Step{}, env, ask, says, notes, [A.ap.User{A.ap.ask.blocks(ask)}], [])
+    next : ag.Next <- ag.loop(U32.to_nat(4294967295), ag.Step{}, env, ask, says, notes, [A.ap.User{A.ap.ask.blocks(ask)}], [], Ca.ca.Empty{})
     ag.end(env, says, notes, next)
 
 # Claude Code's call ---------------------------------------------------------------

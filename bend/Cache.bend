@@ -60,6 +60,30 @@ def ca.hit(+u: ca.U) -> Nat:
 def ca.warm(+u: ca.U) -> Bool:
   Nat.is_ge(ca.hit(u), 50n)
 
+# A live turn on the Messages API. Empty is a span with no responses;
+# Gap is a response missing its counts (not the same as a cache miss).
+# Spans combine in request order, keeping the first request for "start".
+type ca.Meter is Data:
+  ca.Empty{}
+  ca.Gap{}
+  ca.Measured{first: ca.U, all: ca.U, output: Nat}
+
+def ca.sample(+u: ca.U, out: Nat) -> ca.Meter:
+  ca.Measured{u, u, out}
+
+def ca.follow(a: ca.Meter, b: ca.Meter) -> ca.Meter:
+  match a b:
+    case ca.Empty{} t:
+      t
+    case ca.Gap{} _:
+      ca.Gap{}
+    case ca.Measured{f, s, x} ca.Empty{}:
+      ca.Measured{f, s, x}
+    case ca.Measured{f, s, x} ca.Gap{}:
+      ca.Gap{}
+    case ca.Measured{f, s, x} ca.Measured{g, t, y}:
+      ca.Measured{f, ca.add(s, t), Nat.add(x, y)}
+
 # Sums ------------------------------------------------------------------------
 
 # what some requests add up to: how many, their tokens; of them the first

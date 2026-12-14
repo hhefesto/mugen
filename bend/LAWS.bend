@@ -7,6 +7,24 @@ import ./Move.bend as Mv
 import ./Peer.bend as Pe
 import ./Compactor.bend as Cm
 
+law attached_not_web:
+  for sock: String
+  for pane: String
+  {Pe.pe.publish(Pe.pe.There{sock, pane}) == False{} : Bool}
+
+law no_term_not_web:
+  {Pe.pe.publish(Pe.pe.Away{}) == False{} : Bool}
+
+law console_is_web:
+  for pane: String
+  {Pe.pe.publish(Pe.pe.Here{pane}) == True{} : Bool}
+
+law tmux_destination:
+  {Pe.pe.attached(["TMUX_PANE=%10", "TMUX=/run/tmux-a,42,6"]) == Pe.pe.There{"/run/tmux-a", "%10"} : Pe.pe.Term}
+
+law pane_alone_not_enough:
+  {Pe.pe.attached(["TMUX_PANE=%0"]) == Pe.pe.Away{} : Pe.pe.Term}
+
 law peer_round_trip:
   for +f: Pe.pe.Frame
   {Pe.pe.read(Pe.pe.write(f)) == f : Pe.pe.Frame}
@@ -93,6 +111,34 @@ law total_add:
   for a: C.ca.U
   for b: C.ca.U
   {C.ca.total(C.ca.add(a, b)) == Nat.add(C.ca.total(a), C.ca.total(b)) : Nat}
+
+# A live API turn is an ordered sequence. Preserve its first request,
+# sum tokens (not percentages), and never report a partial hit rate.
+law meter_left:
+  for t: C.ca.Meter
+  {C.ca.follow(C.ca.Empty{}, t) == t : C.ca.Meter}
+
+law meter_right:
+  for t: C.ca.Meter
+  {C.ca.follow(t, C.ca.Empty{}) == t : C.ca.Meter}
+
+law meter_gap:
+  for a: C.ca.Meter
+  for b: C.ca.Meter
+  {C.ca.follow(C.ca.follow(a, C.ca.Gap{}), b) == C.ca.Gap{} : C.ca.Meter}
+
+law meter_assoc:
+  for a: C.ca.Meter
+  for b: C.ca.Meter
+  for c: C.ca.Meter
+  {C.ca.follow(C.ca.follow(a, b), c) == C.ca.follow(a, C.ca.follow(b, c)) : C.ca.Meter}
+
+law meter_pair:
+  for +a: C.ca.U
+  for +b: C.ca.U
+  for x: Nat
+  for y: Nat
+  {C.ca.follow(C.ca.sample(a, x), C.ca.sample(b, y)) == C.ca.Measured{a, C.ca.add(a, b), Nat.add(x, y)} : C.ca.Meter}
 
 # Adding sums ------------------------------------------------------------------------
 

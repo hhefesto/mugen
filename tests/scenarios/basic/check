@@ -1,13 +1,16 @@
 #!/bin/sh
 set -e
-# each turn's request kept, for /cache (bend/Usage.bend): two of the chat's
-# turns, a request each (its thought and its reply one message, kept once),
-# the first one its turn's first
+# Two requests kept for /cache (bend/Usage.bend), each only once.
+# One or two turns according to when the second input is taken.
 f=$(ls "$1"/run/usage/*.jsonl)
 jq -s -e 'length == 2 and all(.[]; .who == "main" and .kind == "turn" and .in == 1 and .read == 0 and .made == 0) and .[0].first == true' $f > /dev/null
-# the line after each turn (the share read from the cache), for mugen-app
-# too: run/said.jsonl, kind usage, one a turn (on Claude Code's wire, whose
-# results say their tokens; the API's says none)
-if grep -q '"wire":"claude"' log/*.json; then
-  jq -s -e '[.[] | select(.kind == "usage")] | length == 2 and all(.[]; .text | startswith("cache "))' "$1/run/said.jsonl" > /dev/null
-fi
+# Two lines arrive together. Claude Code yields two results. The API
+# loop takes the second message in flight (one turn if first=false).
+# Check each report against the actual turn boundaries, not the wire.
+jq -se --slurpfile requests "$f" '
+  [.[] | select(.kind == "usage").text] as $lines |
+  if $requests[1].first then
+    ($lines|length) == 2 and all($lines[]; startswith("cache 0% read: 0 of 1 in"))
+  else
+    ($lines|length) == 1 and ($lines[0]|startswith("cache 0% read: 0 of 2 in"))
+  end' "$1/run/said.jsonl" > /dev/null

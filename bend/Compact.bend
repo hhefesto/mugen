@@ -35,7 +35,7 @@ def cp.replies(es: List<&2, A.ap.Entry>) -> List<&2, String>:
 
 def cp.end.of(s: A.ap.Step) -> cp.End:
   match s:
-    case A.ap.Step{out, uses, es, +stop, +why, after}:
+    case A.ap.Step{out, uses, es, +stop, +why, after, m}:
       Bool.pick(cp.End, U32.is_le(stop, 2), cp.End{True{}, T.tx.join(cp.replies(es), "\n\n"), 0},
         cp.End{False{}, Bool.pick(String, U32.is_eq(stop, 4), A.ap.busy.text(), why), Bool.pick(U32, U32.is_eq(stop, 4), 3, Bool.pick(U32, U32.is_eq(stop, 5), 2, 1))})
 

@@ -8,6 +8,12 @@ import ./Peer.bend as Pe
 import ./Compactor.bend as Cm
 import ./LAWS.bend as Laws
 
+def Laws.attached_not_web(sock, pane): {==}
+def Laws.no_term_not_web(): {==}
+def Laws.console_is_web(pane): {==}
+def Laws.tmux_destination(): {==}
+def Laws.pane_alone_not_enough(): {==}
+
 def Laws.peer_round_trip(f):
   match f:
     case Pe.pe.More{t}: {==}
@@ -188,6 +194,37 @@ def Laws.total_add(a, b):
       %nat_add_swap(r1, r2, Nat.add(s1, m1), Nat.add(s2, m2)) : {Nat.add(Nat.add(r1, r2), Nat.add(Nat.add(s1, s2), Nat.add(m1, m2))) == _ : Nat}
       %nat_add_swap(s1, s2, m1, m2) : {Nat.add(Nat.add(r1, r2), Nat.add(Nat.add(s1, s2), Nat.add(m1, m2))) == Nat.add(Nat.add(r1, r2), _) : Nat}
       {==}
+
+def Laws.meter_left(t):
+  {==}
+
+def Laws.meter_right(t):
+  match t:
+    case C.ca.Empty{}: {==}
+    case C.ca.Gap{}: {==}
+    case C.ca.Measured{f, s, o}: {==}
+
+def Laws.meter_gap(a, b):
+  match a:
+    case C.ca.Empty{}: {==}
+    case C.ca.Gap{}: {==}
+    case C.ca.Measured{f, s, o}: {==}
+
+def Laws.meter_assoc(a, b, c):
+  match a b c:
+    case C.ca.Empty{} y z: {==}
+    case C.ca.Gap{} y z: {==}
+    case C.ca.Measured{f, i, x} C.ca.Empty{} z: {==}
+    case C.ca.Measured{f, i, x} C.ca.Gap{} z: {==}
+    case C.ca.Measured{f, i, x} C.ca.Measured{g, j, y} C.ca.Empty{}: {==}
+    case C.ca.Measured{f, i, x} C.ca.Measured{g, j, y} C.ca.Gap{}: {==}
+    case C.ca.Measured{f, i, x} C.ca.Measured{g, j, y} C.ca.Measured{h, k, z}:
+      %Laws.add_assoc(i, j, k) : {C.ca.Measured{f, C.ca.add(C.ca.add(i, j), k), Nat.add(Nat.add(x, y), z)} == C.ca.Measured{f, _, Nat.add(x, Nat.add(y, z))} : C.ca.Meter}
+      %nat_add_assoc(x, y, z) : {C.ca.Measured{f, C.ca.add(C.ca.add(i, j), k), Nat.add(Nat.add(x, y), z)} == C.ca.Measured{f, C.ca.add(C.ca.add(i, j), k), _} : C.ca.Meter}
+      {==}
+
+def Laws.meter_pair(a, b, x, y):
+  {==}
 
 # Adding sums ------------------------------------------------------------------------
 

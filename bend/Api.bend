@@ -10,6 +10,7 @@ import ./Codex.bend as X
 import ./Compactor.bend as Cm
 import ./GeminiApi.bend as Ga
 import ./Usage.bend as Us
+import ./Cache.bend as Ca
 
 # Api: the Messages API by curl, as the original's Anthropic.ts and Agent.ts
 # shape and read it, but not streamed (v1): a request is one Process.run of
@@ -340,7 +341,7 @@ def ap.nap(n: Nat, go: Bool, +left: U32, +ctl: String) -> IO(Unit):
 #
 # A step: the output (its text blocks with text), the tool calls in it, the
 # messages it shows (Entry), how it stopped and why, the retry-after of a
-# busy one.
+# busy one. Meter carries counts only, never another copy of the output.
 
 type ap.Use is Data:
   ap.Use{id: String, name: String, input: J.Json}
@@ -352,10 +353,15 @@ type ap.Entry is Data:
 
 # 0 done, 1 tools, 2 again (pause_turn), 3 busy, 4 down, 5 lost, 6 fail
 type ap.Step is Data:
-  ap.Step{out: List<&2, J.Json>, uses: List<&2, ap.Use>, entries: List<&2, ap.Entry>, stop: U32, why: String, after: U32}
+  ap.Step{out: List<&2, J.Json>, uses: List<&2, ap.Use>, entries: List<&2, ap.Entry>, stop: U32, why: String, after: U32, meter: Ca.ca.Meter}
 
 def ap.fail(+why: String, +stop: U32, +after: U32) -> ap.Step:
-  ap.Step{[], [], [], stop, why, after}
+  ap.Step{[], [], [], stop, why, after, Ca.ca.Empty{}}
+
+def ap.step.meter(s: ap.Step) -> Ca.ca.Meter:
+  match s:
+    case ap.Step{o, u, e, st, w, a, m}:
+      m
 
 def ap.ty(+b: J.Json) -> String:
   Maybe.default(&2, String, J.js.str(b, "type"), "")
@@ -468,7 +474,7 @@ def ap.step.of(+m: J.Json) -> ap.Step:
   +turn = Bool.or(String.eq(stop, "end_turn"), String.eq(stop, "tool_use"))
   +code = Bool.pick(U32, turn, Bool.pick(U32, List.is_empty(&2, ap.Use, uses), 0, 1), Bool.pick(U32, String.eq(stop, "pause_turn"), 2, 6))
   +why = Bool.pick(String, U32.is_eq(code, 6), "stopped: " ++ stop ++ ap.explain(J.js.field(m, "stop_details")), "")
-  ap.Step{out, uses, ap.entries(out), code, why, 0}
+  ap.Step{out, uses, ap.entries(out), code, why, 0, Us.us.meter.of(m)}
 
 # an error body's why: the API's message, else the body's start (Agent.reason)
 def ap.reason.of(+body: String, e: Maybe<&2, J.Json>) -> String:
@@ -562,12 +568,12 @@ def ap.cc.read(+cc: C.cc.Cfg, +id: String, o: S.mu.Out) -> ap.Step:
 
 def ap.step.stop(s: ap.Step) -> U32:
   match s:
-    case ap.Step{o, u, e, stop, w, a}:
+    case ap.Step{o, u, e, stop, w, a, m}:
       stop
 
 def ap.step.why(s: ap.Step) -> String:
   match s:
-    case ap.Step{o, u, e, stop, w, a}:
+    case ap.Step{o, u, e, stop, w, a, m}:
       w
 
 # The retries -------------------------------------------------------------------
@@ -578,12 +584,12 @@ def ap.final(+s: ap.Step, +k: U32) -> Bool:
 
 def ap.down(s: ap.Step) -> ap.Step:
   match s:
-    case ap.Step{o, u, e, +stop, w, a}:
-      ap.Step{o, u, e, Bool.pick(U32, U32.is_eq(stop, 3), 4, stop), w, a}
+    case ap.Step{o, u, e, +stop, w, a, m}:
+      ap.Step{o, u, e, Bool.pick(U32, U32.is_eq(stop, 3), 4, stop), w, a, m}
 
 def ap.wait.of(s: ap.Step, +k: U32) -> U32:
   match s:
-    case ap.Step{o, u, e, stop, w, +a}:
+    case ap.Step{o, u, e, stop, w, +a, m}:
       Bool.pick(U32, U32.is_gt(a, 0), a, U32.shln(1, U32.to_nat(k)))
 
 # a busy note told without waiting: dropped if nobody has room for it
@@ -650,7 +656,7 @@ def ap.res.body(r: ap.Res) -> String:
 def ap.gapi.ok(o: Ga.ga.Out) -> ap.Step:
   match o:
     case Ga.ga.Out{True{}, +text, why}:
-      ap.Step{[J.JObj{[J.JKv{"type", J.JStr{"text"}}, J.JKv{"text", J.JStr{text}}]}], [], [ap.Entry{"mugen", text, ""}], 0, "", 0}
+      ap.Step{[J.JObj{[J.JKv{"type", J.JStr{"text"}}, J.JKv{"text", J.JStr{text}}]}], [], [ap.Entry{"mugen", text, ""}], 0, "", 0, Ca.ca.Empty{}}
     case Ga.ga.Out{False{}, text, why}:
       ap.fail(why, 6, 0)
 

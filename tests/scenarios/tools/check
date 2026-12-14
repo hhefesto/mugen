@@ -4,3 +4,8 @@ set -e
 last=$(ls log/*.json | tail -1)
 jq -e '.body.messages[1].content[0] == {"type":"thinking","thinking":"let me run it","signature":"sig-1"}' "$last" > /dev/null
 jq -e '.body.messages[2].content[0].type == "tool_result" and .body.messages[2].content[0].tool_use_id == "t1" and .body.messages[2].content[0].is_error == false' "$last" > /dev/null
+# API: 5/15 then 80/85. Neither the final request's rate nor the mean
+# of the two percentages is the turn's share, and only one report goes.
+if ! grep -q '"wire":"claude"' "$last"; then
+  jq -se '[.[] | select(.kind == "usage").text] == ["cache 85% read: 85 of 100 in · start cold 33% · 5 written, 10 new · 10 out"]' "$1/run/said.jsonl" > /dev/null
+fi

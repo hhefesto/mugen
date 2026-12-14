@@ -241,28 +241,30 @@
           # (Claude Code's CLI, curl), its output and store checked
           # (tests/scenarios)
           scenarios =
-            pkgs.runCommand "scenarios"
-              {
-                nativeBuildInputs = [
-                  pkgs.bun
-                  pkgs.jq
-                  pkgs.procps
-                  pkgs.diffutils
-                  pkgs.util-linux
-                  # (a ! command's terminal of its own: tests/scenarios/term)
-                  pkgs.tmux
-                  # (an Emacs in batch, writing to mugen: tests/scenarios/emacs)
-                  pkgs.emacs-nox
-                ];
-              }
-              ''
-                export HOME=$TMPDIR
-                for wire in claude api; do
-                  WIRE=$wire MUGEN=${self.packages.${system}.mugen-unwrapped}/bin/mugen SCENARIOS_DIR=$TMPDIR/scenarios-$wire \
-                    CASES=${./tests/scenarios} MUGEN_EL=${elSrc} bash ${./tools}/scenarios.sh
-                done
-                touch $out
-              '';
+            let
+              # Independent Nix sandboxes: process checks in stop/late/now
+              # must not see another shard's processes. A single chat's
+              # inputs and transcript comparisons stay in order.
+              cases = lib.attrNames (lib.filterAttrs (_: kind: kind == "directory") (builtins.readDir ./tests/scenarios));
+              n = lib.min 8 (builtins.length cases);
+              indexed = lib.imap0 (i: name: { inherit name; shard = lib.mod i n; }) cases;
+              batch = wire: i:
+                let names = map (x: x.name) (builtins.filter (x: x.shard == i) indexed);
+                in pkgs.runCommand "scenarios-${wire}-${toString i}" {
+                  nativeBuildInputs = with pkgs; [ bun jq procps diffutils util-linux tmux emacs-nox ];
+                  WIRE = wire;
+                  CASES = ./tests/scenarios;
+                  MUGEN_EL = elSrc;
+                  MUGEN = "${self.packages.${system}.mugen-unwrapped}/bin/mugen";
+                } ''
+                  export HOME=$TMPDIR SCENARIOS_DIR=$TMPDIR/scenarios
+                  bash ${./tools}/scenarios.sh ${lib.escapeShellArgs names} > "$out"
+                  cat "$out"
+                '';
+              batches = lib.concatMap (wire: builtins.genList (batch wire) n) [ "claude" "api" ];
+            in pkgs.runCommand "scenarios" { inherit batches; } ''
+              cat $batches > "$out"
+            '';
           # Tools.bend (shell, read, write, edit) against the recorded tools;
           # Diff.bend, Text.bend and Json.bend against the recorded text_diff,
           # Clip.ts and JSON (tests/reference: text.jsonl.xz, tools.jsonl)

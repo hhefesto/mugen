@@ -170,24 +170,24 @@ def sn.write(+fd: U32, m: Poll<&1, &1, Maybe<&1, String>, Unit>) -> IO(Bool):
     case Wait{u}:
       IO.pure(Bool,True{})
 
-def sn.take(+hub: Chan(E.ev.Ev), +id: Nat, r: sn.Read) -> IO(Bool):
+def sn.take(+hub: Chan(E.ev.Ev), +id: Nat, +pid: U32, r: sn.Read) -> IO(Bool):
   match r:
     case sn.Text{t}:
-      IO.bind(Unit,Bool,E.ev.send(hub,E.ev.Remote{id,t}),u => IO.pure(Bool,True{}))
+      IO.bind(Unit,Bool,E.ev.send(hub,E.ev.Remote{id,pid,t}),u => IO.pure(Bool,True{}))
     case sn.Idle{}:
       IO.pure(Bool,True{})
     case sn.Gone{}:
       IO.pure(Bool,False{})
 
-def sn.serve(n: Nat, ok: Bool, +hub: Chan(E.ev.Ev), +id: Nat, +fd: U32, +out: Chan(String)) -> IO(Unit):
+def sn.serve(n: Nat, ok: Bool, +hub: Chan(E.ev.Ev), +id: Nat, +pid: U32, +fd: U32, +out: Chan(String)) -> IO(Unit):
   match n ok:
     case 1n+p True{}:
       do IO<Unit>:
         m : Poll<&1, &1, Maybe<&1, String>, Unit> <- Chan.try_recv(String,out,30)
         a : Bool <- sn.write(fd,m)
         r : sn.Read <- sn.next(fd)
-        b : Bool <- sn.take(hub,id,r)
-        sn.serve(p,a && b,hub,id,fd,out)
+        b : Bool <- sn.take(hub,id,pid,r)
+        sn.serve(p,a && b,hub,id,pid,fd,out)
     case _ _:
       do IO<Unit>:
         Unit <- S.mu.drop(fd)
@@ -204,8 +204,11 @@ def sn.accept(n: Nat, +hub: Chan(E.ev.Ev), +sock: U32, +id: Nat, +fd: U32) -> IO
     case 1n+p _:
       do IO<Unit>:
         +out : Chan(String) <- Chan.new(String,128)
-        Unit <- E.ev.send(hub,E.ev.Join{id,out})
-        Unit <- IO.spawn(Unit,sn.serve(Sc.sc.fuel(),True{},hub,id,fd,out))
+        +pid : U32 <- S.mu.peer_pid(fd)
+        Unit <- Bool.pick(IO(Unit), U32.is_eq(pid,0), IO.pure(Unit,Unit{}), E.ev.send(hub,E.ev.Join{id,out}))
+        # pid 0 is reserved for the console: a failed credential lookup
+        # must not let an attached screen borrow its password window.
+        Unit <- Bool.pick(IO(Unit), U32.is_eq(pid,0), S.mu.drop(fd), IO.spawn(Unit,sn.serve(Sc.sc.fuel(),True{},hub,id,pid,fd,out)))
         k : U32 <- S.mu.accept(sock)
         sn.accept(p,hub,sock,1n+id,k)
     case _ _:

@@ -2919,22 +2919,47 @@ def hb.term.text(o: Result<&1, &1, U32 & String, String>, c: Result<&1, &1, U32 
   Bool.pick(String, Nat.is_gt(n, 12000n), "[" ++ Nat.show(Nat.sub(n, 12000n)) ++ " characters cut]\n" ++ String.drop(out, Nat.sub(n, 12000n)), out)
     ++ "\n(" ++ Bool.pick(String, String.is_empty(code), "its window was closed", "exit " ++ code) ++ ", in a terminal of its own)"
 
-def hb.term.wait(+inbox: Chan(E.ev.Ev), +dir: String, +id: String, +cmd: String) -> IO(Unit):
+# SO_PEERCRED identifies the attaching process, including clients that
+# predate this fix. Read only for a password command, never log or send
+# the environment. /proc files have size 0, so read up to a bound.
+def hb.term.source(pid: U32) -> IO(Pe.pe.Term):
+  match pid:
+    case 0:
+      do IO<Pe.pe.Term>:
+        +pane : String <- S.mu.env("TMUX_PANE", "")
+        return Bool.pick(Pe.pe.Term, Pe.pe.pane(pane), Pe.pe.Here{pane}, Pe.pe.Away{})
+    case _:
+      do IO<Pe.pe.Term>:
+        r : Result<&1, &1, U32 & String, String> <- S.mu.pread_text("/proc/" ++ U32.show(pid) ++ "/environ", 0n, 262144)
+        return Pe.pe.attached(String.split(hb.res.text(r), Chr{0}))
+
+# The server hosting new-window is also the one that gets wait-for.
+def hb.term.args(dest: Pe.pe.Term, args: List<String>) -> List<String>:
+  match dest:
+    case Pe.pe.There{sock, p}:
+      "-S" <> sock <> args
+    case _:
+      args
+
+def hb.term.wait(+inbox: Chan(E.ev.Ev), +dir: String, +id: String, +cmd: String, +dest: Pe.pe.Term) -> IO(Unit):
   +base = dir ++ "/run/term/" ++ id
   do IO<Unit>:
-    w : S.mu.Out <- S.mu.run("tmux", ["wait-for", "mugen-term-" ++ id], "", 4096, 86400000)
+    w : S.mu.Out <- S.mu.run("tmux", hb.term.args(dest, ["wait-for", "mugen-term-" ++ id]), "", 4096, 86400000)
     o : Result<&1, &1, U32 & String, String> <- S.mu.read_file(base ++ ".out")
     c : Result<&1, &1, U32 & String, String> <- S.mu.read_file(base ++ ".code")
     u : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(dir ++ "/run/term.json")
     E.ev.send(inbox, E.ev.Ran{cmd, hb.term.text(o, c), True{}})
 
 # the window a pane is in (new-window's -t takes a window, not a pane)
-def hb.term.win(+pane: String) -> IO(String):
-  IO.bind(S.mu.Out, String, S.mu.run("tmux", ["display-message", "-p", "-t", pane, "#{window_id}"], "", 4096, 10000), o => IO.pure(String, T.tx.trim(Cc.cc.out.text(o))))
+def hb.term.win(+dest: Pe.pe.Term, +pane: String) -> IO(String):
+  do IO<String>:
+    o : S.mu.Out <- S.mu.run("tmux", hb.term.args(dest, ["display-message", "-p", "-t", pane, "#{pane_id} #{session_id}:#{window_id}"]), "", 4096, 10000)
+    +t : String = T.tx.trim(Cc.cc.out.text(o))
+    return Bool.pick(String, String.starts_with(t, pane ++ " $") && String.contains(t, ":@"), String.drop(t, Nat.add(1n, String.length(pane))), "")
 
 # where a pane is, as tmux names it: session:window (`tmux attach -t 0:2`)
-def hb.term.at(+pane: String) -> IO(String):
-  IO.bind(S.mu.Out, String, S.mu.run("tmux", ["display-message", "-p", "-t", pane, "#{session_name}:#{window_index}"], "", 4096, 10000), o => IO.pure(String, T.tx.trim(Cc.cc.out.text(o))))
+def hb.term.at(dest: Pe.pe.Term, +pane: String) -> IO(String):
+  IO.bind(S.mu.Out, String, S.mu.run("tmux", hb.term.args(dest, ["display-message", "-p", "-t", pane, "#{session_name}:#{window_index}"]), "", 4096, 10000), o => IO.pure(String, T.tx.trim(Cc.cc.out.text(o))))
 
 # what mugen says as the window opens: where to type the password
 def hb.term.say(+cmd: String, +w: String, +at: String) -> String:
@@ -2942,20 +2967,24 @@ def hb.term.say(+cmd: String, +w: String, +at: String) -> String:
     ++ "; from another terminal, `tmux attach -t " ++ at ++ "`). Type the password there, or on mugen-web opened over the tailnet: only sudo reads it, mugen never sees it. sudo gives up after 5 minutes without it. When it ends mugen reads what it printed and its exit, and says whether it worked. Enter in that window, once it ends, comes back here."
 
 # 1 the window opened (tp its pane), else 0: nothing runs, the user is told
-def hb.term.opened(k: Nat, +s: hb.S, +cmd: String, +dir: String, +id: String, +tp: String) -> IO(hb.S):
+def hb.term.opened(k: Nat, +s: hb.S, +cmd: String, +dir: String, +id: String, +tp: String, +dest: Pe.pe.Term) -> IO(hb.S):
   match k:
     case 1n:
       do IO<hb.S>:
-        r : Result<&1, &1, U32 & String, Unit> <- S.mu.save(dir ++ "/run/term.json", J.js.write(J.JObj{[J.JKv{"id", J.JStr{id}}, J.JKv{"cmd", J.JStr{cmd}}, J.JKv{"pane", J.JStr{tp}}]}) ++ "\n", 0)
+        +web : Bool = Pe.pe.publish(dest)
+        r : Result<&1, &1, U32 & String, Unit> <- Bool.pick(IO(Result<&1, &1, U32 & String, Unit>), web,
+          S.mu.save(dir ++ "/run/term.json", J.js.write(J.JObj{[J.JKv{"id", J.JStr{id}}, J.JKv{"cmd", J.JStr{cmd}}, J.JKv{"pane", J.JStr{tp}}]}) ++ "\n", 0),
+          IO.pure(Result<&1, &1, U32 & String, Unit>, Done{Unit{}}))
         Unit <- hb.print(s, "you", "run", hb.bang.call(cmd))
-        Unit <- IO.spawn(Unit, hb.term.wait(hb.inbox(s), dir, id, cmd))
-        +at : String <- hb.term.at(tp)
+        Unit <- IO.spawn(Unit, hb.term.wait(hb.inbox(s), dir, id, cmd, dest))
+        +at : String <- hb.term.at(dest, tp)
         +w : String = "!" ++ hb.word.go(cmd, "")
-        hb.tell.user(hb.with.term(hb.with.bang(s, True{}), w ++ " waits for your password in tmux window " ++ at), hb.term.say(cmd, w, at))
+        note : String = Bool.pick(String, web, hb.term.say(cmd, w, at), w ++ " opened tmux window " ++ at ++ " on the terminal that sent it. Enter the password only at the sudo prompt in that window, never in chat. After it finishes, press Enter there to return.")
+        hb.tell.user(hb.with.term(hb.with.bang(s, True{}), w ++ " waits for your password in tmux window " ++ at), note)
     case _:
       hb.tell.user(s, "!" ++ cmd ++ " asks for a password, so it should run in a tmux window of its own, but tmux opened none (" ++ tp ++ "): nothing ran. Run it in another terminal.")
 
-def hb.term.open(+s: hb.S, +cmd: String, +pane: String) -> IO(hb.S):
+def hb.term.launch(+s: hb.S, +cmd: String, +dest: Pe.pe.Term, win: String) -> IO(hb.S):
   +dir = hb.dir(s)
   do IO<hb.S>:
     now : Nat <- S.mu.wall()
@@ -2964,27 +2993,40 @@ def hb.term.open(+s: hb.S, +cmd: String, +pane: String) -> IO(hb.S):
     m : Result<&1, &1, U32 & String, Unit> <- S.mu.mkdirs(dir ++ "/run/term")
     +home : String <- S.mu.env("HOME", "/")
     +cwd : String <- S.mu.env("PWD", home)
-    +win : String <- hb.term.win(pane)
-    o : S.mu.Out <- S.mu.run("tmux", ["new-window", "-a", "-t", win, "-P", "-F", "#{pane_id}", "-n", "!" ++ hb.word.go(cmd, ""), "-c", cwd,
-      "sh", "-c", hb.term.script(), "sh", hb.cfg.shell(hb.cfg(s)), cmd, base ++ ".out", base ++ ".code", "mugen-term-" ++ id], "", 4096, 10000)
+    o : S.mu.Out <- S.mu.run("tmux", hb.term.args(dest, ["new-window", "-a", "-t", win, "-P", "-F", "#{pane_id}", "-n", "!" ++ hb.word.go(cmd, ""), "-c", cwd,
+      "sh", "-c", hb.term.script(), "sh", hb.cfg.shell(hb.cfg(s)), cmd, base ++ ".out", base ++ ".code", "mugen-term-" ++ id]), "", 4096, 10000)
     +tp : String = T.tx.trim(Cc.cc.out.text(o))
-    hb.term.opened(Bool.pick(Nat, String.starts_with(tp, "%"), 1n, 0n), s, cmd, dir, id, tp)
+    hb.term.opened(Bool.pick(Nat, Pe.pe.pane(tp), 1n, 0n), s, cmd, dir, id, tp, dest)
 
-# 0 run here, 1 in a terminal of its own, 2 it needs one and there is no tmux
-def hb.bang.where(k: Nat, +s: hb.S, +cmd: String, +pane: String) -> IO(hb.S):
-  match k:
-    case 0n:
+def hb.term.pane(dest: Pe.pe.Term) -> String:
+  match dest:
+    case Pe.pe.Here{p}: p
+    case Pe.pe.There{sock, p}: p
+    case Pe.pe.Away{}: ""
+
+def hb.term.open(+s: hb.S, +cmd: String, +pid: U32) -> IO(hb.S):
+  do IO<hb.S>:
+    +dest : Pe.pe.Term <- hb.term.source(pid)
+    +pane : String = hb.term.pane(dest)
+    +win : String <- Bool.pick(IO(String), String.is_empty(pane), IO.pure(String, ""), hb.term.win(dest, pane))
+    Bool.pick(IO(hb.S), String.is_empty(win),
+      hb.tell.user(s, "!" ++ cmd ++ " needs a password, but this screen has no reachable tmux pane. Nothing ran. Run it in another terminal, or attach to mugen inside tmux."),
+      hb.term.launch(s, cmd, dest, win))
+
+# Ordinary commands still run at the hub. Only interactive ones need
+# the tmux belonging to this line's sender.
+def hb.bang.where(needs: Bool, +s: hb.S, +cmd: String, +pid: U32) -> IO(hb.S):
+  match needs:
+    case False{}:
       do IO<hb.S>:
         Unit <- hb.print(s, "you", "run", hb.bang.call(cmd))
         Unit <- IO.spawn(Unit, hb.bang.run(hb.tools.env(s, "user"), hb.inbox(s), cmd))
         return hb.with.bang(s, True{})
-    case 1n:
-      hb.term.open(s, cmd, pane)
-    case _:
-      hb.tell.user(s, "!" ++ cmd ++ " asks for a password: mugen runs such a command in a tmux window of its own, so that it never sees the password, and mugen runs outside tmux. Run it in another terminal.")
+    case True{}:
+      hb.term.open(s, cmd, pid)
 
 # 0 no command, 1 one runs already, 2 run it
-def hb.bang.go(k: Nat, +s: hb.S, +cmd: String) -> IO(hb.S):
+def hb.bang.go(k: Nat, +s: hb.S, +cmd: String, +pid: U32) -> IO(hb.S):
   match k:
     case 0n:
       hb.tell.user(s, "! runs a shell command of yours: !ls")
@@ -2994,11 +3036,10 @@ def hb.bang.go(k: Nat, +s: hb.S, +cmd: String) -> IO(hb.S):
       do IO<hb.S>:
         r : Result<&1, &1, U32 & String, Unit> <- S.mu.unlink(hb.ctl(s, "user") ++ ".stop")
         t : Bool <- hb.bang.needs(s, cmd)
-        +pane : String <- S.mu.env("TMUX_PANE", "")
-        hb.bang.where(Bool.pick(Nat, t, Bool.pick(Nat, String.is_empty(pane), 2n, 1n), 0n), s, cmd, pane)
+        hb.bang.where(t, s, cmd, pid)
 
-def hb.bang(+s: hb.S, +cmd: String) -> IO(hb.S):
-  hb.bang.go(Bool.pick(Nat, String.is_empty(cmd), 0n, Bool.pick(Nat, hb.bang.on(s), 1n, 2n)), s, cmd)
+def hb.bang(+s: hb.S, +cmd: String, +pid: U32) -> IO(hb.S):
+  hb.bang.go(Bool.pick(Nat, String.is_empty(cmd), 0n, Bool.pick(Nat, hb.bang.on(s), 1n, 2n)), s, cmd, pid)
 
 # its end shown: on the screen, its block's result; else written (piped,
 # the log's echo prints it)
@@ -3312,7 +3353,7 @@ def hb.meta.cmd(+s: hb.S, +rest: String) -> IO(hb.S):
     +why : String = Mt.mt.ask.why(a, hb.meta.there(p), hb.meta.there(l), hb.meta.there(b))
     hb.meta.go(String.is_empty(why), s, a, why)
 
-def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat) -> IO(hb.S):
+def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat, +pid: U32) -> IO(hb.S):
   match k:
     case 0n:
       Bool.pick(IO(hb.S), String.is_empty(t), Bool.pick(IO(hb.S), hb.busy(hb.turn(s)), hb.stop(s, "turn"), IO.pure(hb.S, s)), hb.said.user(s, t, id))
@@ -3362,7 +3403,7 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat) ->
     case 15n:
       hb.back(s,id)
     case 16n:
-      hb.bang(s, T.tx.trim(String.drop(t, 1n)))
+      hb.bang(s, T.tx.trim(String.drop(t, 1n)), pid)
     case 17n:
       hb.login(s, rest)
     case 18n:
@@ -3372,7 +3413,7 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat) ->
         Unit <- hb.say(s2, "mugen restarts: the mugen the system has now starts in its place")
         return hb.with.quit(s2)
     case 19n:
-      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/ana needs one: /ana <task>."), hb.bang(s, hb.ana.cmd(rest)))
+      Bool.pick(IO(hb.S), String.is_empty(rest), hb.tell.user(s, "/ana needs one: /ana <task>."), hb.bang(s, hb.ana.cmd(rest), pid))
     case 20n:
       hb.tell.user(s, "mugen " ++ hb.cfg.version(hb.cfg(s)))
     case 21n:
@@ -3400,39 +3441,39 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat) ->
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
-def hb.line.plain(+s: hb.S, +t: String, +id: Nat) -> IO(hb.S):
+def hb.line.plain(+s: hb.S, +t: String, +id: Nat, +pid: U32) -> IO(hb.S):
   +w = hb.word.go(t, "")
-  hb.cmd(Bool.pick(Nat, String.starts_with(t, "!"), 16n, hb.cmd.code(w)), hb.with.due(s, True{}), t, w, T.tx.trim(String.drop(t, String.length(w))), id)
+  hb.cmd(Bool.pick(Nat, String.starts_with(t, "!"), 16n, hb.cmd.code(w)), hb.with.due(s, True{}), t, w, T.tx.trim(String.drop(t, String.length(w))), id, pid)
 
-def hb.line.picked(m: Maybe<&2, String>, +s: hb.S, +t: String, +peer: Nat) -> IO(hb.S):
+def hb.line.picked(m: Maybe<&2, String>, +s: hb.S, +t: String, +peer: Nat, +pid: U32) -> IO(hb.S):
   match m:
     case Some{+id}:
       hb.set.pick(hb.with.due(s, True{}), hb.with.model(hb.pick(s), id))
     case None{}:
-      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "model kept: " ++ hb.pick.label(hb.pick(s))), hb.line.plain(s, t, peer))
+      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "model kept: " ++ hb.pick.label(hb.pick(s))), hb.line.plain(s, t, peer, pid))
 
-def hb.line.comp.picked(m: Maybe<&2, String>, +s: hb.S, +t: String, +peer: Nat) -> IO(hb.S):
+def hb.line.comp.picked(m: Maybe<&2, String>, +s: hb.S, +t: String, +peer: Nat, +pid: U32) -> IO(hb.S):
   match m:
     case Some{+id}:
       hb.set.compactor(hb.with.due(s, True{}), id)
     case None{}:
-      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "summaries kept: " ++ hb.pick.label(hb.compactor(s))), hb.line.plain(s, t, peer))
+      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "summaries kept: " ++ hb.pick.label(hb.compactor(s))), hb.line.plain(s, t, peer, pid))
 
-def hb.line.ask(k: Nat, +s: hb.S, +t: String, +id: Nat) -> IO(hb.S):
+def hb.line.ask(k: Nat, +s: hb.S, +t: String, +id: Nat, +pid: U32) -> IO(hb.S):
   match k:
     case 1n:
-      hb.line.picked(Em.em.model.at(t), hb.with.pick.ask(s, 0n), t, id)
+      hb.line.picked(Em.em.model.at(t), hb.with.pick.ask(s, 0n), t, id, pid)
     case 2n:
-      hb.line.comp.picked(Em.em.compactor.at(t), hb.with.pick.ask(s, 0n), t, id)
+      hb.line.comp.picked(Em.em.compactor.at(t), hb.with.pick.ask(s, 0n), t, id, pid)
     case _:
-      hb.line.plain(s, t, id)
+      hb.line.plain(s, t, id, pid)
 
 # a line the user typed (a prompt is due once the hub is idle again)
-def hb.line(+s: hb.S, +text: String, +id: Nat) -> IO(hb.S):
+def hb.line(+s: hb.S, +text: String, +id: Nat, +pid: U32) -> IO(hb.S):
   +t = T.tx.trim(text)
   +ask = hb.ui.pick(hb.ui(s))
   +k = Bool.pick(Nat, Nat.is_eq(ask, Nat.mul(id, 2n)), 1n, Bool.pick(Nat, Nat.is_eq(ask, Nat.add(Nat.mul(id, 2n), 1n)), 2n, 0n))
-  hb.line.ask(k, s, t, id)
+  hb.line.ask(k, s, t, id, pid)
 
 # Events ------------------------------------------------------------------------------
 
@@ -3520,14 +3561,14 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
     case None{}:
       IO.pure(hb.S, hb.with.quit(s))
     case Some{E.ev.Line{t}}:
-      hb.line(s, t, 1n)
+      hb.line(s, t, 1n, 0)
     case Some{E.ev.Join{id,out}}:
       hb.display(hb.scr(s),s,Sc.sc.Join{id,out,M.me.count(hb.mem(s))})
     case Some{E.ev.Gone{id}}:
       hb.display(hb.scr(s),s,Sc.sc.Gone{id})
-    case Some{E.ev.Remote{+id,+t}}:
+    case Some{E.ev.Remote{+id,pid,+t}}:
       # Even a client that bypasses its editor cannot end the owner.
-      Bool.pick(IO(hb.S),String.eq(hb.word.go(T.tx.trim(t),""),"/quit"),IO.pure(hb.S,s),hb.line(s,t,id))
+      Bool.pick(IO(hb.S),String.eq(hb.word.go(T.tx.trim(t),""),"/quit"),IO.pure(hb.S,s),hb.line(s,t,id,pid))
     case Some{E.ev.Eof{}}:
       IO.bind(hb.S, hb.S, hb.release(s), +s2 => IO.pure(hb.S, Bool.pick(hb.S, hb.tty(s2), hb.with.quit(s2), hb.with.eof(s2))))
     case Some{E.ev.Built{l, i, line}}:

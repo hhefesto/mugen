@@ -21,7 +21,7 @@ A local Linux sequenced-packet socket, keyed by the data directory's lock
 file identity, carries whole commands to the hub and screen updates back.
 Both sides check the peer uid. No TCP listener, remote paths, environment,
 or credentials are exchanged. The NixOS user service owns a separate tmux
-console for the existing web client, Emacs and password-taking commands.
+console for the existing web client, Emacs and their password-taking commands.
 The SSH connections end at Olimpo; they do not create new model sessions.
 
 ## Operation
@@ -42,13 +42,16 @@ The SSH connections end at Olimpo; they do not create new model sessions.
   it is back), then gives up. The owner's own console still controls
   the process.
   Use `systemctl --user status mugen` on Olimpo to check the service.
-- For password commands use the existing tailnet-only terminal or, in
-  another terminal on Olimpo, `env -u TMUX tmux -S "$XDG_RUNTIME_DIR/mugen/web.sock" attach -t web`.
-  Never send a password as a chat message. The app and Emacs drive the
-  owner's console, not the SSH terminals.
+- Type `!ns` inside an attached tmux screen. The owner opens the new
+  window on that screen's tmux server, beside that pane. It gets the
+  client's PID from the local socket and looks up TMUX and TMUX_PANE
+  on Olimpo, not from the command. If the pane is missing, nothing runs.
+  Only commands sent from the owner's console (including the app and
+  Emacs) publish a terminal to the tailnet UI. Pane ids can coincide
+  across tmux servers. Never send a password as a chat message.
 
 The private socket carries length-bounded, sequenced packets (up to 512
 packets of 8192 characters per message). Slow clients can be disconnected
 on mailbox or send timeout. No files are shared between machines. The
-three Peer laws concern frame encoding and take-back ownership, not delivery,
+Peer laws cover frame encoding, take-back ownership and terminal routing, not delivery,
 systemd, or the OS. The screens check exercises independent terminals.

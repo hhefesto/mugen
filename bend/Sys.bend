@@ -119,6 +119,11 @@ def mu.link(lock: String, listen: U32) -> IO(Result<&1, &1, U32 & String, U32>):
 def mu.accept(fd: U32) -> IO(U32):
   import "./effs/mu.c"
 
+# pid from the same local socket credentials as the uid check, never
+# an id supplied in a command. 0 means no usable peer.
+def mu.peer_pid(fd: U32) -> IO(U32):
+  import "./effs/mu.c"
+
 def mu.packet(fd: U32) -> IO(Result<&1, &1, U32 & String, String>):
   import "./effs/mu.c"
 

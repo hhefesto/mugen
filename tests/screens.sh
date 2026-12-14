@@ -27,7 +27,8 @@ expect() {
 typein() { t send-keys -t "$1" -l -- "$2"; }
 line() { typein "$@"; t send-keys -t "$1" Enter; }
 t new-session -d -x 140 -y 38 -s web "$MUGEN" serve
-trap 't kill-server 2>/dev/null || :' EXIT
+r() { tmux -f /dev/null -S "$TMPDIR/remote.sock" "$@"; }
+trap 'r kill-server 2>/dev/null || :; t kill-server 2>/dev/null || :' EXIT
 expect web 'summaries on'
 pid=$(head -1 "$MUGEN_DIR/lock")
 # Deliberately no working provider on the clients. Test both CLI paths.
@@ -114,4 +115,52 @@ line again 'after-restart'
 expect web after-restart
 expect desk after-restart
 test "$(grep -rohF after-restart "$MUGEN_DIR/main" | wc -l)" -eq 1
-echo "PASS: independent screens, owner, detach, reconnect and restart"
+# Olimpo: the command comes from a different tmux server. Both have a
+# %0. A fake ns alias asks on its tty without echo; no sudo is invoked.
+# Never put the dummy input into a pane unless the prompt is visible.
+printf '%s\n' "alias ns='echo fake-sudo-prompt; read -rs key; test -n \"\$key\" && echo accepted-tty-input'" > "$HOME/.bashrc"
+r new-session -d -x 125 -y 36 -s sender "$MUGEN" attach
+remote_expect() {
+  local i
+  for i in {1..150}; do
+    if r capture-pane -p -t sender | grep -Fq -- "$1"; then return; fi
+    sleep .05
+  done
+  echo "missing on sender: $1" >&2
+  r capture-pane -p -t sender >&2; pane web >&2; exit 1
+}
+remote_expect 'attached to mugen'
+r send-keys -t sender '!ns' Enter
+remote_expect fake-sudo-prompt
+test "$(r display-message -p -t sender '#{window_name}')" = '!ns'
+test "$(t list-windows -t web | wc -l)" -eq 1
+test ! -e "$MUGEN_DIR/run/term.json"
+r send-keys -t sender fake-tty-only-123 Enter
+remote_expect '[exit 0]'
+r send-keys -t sender Enter
+remote_expect 'attached to mugen'
+expect desk 'accepted-tty-input'
+if grep -rF fake-tty-only-123 "$MUGEN_DIR"; then exit 1; fi
+# Same server, different screen. No fallback to the web pane even if
+# the sender has no tmux metadata.
+t new-session -d -x 120 -y 36 -s bare env -u TMUX -u TMUX_PANE "$MUGEN" attach
+expect bare 'attached to mugen'
+line bare '!ns'
+expect bare 'no reachable tmux pane'
+test "$(t list-windows -t web | wc -l)" -eq 1
+test ! -e "$MUGEN_DIR/run/term.json"
+# A web command still belongs to the web socket and can be discovered
+# through term.json. Finish it on its own terminal.
+line web '!ns'
+# The old transcript already contains fake-sudo-prompt. Wait until the
+# owner announces an actual new window, not a match in scrollback.
+expect desk 'window web:'
+test -s "$MUGEN_DIR/run/term.json"
+test "$(t display-message -p -t web '#{window_name}')" = '!ns'
+expect web 'fake-sudo-prompt'
+t send-keys -t web fake-web-only-123 Enter
+expect web '[exit 0]'
+t send-keys -t web Enter
+expect web 'summaries on haiku-5.5'
+if grep -rF fake-web-only-123 "$MUGEN_DIR"; then exit 1; fi
+echo "PASS: independent screens, owner, detach, reconnect, restart and password windows"
