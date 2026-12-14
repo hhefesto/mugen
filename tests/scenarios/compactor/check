@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+# 1) Direct Gemini Developer REST API was called for gemini-2.5-flash-lite
+#    with thinkingBudget=0 and the API key never present in argv.
+found_gapi=0
+for f in log/*.json; do
+  [ -e "$f" ] || continue
+  if jq -e '(.argv | last | endswith("/gemini-2.5-flash-lite:generateContent"))
+    and ((.argv | join(" ")) | contains("fake-paid-gemini-key") | not)
+    and .body.generationConfig.thinkingConfig.thinkingBudget == 0' "$f" > /dev/null 2>&1; then
+    found_gapi=1
+    break
+  fi
+done
+[ "$found_gapi" -eq 1 ]
+
+# 2) Usage metadata for gemini-2.5-flash-lite was recorded as kind "sum" with cache read.
+jq -se 'any(.[]; .model == "gemini-2.5-flash-lite" and .kind == "sum" and .read == 80 and .in == 20)' "$1"/run/usage/*.jsonl > /dev/null
+
+# 3) Codex ran gpt-6-luna medium for cross-vendor compaction.
+grep -q 'gpt-6-luna "medium"$' codex.log
+
+# 4) Explicit /compactor gemini-4-hydrogen ran on agy sign-in (with API keys unset).
+grep -q '^gemini-4-hydrogen low sign-in$' agy.log
+
+# 5) Final /compactor auto persisted {"auto":true} in view.json.
+jq -e '.compactor == {auto: true}' "$1/view.json" > /dev/null

@@ -2,7 +2,7 @@
 
 ;; Copyright 2026 hhefesto
 ;; Author: hhefesto
-;; Version: 0.44.0
+;; Version: 0.45.0
 ;; Package-Requires: ((emacs "28.1"))
 ;; Keywords: tools, convenience
 ;; URL: https://github.com/hhefesto/mugen
@@ -107,8 +107,14 @@ mugen's /words and M-a keep the same file."
     "gpt-6.3-astra" "gpt-6.2-sol" "gpt-6-luna")
   "The models `mugen-model' and `/model' offer.")
 
+(defconst mugen-compactors
+  '("auto" "haiku-5.5" "gpt-6-luna"
+    "gemini-2.5-flash-lite" "gemini-3.1-flash-lite" "gemini-3.5-flash-lite"
+    "gemini-4-hydrogen" "sonnet-5.5")
+  "The summary models `mugen-compactor' and `/compactor' offer.")
+
 (defconst mugen-commands
-  '("/status" "/help" "/goal " "/halt" "/model" "/effort " "/speed " "/plan" "/auto"
+  '("/status" "/help" "/goal " "/halt" "/model" "/compactor" "/summaries" "/effort " "/speed " "/plan" "/auto"
     "/now" "/stop" "/version" "/tree" "/export" "/login" "/restart" "/remind " "/fresh " "/meta " "/cache" "/yes")
   "mugen's commands, for \\[mugen-command].")
 
@@ -333,14 +339,28 @@ With a prefix argument PICK, pick the speed by name."
   (when (string-empty-p (string-trim model)) (user-error "mugen: no model"))
   (mugen-send-string (concat "/model " (string-trim model))))
 
+(defun mugen-compactor (model)
+  "Switch mugen's summary model to MODEL (cross-platform, mugen's /compactor)."
+  (interactive
+   (let* ((conn (mugen--need))
+          (cur (or (alist-get 'compactor (plist-get conn :state)) "")))
+     (list (completing-read (if (string-empty-p cur)
+                                "mugen summary model: "
+                              (format "mugen summary model (now %s): " cur))
+                            mugen-compactors nil nil))))
+  (when (string-empty-p (string-trim model)) (user-error "mugen: no summary model"))
+  (mugen-send-string (concat "/compactor " (string-trim model))))
+
 (defun mugen-command (cmd)
   "Send mugen a command CMD (with completion), as if typed."
   (interactive (list (completing-read "mugen command: " mugen-commands nil nil "/")))
   (let ((trimmed (string-trim cmd)))
     (when (string-empty-p trimmed) (user-error "mugen: no command"))
-    (if (equal trimmed "/model")
-        (call-interactively #'mugen-model)
-      (mugen-send-string trimmed))))
+    (cond
+     ((equal trimmed "/model") (call-interactively #'mugen-model))
+     ((or (equal trimmed "/compactor") (equal trimmed "/summaries"))
+      (call-interactively #'mugen-compactor))
+     (t (mugen-send-string trimmed)))))
 
 ;;;; Emacs mode: this buffer writes mugen's own input
 
@@ -400,6 +420,8 @@ While on, mugen's input shows what you write here, as you write it."
              (sp (or (alist-get 'speed st) "")))
          (if (or (string-empty-p sp) (string-prefix-p "gemini-" mo)) "" (concat " " sp)))
        " · " (if (alist-get 'plan st) (propertize "plan" 'face 'warning) "auto")
+       (let ((cp (or (alist-get 'compactor st) "")))
+         (if (string-empty-p cp) "" (concat " · summaries on " cp)))
        (if (alist-get 'busy st) (propertize " · works…" 'face 'success) "")
        (let ((n (length (alist-get 'held st)))) (if (> n 0) (format " · %d waiting" n) ""))
        (if mugen--driving (propertize " · ✎ writes mugen's input" 'face 'mugen-you) "")
@@ -680,6 +702,7 @@ Then the buffer is checked anew."
     ("C-c C-v"   mugen-velocity          "the same; C-u C-c C-v picks the speed by name")
     ("C-c C-p"   mugen-plan-toggle       "plan or auto mode (mugen's M-m)")
     ("C-c C-m"   mugen-model             "choose the model from mugen's list (/model)")
+    ("C-c C-u"   mugen-compactor         "choose the summary model cross-platform (/compactor)")
     ("C-c C-e"   mugen-emacs-mode-toggle "emacs mode: mugen's own input shows this buffer (mugen's M-e)")
     ("C-c /"     mugen-command           "a mugen command: /status, /goal …, /model …")
     ("C-c C-l"   mugen-chat              "mugen's chat, read only, beside this buffer")

@@ -388,5 +388,17 @@
       (should (equal (car (last (mugen-test--asks)))
                      '((do . "send") (text . "/model gemini-4-neon")))))))
 
+(ert-deftest mugen-test-compactor ()
+  ;; C-c C-u / mugen-compactor (and /compactor via mugen-command) picks from mugen-compactors; header shows summaries
+  (mugen-test--with-dir
+    (mugen-test--running "{\"plan\":false,\"model\":\"gemini-4-neon\",\"effort\":\"xhigh\",\"speed\":\"slow\",\"compactor\":\"gpt-6-luna\",\"busy\":false,\"held\":[],\"version\":\"0.45.0\",\"emacs\":1}\n")
+    (mugen)
+    (with-current-buffer "*mugen*"
+      (should (string-match-p "summaries on gpt-6-luna" (mugen--header)))
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "gemini-2.5-flash-lite")))
+        (mugen-command "/compactor"))
+      (should (equal (car (last (mugen-test--asks)))
+                     '((do . "send") (text . "/compactor gemini-2.5-flash-lite")))))))
+
 (provide 'mugen-tests)
 ;;; mugen-tests.el ends here

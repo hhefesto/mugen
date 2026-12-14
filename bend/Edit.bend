@@ -971,8 +971,10 @@ def ed.key(+e: ed.Ed, +key: K.ky.Key) -> ed.Ed:
 # the commands (the first word of each; Help.bend names every one), and
 # what may follow some
 def ed.words() -> List<&2, String>:
-  List.append(&2, String, ["/help", "/quit", "/stop", "/now", "/goal", "/halt", "/model", "/effort", "/speed", "/status", "/tree", "/export", "/plan", "/auto", "/login", "/restart", "/ana", "/fresh", "/meta", "/version", "/remind", "/cache", "/yes", "/mouse", "/image", "/spell", "/words",
-    "/model opus-5.5", "/model sonnet-5.5", "/model haiku-5.5", "/model gemini-4-carbon", "/model gemini-4-neon", "/model gemini-4-hydrogen", "/model gemini-4-argon", "/model gemini-3.8-flash", "/model gemini-3.1-pro", "/model fable-5.2", "/model gpt-6.3-astra", "/model gpt-6.2-sol", "/model gpt-6-luna", "/effort low", "/effort medium", "/effort high", "/effort xhigh", "/effort max", "/effort next", "/speed slow", "/speed fast", "/speed next", "/spell on", "/spell off", "/words add", "/words rm", "/remind cancel", "/meta laws", "/meta build"], Hl.hl.cmds())
+  List.append(&2, String, ["/help", "/quit", "/stop", "/now", "/goal", "/halt", "/model", "/compactor", "/summaries", "/effort", "/speed", "/status", "/tree", "/export", "/plan", "/auto", "/login", "/restart", "/ana", "/fresh", "/meta", "/version", "/remind", "/cache", "/yes", "/mouse", "/image", "/spell", "/words",
+    "/model opus-5.5", "/model sonnet-5.5", "/model haiku-5.5", "/model gemini-4-carbon", "/model gemini-4-neon", "/model gemini-4-hydrogen", "/model gemini-4-argon", "/model gemini-3.8-flash", "/model gemini-3.1-pro", "/model fable-5.2", "/model gpt-6.3-astra", "/model gpt-6.2-sol", "/model gpt-6-luna",
+    "/compactor auto", "/compactor haiku-5.5", "/compactor gpt-6-luna", "/compactor gemini-2.5-flash-lite", "/compactor gemini-3.1-flash-lite", "/compactor gemini-3.5-flash-lite", "/compactor gemini-4-hydrogen", "/compactor sonnet-5.5",
+    "/effort low", "/effort medium", "/effort high", "/effort xhigh", "/effort max", "/effort next", "/speed slow", "/speed fast", "/speed next", "/spell on", "/spell off", "/words add", "/words rm", "/remind cancel", "/meta laws", "/meta build"], Hl.hl.cmds())
 
 def ed.starting(ws: List<&2, String>, +p: String) -> List<&2, String>:
   match ws:

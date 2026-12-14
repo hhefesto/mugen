@@ -94,10 +94,27 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`,
   `gemini-3.8-flash`, `gemini-3.1-pro`; `/model LABEL` takes any `gemini-` id
   too, as do `MUGEN_PICK` and `MUGEN_COMPACTOR`). Selecting a Gemini model
-  runs both the chat's calls and its summaries (`gemini-4-hydrogen:low`, unless
-  `MUGEN_COMPACTOR` is set) on the unmodified Google Antigravity CLI (`agy`),
-  on either wire above, using `agy`'s own sign-in (`agy` in a terminal to sign
-  in with your Google account, `/logout` inside `agy` to switch accounts).
+  runs the chat's calls on the unmodified Google Antigravity CLI (`agy`), on
+  either wire above, using `agy`'s own sign-in (`agy` in a terminal to sign
+  in with your Google account, `/logout` inside `agy` to switch accounts),
+  while auto summaries default to `haiku-5.5:high` (avoiding Antigravity's
+  shared Gemini quota; `/compactor [MODEL | auto]` sets the summary model
+  live across Claude, Codex, `agy`, or the direct Paid-Tier Gemini Developer
+  REST API for `gemini-*-flash-lite` via `MUGEN_GEMINI_KEY`).
+  A plain `/compactor` opens the picker; `/compactor haiku-5.5` pins Haiku
+  even when you switch chat vendors. `/compactor auto` restores the defaults
+  (Haiku beside Claude and Gemini, Luna beside OpenAI). Both settings persist
+  in `view.json`, taking precedence over `MUGEN_COMPACTOR`.
+
+  Flash-Lite is opt-in. It sends the summary input, including chat context,
+  to Google. For eligible developer use only, supply a **separate** key file
+  for a project with active billing under the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+  Set `MUGEN_GEMINI_KEY` to its path, not the secret. The key itself does not
+  certify the billing tier. No key is read from agy or the old default file.
+  Select `/compactor gemini-3.1-flash-lite` or, if your project has prior
+  Gemini 2.5 access, `/compactor gemini-2.5-flash-lite`. A missing key file
+  leaves the previous choice in place.
+
   Under [Antigravity terms, §6](https://antigravity.google/terms/), running
   the unmodified Antigravity CLI in headless mode and configuring it via
   supported mechanisms (custom agents and MCP servers) is permitted; mugen
@@ -592,7 +609,8 @@ tmux's history, not the chat.
 | `MUGEN_DIR` | `~/.mugen` | the chat: `main/`, `tree/`, `view.json`, agents' logs |
 | `MUGEN_WORK` | `$MUGEN_DIR/work` | the tools' work dir, a dir per agent |
 | `MUGEN_PICK` | `opus-5.5:medium:slow` | the chat's model, effort and speed |
-| `MUGEN_COMPACTOR` | `haiku-5.5:high:slow` | the summaries' model |
+| `MUGEN_COMPACTOR` | auto (`haiku-5.5` on Claude/Gemini, `gpt-6-luna` on OpenAI) | initial summaries' model (overridden by `/compactor`) |
+| `MUGEN_GEMINI_KEY` | `~/.config/mugen/gemini-paid-api-key` | Paid-Tier Gemini Developer REST API key file for `gemini-*-flash-lite` / `gemini-api:ID` summaries |
 | `MUGEN_RULES` | `$MUGEN_DIR/rules.md` | your instructions, appended to the system prompt |
 | `MUGEN_JOBS` | `8` (`48` with `--api`) | summaries at once (each is a `claude` process on Claude Code) |
 | `MUGEN_SYNC` | `1` | fsync each log write |

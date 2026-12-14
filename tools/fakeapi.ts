@@ -40,6 +40,16 @@ const cut = (s: string, n: number) => Buffer.from(s, "utf8").subarray(0, n).toSt
 
 // a compactor's line: its input, flattened, cut to 300 bytes
 const answer = (req: any) => {
+  if (req.contents !== undefined && req.messages === undefined) {
+    const parts = req.contents[req.contents.length - 1]?.parts ?? [];
+    const text = parts.map((p: any) => p.text ?? "").join("");
+    const input = /<input>\n([\s\S]*)\n<\/input>/.exec(text)?.[1] ?? text;
+    const reply = cut("S: " + input.replace(/\s*\n\s*/g, " "), 300);
+    return {
+      candidates: [{ content: { role: "model", parts: [{ text: reply }] }, finishReason: "STOP" }],
+      usageMetadata: { promptTokenCount: 100, cachedContentTokenCount: 80, candidatesTokenCount: 10 },
+    };
+  }
   const last = req.messages[req.messages.length - 1].content;
   const text = last.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
   const input = /<input>\n([\s\S]*)\n<\/input>/.exec(text)?.[1] ?? text;
@@ -50,7 +60,7 @@ const answer = (req: any) => {
 // which script answers: a goal check's (MUGEN_FAKE_GOAL), a call with
 // tools' (a turn or an agent: MUGEN_FAKE_CHAT), else any (MUGEN_FAKE)
 const req = JSON.parse(body);
-const system = String(req.system?.[0]?.text ?? "");
+const system = String(req.system?.[0]?.text ?? req.system_instruction?.parts?.[0]?.text ?? "");
 const goal = system.startsWith("You check a goal.");
 const agent = system.startsWith("You are a subagent of mugen");
 const chat = req.tools !== undefined;

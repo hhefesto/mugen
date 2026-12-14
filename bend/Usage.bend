@@ -4,6 +4,7 @@ import ./Sys.bend as S
 import ./Json.bend as J
 import ./Clock.bend as K
 import ./Cache.bend as Ca
+import ./GeminiApi.bend as Ga
 
 # Usage: the prompt cache as each request found it, kept and shown.
 #
@@ -647,3 +648,14 @@ def us.keep.api(+run: String, +ctl: String, +model: String, +first: Bool, +body:
   +mine = Bool.or(sum, String.eq(name, "main"))
   us.keep.if(Nat.is_gt(Ca.ca.total(u), 0n), run, Bool.pick(String, mine, "main", name), Bool.pick(String, sum, "sum", Bool.pick(String, mine, "turn", "agent")),
     String.take(String.drop(us.s(j, "id"), 4n), 8n), model, Bool.or(sum, first), u)
+
+# A Gemini Developer REST API request by curl (GeminiApi.bend), kept from
+# usageMetadata (promptTokenCount - cachedContentTokenCount, cached, 0)
+def us.keep.gapi(+run: String, +ctl: String, +model: String, +body: String) -> IO(Unit):
+  +t = Ga.ga.usage(body)
+  +u = {Ca.ca.U{Ga.ga.toks.sent(t), Ga.ga.toks.read(t), 0n} : Ca.ca.U}
+  +name = us.base(ctl)
+  +sum = Bool.or(String.is_empty(name), String.starts_with(name, "compact."))
+  +mine = Bool.or(sum, String.eq(name, "main"))
+  us.keep.if(Nat.is_gt(Ca.ca.total(u), 0n), run, Bool.pick(String, mine, "main", name), Bool.pick(String, sum, "sum", Bool.pick(String, mine, "turn", "agent")),
+    "", model, True{}, u)

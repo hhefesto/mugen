@@ -5,6 +5,7 @@ import ./Tail.bend as Ta
 import ./Print.bend as P
 import ./Move.bend as Mv
 import ./Peer.bend as Pe
+import ./Compactor.bend as Cm
 
 law peer_round_trip:
   for +f: Pe.pe.Frame
@@ -266,3 +267,83 @@ law move_sized:
   for line: String
   for +next: String
   {Mv.mv.line.of(line, Some{next}) == Mv.mv.Line{next, 1} : Mv.mv.Line}
+
+# Compactor routing and precedence (Compactor.bend).
+# A live /compactor choice overrides both MUGEN_COMPACTOR and chat-vendor auto;
+# /compactor auto restores vendor defaults (never gemini-4-hydrogen);
+# gemini-api: models always route to wire 3 (direct Gemini REST API), never agy.
+
+law compactor_set_wins:
+  for +p: Cm.cm.Pick
+  for env: Maybe<&2, Cm.cm.Pick>
+  for w: Nat
+  {Cm.cm.resolve(Cm.cm.Set{p}, env, w) == p : Cm.cm.Pick}
+
+law compactor_auto_wins:
+  for env: Maybe<&2, Cm.cm.Pick>
+  for +w: Nat
+  {Cm.cm.resolve(Cm.cm.Auto{}, env, w) == Cm.cm.auto(w) : Cm.cm.Pick}
+
+law compactor_unset_env:
+  for +e: Cm.cm.Pick
+  for w: Nat
+  {Cm.cm.resolve(Cm.cm.Unset{}, Some{e}, w) == e : Cm.cm.Pick}
+
+law compactor_unset_default:
+  for +w: Nat
+  {Cm.cm.resolve(Cm.cm.Unset{}, None{}, w) == Cm.cm.auto(w) : Cm.cm.Pick}
+
+law compactor_gapi_prefix:
+  for +s: String
+  {Cm.cm.is.gapi(String.append("gemini-api:", s)) == True{} : Bool}
+
+law compactor_gapi_strip:
+  for +s: String
+  {Cm.cm.gapi.id(String.append("gemini-api:", s)) == s : String}
+
+law compactor_gapi_wire:
+  for +s: String
+  {Cm.cm.wire(String.append("gemini-api:", s)) == 3n : Nat}
+
+law compactor_gapi_not_agy:
+  for +s: String
+  {Cm.cm.is.agy(String.append("gemini-api:", s)) == False{} : Bool}
+
+law compactor_auto_not_hydrogen:
+  for +w: Nat
+  {String.eq(Cm.cm.pick.model(Cm.cm.auto(w)), "gemini-4-hydrogen") == False{} : Bool}
+
+law compactor_auto_gemini_haiku:
+  {Cm.cm.auto(1n) == Cm.cm.Pick{"haiku-5.5", "high", "slow"} : Cm.cm.Pick}
+
+law compactor_changed_model_diff:
+  for ma: String
+  for ea: String
+  for sa: String
+  for mb: String
+  for eb: String
+  for sb: String
+  for diff: {String.eq(ma, mb) == False{} : Bool}
+  {Cm.cm.changed(Cm.cm.Pick{ma, ea, sa}, Cm.cm.Pick{mb, eb, sb}) == True{} : Bool}
+
+law compactor_changed_effort_diff:
+  for ma: String
+  for ea: String
+  for sa: String
+  for mb: String
+  for eb: String
+  for sb: String
+  for diff: {String.eq(ea, eb) == False{} : Bool}
+  {Cm.cm.changed(Cm.cm.Pick{ma, ea, sa}, Cm.cm.Pick{mb, eb, sb}) == True{} : Bool}
+
+law compactor_changed_same:
+  for ma: String
+  for ea: String
+  for sa: String
+  for mb: String
+  for eb: String
+  for sb: String
+  for em: {String.eq(ma, mb) == True{} : Bool}
+  for ee: {String.eq(ea, eb) == True{} : Bool}
+  for es: {String.eq(sa, sb) == True{} : Bool}
+  {Cm.cm.changed(Cm.cm.Pick{ma, ea, sa}, Cm.cm.Pick{mb, eb, sb}) == False{} : Bool}

@@ -9,6 +9,7 @@ import ./Client.bend as Cl
 import ./Tools.bend as L
 import ./Code.bend as C
 import ./Agy.bend as Y
+import ./Compactor.bend as Cm
 # bend-text's hhefesto-text@1.4.0.0 (also pinned in flake.nix)
 import 0xd540f80fb3fc67996fd02d84dd2be6c5/Utf8.bend as U
 import ./Usage.bend as Us
@@ -41,8 +42,11 @@ import ./MoveRun.bend as Mr
 #                         gemini-4-carbon:high:slow and the like run on
 #                         agy with its own sign-in), till /model or /effort
 #                         picks another
-#   MUGEN_COMPACTOR    the summaries' (haiku-5.5:high:slow on Claude,
-#                         gemini-4-hydrogen:low:slow on Gemini)
+#   MUGEN_COMPACTOR    the summaries' (haiku-5.5:high:slow on Claude and Gemini,
+#                         gpt-6-luna:medium:slow on OpenAI;
+#                         overridden live by /compactor)
+#   MUGEN_GEMINI_KEY   file holding a Paid-Tier Gemini API key for direct
+#                         Flash-Lite / gemini-api: calls (~/.config/mugen/gemini-paid-api-key)
 #   MUGEN_RULES        a file of the user's instructions (DIR/rules.md)
 #   MUGEN_JOBS         summaries at once (8 on Claude Code, 48 with --api)
 #   MUGEN_SYNC         1 (default): each log write is fsynced; 0: not
@@ -62,10 +66,28 @@ def mn.part(+ps: List<&2, String>, +k: Nat, +d: String) -> String:
   +x = Maybe.default(&2, String, List.get(&2, String, ps, k), "")
   Bool.pick(String, String.is_empty(x), d, x)
 
+# model[:effort[:speed]], keeping any `gemini-api:` prefix intact
+def mn.pick.split(gapi: Bool, +s: String) -> String & List<&2, String>:
+  match gapi:
+    case True{}:
+      ("gemini-api:", L.tl.split(String.drop(s, 11n), ":"))
+    case False{}:
+      ("", L.tl.split(s, ":"))
+
+def mn.pick.from(parts: String & List<&2, String>, +dmodel: String, +deffort: String) -> A.ap.Pick:
+  match parts:
+    case (+pre, +ps):
+      +m0 = mn.part(ps, 0n, dmodel)
+      +m = Bool.pick(String, String.is_empty(pre), m0, pre ++ m0)
+      +e = mn.part(ps, 1n, Bool.pick(String, String.is_empty(deffort), Cm.cm.default.effort(m), deffort))
+      A.ap.Pick{m, e, mn.part(ps, 2n, "slow")}
+
 # model:effort[:speed]
 def mn.pick(+s: String) -> A.ap.Pick:
-  +ps = L.tl.split(s, ":")
-  A.ap.Pick{mn.part(ps, 0n, "opus-5.5"), mn.part(ps, 1n, "medium"), mn.part(ps, 2n, "slow")}
+  mn.pick.from(mn.pick.split(Cm.cm.is.gapi.prefix(s), s), "opus-5.5", "medium")
+
+def mn.comp.pick(+s: String) -> A.ap.Pick:
+  mn.pick.from(mn.pick.split(Cm.cm.is.gapi.prefix(s), s), "haiku-5.5", "")
 
 def mn.text.of(r: Result<&1, &1, U32 & String, String>) -> String:
   match r:
@@ -78,7 +100,7 @@ def mn.comp.of(r: Result<&1, &1, U32 & String, String>) -> Maybe<&2, A.ap.Pick>:
   match r:
     case Done{+s}:
       +t = T.tx.trim(s)
-      Bool.pick(Maybe<&2, A.ap.Pick>, String.is_empty(t), None{}, Some{mn.pick(t)})
+      Bool.pick(Maybe<&2, A.ap.Pick>, Bool.or(String.is_empty(t), Cm.cm.is.auto(t)), None{}, Some{mn.comp.pick(t)})
     case Fail{e}:
       None{}
 
@@ -96,7 +118,7 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.44.0"
+  "0.45.0"
 
 def mn.usage() -> String:
   "usage: mugen [serve | attach | --api | login | logout | cache [DAYS] | move KIND | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen serve   own one chat, accepting local terminal clients (no network port)\n  mugen attach  attach a terminal to that chat; /quit detaches only this terminal\n  mugen        attaches when a server is running; otherwise runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with agy's own sign-in; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); uses agy's own sign-in, no chat\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen move KIND  migrate old replies with mugen stopped (README: Moving a data dir)\n  mugen --version  says mugen's version"
@@ -184,6 +206,7 @@ def mn.run(+home: String, +wr: U32, +server: Bool) -> IO(Unit):
     debug : String <- S.mu.env("MUGEN_DEBUG_DIR", "")
     trans : String <- S.mu.env("MUGEN_TRANSCRIPTS", "chat")
     url : String <- S.mu.env("MUGEN_API_URL", "https://api.anthropic.com/v1/messages")
+    gkey : String <- S.mu.env("MUGEN_GEMINI_KEY", home ++ "/.config/mugen/gemini-paid-api-key")
     unit : String <- S.mu.env("MUGEN_UNIT", "1000")
     shell : String <- S.mu.env("SHELL", "/bin/sh")
     plain : String <- S.mu.env("MUGEN_PLAIN", "")
@@ -192,7 +215,7 @@ def mn.run(+home: String, +wr: U32, +server: Bool) -> IO(Unit):
     i : U32 <- S.mu.isatty(0)
     o : U32 <- S.mu.isatty(1)
     +cc : C.cc.Cfg = C.cc.Cfg{wr, claude, debug, mn.trans(trans), dir ++ "/run", work, agyp, codexp}
-    +wire : A.ap.Cfg = A.ap.Cfg{curl, url, mn.nat(max, 16000), web, mn.nat(unit, 1000), cc}
+    +wire : A.ap.Cfg = A.ap.Cfg{curl, url, mn.nat(max, 16000), web, mn.nat(unit, 1000), cc, gkey}
     +tty : Bool = Bool.and(U32.is_eq(i, 1), U32.is_eq(o, 1))
     +screen : Bool = Bool.and(tty, Bool.not(Bool.or(String.eq(plain, "1"), String.eq(term, "dumb"))))
     +cfg : H.hb.Cfg = H.hb.Cfg{wire, dir, work, host, shell, mn.text.of(rules), mn.comp.of(comp), tty, mn.nat(jobs, 48), mn.nat(sync, 1), home, acct, screen, mn.version()}

@@ -1,0 +1,91 @@
+#!/bin/sh
+# Live cross-platform /compactor switching:
+# 1) MUGEN_COMPACTOR env starts pinned; /compactor alone opens the picker;
+# 2) picking 4 switches to gemini-2.5-flash-lite on the direct Gemini Developer
+#    REST API via curl + MUGEN_GEMINI_KEY (never touching agy OAuth), logs usage;
+# 3) /compactor 3 switches live to gpt-6-luna on codex;
+# 4) /compactor gemini-4-hydrogen switches live to agy sign-in;
+# 5) /model gemini-2.5-flash-lite is refused (summaries-only REST wire);
+# 6) /compactor auto overrides MUGEN_COMPACTOR and returns to haiku-5.5.
+mkdir -p "$MUGEN_DIR"
+printf 'fake-paid-gemini-key\n' > "$MUGEN_DIR/gkey"
+
+export CODEX_HOME="$PWD/codex-home"
+mkdir -p "$CODEX_HOME"
+cat > "$PWD/fakecodex" <<'EOF'
+#!/bin/sh
+if [ "$1" = "--version" ]; then echo "codex-cli 0.119.0"; exit 0; fi
+if [ "$1" = "login" ]; then echo "Logged in using ChatGPT"; exit 0; fi
+shift
+mode="new"
+if [ "$1" = "resume" ]; then mode="resume"; shift; fi
+model=""
+effort=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ephemeral) mode="ephemeral"; shift ;;
+    -m) model="$2"; shift 2 ;;
+    -c)
+      case "$2" in
+        model_reasoning_effort=*) effort="${2#model_reasoning_effort=}" ;;
+      esac
+      shift 2 ;;
+    *) shift ;;
+  esac
+done
+cat > /dev/null
+printf '%s %s %s\n' "$mode" "$model" "$effort" >> "${0%/*}/codex.log"
+id="019d7000-0000-7000-8000-000000000001"
+if [ "$mode" = "new" ]; then
+  d="$CODEX_HOME/sessions/2026/04/10"
+  mkdir -p "$d"
+  printf '{"type":"session_meta","payload":{"id":"%s"}}\n{"type":"event_msg","payload":{"type":"user_message"}}\n' "$id" > "$d/rollout-2026-04-10T00-00-00-$id.jsonl"
+fi
+printf '{"type":"thread.started","thread_id":"%s"}\n' "$id"
+printf '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"user: long codex summary"}}\n'
+printf '{"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":80,"output_tokens":5}}\n'
+EOF
+chmod +x "$PWD/fakecodex"
+
+cat > "$PWD/fakeagy" <<'EOF'
+#!/bin/sh
+if [ "$1" = "usage" ]; then
+  [ -z "${GEMINI_API_KEY+x}${GOOGLE_API_KEY+x}${AGY_ADC_AUTH+x}" ] || exit 1
+  exit 0
+fi
+model=""
+effort=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --model) model="$2"; shift 2 ;;
+    --effort) effort="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[ -z "${GEMINI_API_KEY+x}${GOOGLE_API_KEY+x}${AGY_ADC_AUTH+x}" ] || exit 1
+printf '%s %s sign-in\n' "$model" "$effort" >> "${0%/*}/agy.log"
+IFS= read -r _line || exit 0
+ans="user: long agy summary"
+printf '{"event":"step_update","step_update":{"conversation_id":"c1","step_index":0,"state":"DONE","step_type":"user_input"}}\n'
+printf '{"event":"step_update","step_update":{"conversation_id":"c1","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"%s"}}\n' "$ans"
+printf '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"%s","usage":{"input_tokens":10,"output_tokens":5,"cache_read_tokens":0}}}\n' "$ans"
+EOF
+chmod +x "$PWD/fakeagy"
+
+export MUGEN_COMPACTOR="sonnet-5.5:low:slow"
+export MUGEN_GEMINI_KEY="$MUGEN_DIR/gkey"
+export MUGEN_CODEX="$PWD/fakecodex"
+export MUGEN_AGY="$PWD/fakeagy"
+
+longA=$(printf 'A%.0s' $(seq 1 600))
+longB=$(printf 'B%.0s' $(seq 1 600))
+longC=$(printf 'C%.0s' $(seq 1 600))
+(
+  printf '/compactor\n4\n%s\n' "$longA"
+  sleep 1
+  printf '/compactor 3\n%s\n' "$longB"
+  sleep 1
+  printf '/compactor gemini-4-hydrogen\n%s\n' "$longC"
+  sleep 1
+  printf '/model gemini-2.5-flash-lite\n/compactor auto\n'
+) | timeout 60 "$MUGEN"

@@ -1668,9 +1668,75 @@ def sc.md.rows(ms: List<&2, Em.em.Md>, +cur: String, +sel: Nat, +i: Nat, +w: U32
     case +m <> rest:
       sc.md.row(m, cur, Nat.is_eq(i, sel), i, w) <> sc.md.rows(rest, cur, sel, Nat.add(i, 1n), w)
 
+# extract the compactor model from the status line (after "summaries on ",
+# skipping any SGR escape codes, up to ESC or space)
+def sc.sgr.skip(s: String, esc: Bool) -> String:
+  match s esc:
+    case SNil{} _:
+      ""
+    case SCon{Chr{27}, t} False{}:
+      sc.sgr.skip(t, True{})
+    case SCon{Chr{109}, t} True{}:
+      sc.sgr.skip(t, False{})
+    case SCon{c, t} True{}:
+      sc.sgr.skip(t, True{})
+    case SCon{c, t} False{}:
+      SCon{c, t}
+
+def sc.comp.take(s: String, +acc: String) -> String:
+  match s:
+    case SNil{}:
+      String.reverse(acc)
+    case SCon{Chr{27}, t}:
+      String.reverse(acc)
+    case SCon{Chr{32}, t}:
+      String.reverse(acc)
+    case SCon{c, t}:
+      sc.comp.take(t, SCon{c, acc})
+
+def sc.comp.find.go(s: String, hit: Bool) -> String:
+  match s hit:
+    case SNil{} _:
+      ""
+    case SCon{c, t} True{}:
+      sc.comp.take(sc.sgr.skip(String.drop(t, 12n), False{}), "")
+    case SCon{c, +t} False{}:
+      sc.comp.find.go(t, String.starts_with(t, "summaries on "))
+
+def sc.comp.find(+s: String) -> String:
+  sc.comp.find.go(s, String.starts_with(s, "summaries on "))
+
+def sc.st.compactor(+st: sc.St) -> String:
+  sc.comp.find(sc.st.line(st))
+
+def sc.md.is.comp(+s: sc.S) -> Bool:
+  Nat.is_ge(sc.md(s), 100n)
+
+def sc.md.list(comp: Bool) -> List<&2, Em.em.Md>:
+  match comp:
+    case True{}:
+      Em.em.compactors()
+    case False{}:
+      Em.em.models()
+
+def sc.md.base(comp: Bool) -> Nat:
+  match comp:
+    case True{}:
+      100n
+    case False{}:
+      1n
+
+def sc.md.menu.of(comp: Bool, +s: sc.S, +w: U32) -> List<&2, String>:
+  match comp:
+    case True{}:
+      +head = P.pp.sgr.cut(P.pp.paint("1;35", " Choose a summary model") ++ P.pp.paint("2", "  (\u{2191}/\u{2193} or 1-8 \u{b7} Enter picks \u{b7} Esc cancels \u{b7} cross-platform)"), w)
+      head <> sc.md.rows(Em.em.compactors(), sc.st.compactor(sc.st(s)), Nat.sub(sc.md(s), 100n), 0n, w)
+    case False{}:
+      +head = P.pp.sgr.cut(P.pp.paint("1;35", " Choose a model") ++ P.pp.paint("2", "  (\u{2191}/\u{2193} or 1-9 \u{b7} Enter picks \u{b7} Esc cancels \u{b7} /compactor sets summaries)"), w)
+      head <> sc.md.rows(Em.em.models(), sc.st.model(sc.st(s)), Nat.sub(sc.md(s), 1n), 0n, w)
+
 def sc.md.menu(+s: sc.S, +w: U32) -> List<&2, String>:
-  +head = P.pp.sgr.cut(P.pp.paint("1;35", " Choose a model") ++ P.pp.paint("2", "  (\u{2191}/\u{2193} or 1-9 \u{b7} Enter picks \u{b7} Esc cancels \u{b7} summaries follow vendor)"), w)
-  head <> sc.md.rows(Em.em.models(), sc.st.model(sc.st(s)), Nat.sub(sc.md(s), 1n), 0n, w)
+  sc.md.menu.of(sc.md.is.comp(s), s, w)
 
 def sc.info.rows(md: Bool, +s: sc.S, +w: U32, +hint: String, +fd: sc.Fd, +e: D.ed.Ed) -> List<&2, String>:
   match md:
@@ -3451,7 +3517,8 @@ def sc.enter.k(+s: sc.S) -> Nat:
   Bool.pick(Nat, Bool.and(String.is_empty(D.ed.post(e)), String.starts_with(D.ed.pre(e), "\\")), 0n,
     Bool.pick(Nat, String.is_empty(tr), 1n, Bool.pick(Nat, String.eq(tr, "/mouse"), 2n, Bool.pick(Nat, sc.img.is(t), 4n,
       Bool.pick(Nat, String.eq(sc.cmd.word(t), "/spell"), 5n, Bool.pick(Nat, String.eq(sc.cmd.word(t), "/words"), 6n,
-        Bool.pick(Nat, String.eq(tr, "/model"), 7n, 3n)))))))
+        Bool.pick(Nat, String.eq(tr, "/model"), 7n,
+          Bool.pick(Nat, Bool.or(String.eq(tr, "/compactor"), String.eq(tr, "/summaries")), 8n, 3n))))))))
 
 # /spell [on|off]: the spellcheck on or off (alone: switched)
 def sc.spell.cmd(+s: sc.S, +arg: String) -> sc.S:
@@ -3480,6 +3547,8 @@ def sc.enter(k: Nat, +s: sc.S) -> IO(sc.S):
       sc.words.cmd(sc.with.ed(s, D.ed.sent(sc.ed(s))), String.trim(String.drop(t, 6n)))
     case 7n:
       IO.pure(sc.S, sc.dirty(sc.with.hint(sc.with.md(sc.with.ed(s, D.ed.sent(sc.ed(s))), Nat.add(1n, Em.em.model.index(sc.st.model(sc.st(s))))), ""), 2))
+    case 8n:
+      IO.pure(sc.S, sc.dirty(sc.with.hint(sc.with.md(sc.with.ed(s, D.ed.sent(sc.ed(s))), Nat.add(100n, Em.em.compactor.index(sc.st.compactor(sc.st(s))))), ""), 2))
     case _:
       sc.sent(s, D.ed.text(sc.ed(s)))
 
@@ -4865,28 +4934,34 @@ def sc.key.on(on: Bool, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
       +now = Bool.not(Bool.and(List.is_empty(&2, String, sc.st.wait(st)), List.is_empty(&2, String, sc.st.sent(st))))
       sc.key.idle(sc.fd.start(key, Maybe.is_some(&2, String, D.ed.find(sc.ed(s))), now), s, key)
 
-# /model's picker: Up/Down (C-p/C-n, j/k, Tab, wheel) moves, Enter or 1-9
-# (or a click on a row) picks, Esc or C-g or q closes
+# /model and /compactor picker: Up/Down (C-p/C-n, j/k, Tab, wheel) moves,
+# Enter or 1-9 (or a click on a row) picks, Esc or C-g or q closes
 def sc.md.move(+s: sc.S, +up: Bool) -> sc.S:
-  +n = List.length(&2, Em.em.Md, Em.em.models())
-  +i = Nat.sub(sc.md(s), 1n)
+  +comp = sc.md.is.comp(s)
+  +base = sc.md.base(comp)
+  +n = List.length(&2, Em.em.Md, sc.md.list(comp))
+  +i = Nat.sub(sc.md(s), base)
   +j = Bool.pick(Nat, up, Bool.pick(Nat, Nat.is_eq(i, 0n), Nat.sub(n, 1n), Nat.sub(i, 1n)),
     Bool.pick(Nat, Nat.is_ge(Nat.add(i, 1n), n), 0n, Nat.add(i, 1n)))
-  sc.dirty(sc.with.md(s, Nat.add(1n, j)), 1)
+  sc.dirty(sc.with.md(s, Nat.add(base, j)), 1)
 
-def sc.md.pick.at(m: Maybe<&2, Em.em.Md>, +s: sc.S) -> IO(sc.S):
+def sc.md.pick.at(comp: Bool, m: Maybe<&2, Em.em.Md>, +s: sc.S) -> IO(sc.S):
   match m:
     case Some{+x}:
-      sc.sent(sc.dirty(sc.with.md(s, 0n), 2), "/model " ++ Em.em.md.id(x))
+      +cmd = Bool.pick(String, comp, "/compactor ", "/model ")
+      sc.sent(sc.dirty(sc.with.md(s, 0n), 2), cmd ++ Em.em.md.id(x))
     case None{}:
       IO.pure(sc.S, sc.dirty(sc.with.md(s, 0n), 2))
 
 def sc.md.pick(+s: sc.S, +i: Nat) -> IO(sc.S):
-  sc.md.pick.at(List.get(&2, Em.em.Md, Em.em.models(), i), s)
+  +comp = sc.md.is.comp(s)
+  sc.md.pick.at(comp, List.get(&2, Em.em.Md, sc.md.list(comp), i), s)
 
 def sc.md.close(+s: sc.S) -> sc.S:
-  +cur = sc.st.model(sc.st(s))
-  sc.dirty(sc.with.hint(sc.with.md(s, 0n), Bool.pick(String, String.is_empty(cur), "", "model kept: " ++ cur)), 2)
+  +comp = sc.md.is.comp(s)
+  +cur = Bool.pick(String, comp, sc.st.compactor(sc.st(s)), sc.st.model(sc.st(s)))
+  +lbl = Bool.pick(String, comp, "summaries kept: ", "model kept: ")
+  sc.dirty(sc.with.hint(sc.with.md(s, 0n), Bool.pick(String, String.is_empty(cur), "", lbl ++ cur)), 2)
 
 def sc.md.char(key: K.ky.Key) -> U32:
   match key:
@@ -4897,7 +4972,7 @@ def sc.md.char(key: K.ky.Key) -> U32:
 
 def sc.md.click(+s: sc.S, +y: U32) -> IO(sc.S):
   +sy = sc.status.y(s)
-  +n = U32.from_nat(List.length(&2, Em.em.Md, Em.em.models()))
+  +n = U32.from_nat(List.length(&2, Em.em.Md, sc.md.list(sc.md.is.comp(s))))
   +y0 = (sy - U32.min(sy, n) : U32)
   Bool.pick(IO(sc.S), Bool.and(U32.is_ge(y, y0), U32.is_lt(y, sy)), sc.md.pick(s, U32.to_nat((y - y0 : U32))), IO.pure(sc.S, sc.md.close(s)))
 
@@ -4949,7 +5024,7 @@ def sc.md.key.go(k: Nat, +s: sc.S, +key: K.ky.Key) -> IO(sc.S):
     case 2n:
       IO.pure(sc.S, sc.md.move(s, False{}))
     case 3n:
-      sc.md.pick(s, Nat.sub(sc.md(s), 1n))
+      sc.md.pick(s, Nat.sub(sc.md(s), sc.md.base(sc.md.is.comp(s))))
     case 4n:
       sc.md.pick(s, Nat.sub(U32.to_nat(sc.md.char(key)), 49n))
     case 5n:

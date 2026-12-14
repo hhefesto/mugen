@@ -6,7 +6,7 @@ set -eu
 # Never point at a real session, even when run by hand.
 TMPDIR=$(mktemp -d "$TMPDIR/screens.XXXXXXXX")
 export HOME="$TMPDIR" MUGEN_DIR="$TMPDIR/.mugen" MUGEN_WIRE=api MUGEN_CURL="$TMPDIR/curl" MUGEN_SYNC=0
-unset SSH_CONNECTION SSH_TTY SSH_CLIENT MUGEN_COMPACTOR MUGEN_PICK MUGEN_FAKE MUGEN_FAKE_LOG
+unset MUGEN_GEMINI_KEY SSH_CONNECTION SSH_TTY SSH_CLIENT MUGEN_COMPACTOR MUGEN_PICK MUGEN_FAKE MUGEN_FAKE_LOG
 printf '#!%s\nexec %s %s "$@"\n' "$(command -v sh)" "$(command -v bun)" "$FAKE_API" > "$MUGEN_CURL"
 chmod +x "$MUGEN_CURL"
 export MUGEN_FAKE_CHAT="$TMPDIR/answers"
@@ -62,9 +62,10 @@ expect desk 'fake reply'
 expect web 'fake reply'
 t send-keys -t lan C-u
 line lan /quit
+ver=$("$MUGEN" --version)
 line desk /version
-expect desk 'mugen 0.44.0'
-expect web 'mugen 0.44.0'
+expect desk "$ver"
+expect web "$ver"
 test "$pid" = "$(head -1 "$MUGEN_DIR/lock")"
 t new-session -d -x 115 -y 36 -s again "$MUGEN" attach
 expect again 'attached to mugen'
@@ -80,6 +81,18 @@ test "$(grep -rohF from-web-console "$MUGEN_DIR/main" | wc -l)" -eq 1
 test "$(grep -rohF from-new-session "$MUGEN_DIR/main" | wc -l)" -eq 1
 if t has-session -t lan 2>/dev/null; then exit 1; fi
 test "$pid" = "$(head -1 "$MUGEN_DIR/lock")"
+# The picker belongs to this screen, the selection to every screen.
+line desk /compactor
+expect desk 'Choose a summary model'
+if pane again | grep -Fq 'Choose a summary model'; then exit 1; fi
+t send-keys -t desk 8
+expect again 'summaries on sonnet-5.5'
+expect web 'summaries on sonnet-5.5'
+line again '/compactor gemini-3.1-flash-lite'
+expect desk 'summaries unchanged:'
+line desk '/model haiku-5.5'
+expect web 'the chat now runs on haiku-5.5'
+expect desk 'summaries on sonnet-5.5'
 # /restart from an attached screen: the owner execs mugen serve again (in
 # its own pane, same pid); every attached screen reattaches by itself.
 line desk /restart
@@ -93,6 +106,10 @@ for p in again desk; do
   if pane "$p" | grep -Fq "lost mugen's server"; then pane "$p" >&2; exit 1; fi
 done
 test "$pid" = "$(head -1 "$MUGEN_DIR/lock")"
+expect again 'summaries on sonnet-5.5'
+line again '/summaries auto'
+expect web 'summaries now follow'
+expect desk 'summaries on haiku-5.5'
 line again 'after-restart'
 expect web after-restart
 expect desk after-restart

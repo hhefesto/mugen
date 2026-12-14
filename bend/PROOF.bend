@@ -5,6 +5,7 @@ import ./Tail.bend as Ta
 import ./Print.bend as P
 import ./Move.bend as Mv
 import ./Peer.bend as Pe
+import ./Compactor.bend as Cm
 import ./LAWS.bend as Laws
 
 def Laws.peer_round_trip(f):
@@ -564,3 +565,77 @@ def Laws.print_empty(exit):
       {==}
     case False{}:
       {==}
+
+def Laws.compactor_set_wins(p, env, w):
+  {==}
+
+def Laws.compactor_auto_wins(env, w):
+  {==}
+
+def Laws.compactor_unset_env(e, w):
+  {==}
+
+def Laws.compactor_unset_default(w):
+  {==}
+
+def Laws.compactor_gapi_prefix(s):
+  {==}
+
+def Laws.compactor_gapi_strip(s):
+  match s:
+    case SNil{}:
+      {==}
+    case SCon{c, t}:
+      {==}
+
+def Laws.compactor_gapi_wire(s):
+  {==}
+
+def Laws.compactor_gapi_not_agy(s):
+  match s:
+    case SNil{}:
+      {==}
+    case SCon{c, t}:
+      {==}
+
+def Laws.compactor_auto_not_hydrogen(w):
+  match w:
+    case 0n:
+      {==}
+    case 1n:
+      {==}
+    case 2n:
+      {==}
+    case 3n:
+      {==}
+    case 4n+k:
+      {==}
+
+def Laws.compactor_auto_gemini_haiku():
+  {==}
+
+def Laws.compactor_changed_model_diff(ma, ea, sa, mb, eb, sb, diff):
+  %Equal.sym(Bool, String.eq(ma, mb), False{}, diff) : {Bool.not(Bool.and(_, Bool.and(String.eq(ea, eb), String.eq(sa, sb)))) == True{} : Bool}
+  {==}
+
+law bool_and_false_r:
+  for b: Bool
+  {Bool.and(b, False{}) == False{} : Bool}
+
+def bool_and_false_r(b):
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.compactor_changed_effort_diff(ma, ea, sa, mb, eb, sb, diff):
+  %Equal.sym(Bool, String.eq(ea, eb), False{}, diff) : {Bool.not(Bool.and(String.eq(ma, mb), Bool.and(_, String.eq(sa, sb)))) == True{} : Bool}
+  %Equal.sym(Bool, Bool.and(String.eq(ma, mb), False{}), False{}, bool_and_false_r(String.eq(ma, mb))) : {Bool.not(_) == True{} : Bool}
+  {==}
+
+def Laws.compactor_changed_same(ma, ea, sa, mb, eb, sb, em, ee, es):
+  %Equal.sym(Bool, String.eq(ma, mb), True{}, em) : {Bool.not(Bool.and(_, Bool.and(String.eq(ea, eb), String.eq(sa, sb)))) == False{} : Bool}
+  %Equal.sym(Bool, String.eq(ea, eb), True{}, ee) : {Bool.not(Bool.and(True{}, Bool.and(_, String.eq(sa, sb)))) == False{} : Bool}
+  %Equal.sym(Bool, String.eq(sa, sb), True{}, es) : {Bool.not(Bool.and(True{}, Bool.and(True{}, _))) == False{} : Bool}
+  {==}

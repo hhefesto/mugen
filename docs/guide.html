@@ -525,7 +525,7 @@ mugen --api</pre>
             <li>For a single reply outside the chat: <code>mugen agy -p 'your prompt'</code>. Or pipe a prompt to <code>mugen agy --model gemini-4-neon -p</code>. Only the prompt is sent, not the chat history. No Claude login needed.</li>
             <li>Both modes use the unmodified Google Antigravity CLI (<code>agy</code>) in headless streaming mode with <code>agy</code>'s own sign-in (run <code>agy</code> in a terminal to sign in, <code>/logout</code> inside <code>agy</code> to switch accounts; permitted under <a href="https://antigravity.google/terms/">Antigravity terms, §6</a>).</li>
             <li>mugen never touches Google OAuth tokens, and unsets <code>GEMINI_API_KEY</code>, <code>GOOGLE_API_KEY</code>, <code>AGY_ADC_AUTH</code>, <code>GOOGLE_GEMINI_BASE_URL</code> and <code>GOOGLE_APPLICATION_CREDENTIALS</code> (with <code>modelProvider: ""</code>) so calls use your Antigravity subscription, not AI Studio API billing.</li>
-            <li>Summaries go to <code>gemini-4-hydrogen</code> at low (unless <code>MUGEN_COMPACTOR</code> is set). <code>agy usage</code> shows your remaining quota.</li>
+            <li>Auto summaries default to <code>haiku-5.5</code> (so summaries don't drain Antigravity's shared Gemini quota). Use <code>/compactor</code> (or <code>/summaries</code>) to pick any summary model live across vendors, including <code>gemini-2.5-flash-lite</code> / <code>gemini-3.1-flash-lite</code> on the direct Paid-Tier Gemini REST API (<code>~/.config/mugen/gemini-paid-api-key</code>). <code>agy usage</code> shows your remaining quota.</li>
             <li>agy runs the tool loop, mugen serves its tools over MCP; agy's own commands, files and pages are denied. Text only: an image is named, not sent.</li>
           </ul>
         </div>
@@ -644,7 +644,8 @@ mugen --api</pre>
             <tr><td><code>MUGEN_DIR</code></td><td><code>~/.mugen</code></td><td>The chat's data dir. Another dir is another chat, which another mugen can hold at the same time.</td></tr>
             <tr><td><code>MUGEN_WORK</code></td><td><code>~/.mugen/work</code></td><td>Where the tools run, a dir per agent.</td></tr>
             <tr><td><code>MUGEN_PICK</code></td><td><code>opus-5.5:medium:slow</code></td><td>The chat's model, effort and speed, until <code>/model</code> or <code>/effort</code>.</td></tr>
-            <tr><td><code>MUGEN_COMPACTOR</code></td><td><code>haiku-5.5:high:slow</code></td><td>The summaries' model and effort.</td></tr>
+            <tr><td><code>MUGEN_COMPACTOR</code></td><td>auto</td><td>Initial summaries' model and effort (overridden live by <code>/compactor</code>).</td></tr>
+            <tr><td><code>MUGEN_GEMINI_KEY</code></td><td><code>~/.config/mugen/gemini-paid-api-key</code></td><td>Paid-Tier Gemini Developer REST API key file for <code>gemini-*-flash-lite</code> or <code>gemini-api:ID</code> summaries (never passed to <code>agy</code>).</td></tr>
             <tr><td><code>MUGEN_JOBS</code></td><td><code>8</code> / <code>48</code></td><td>Summaries at once: 8 on Claude Code, 48 with <code>--api</code>.</td></tr>
             <tr><td><code>MUGEN_LATE</code></td><td><code>300</code></td><td>Seconds a message of yours waits before the shell command keeping mugen from reading it is cut.</td></tr>
             <tr><td><code>MUGEN_UNTAKEN</code></td><td><code>10</code></td><td>Seconds mugen waits, after a turn's end, for Claude Code to take a message it was handed; then the call ends (Claude Code's input closed) and the message is the next turn.</td></tr>

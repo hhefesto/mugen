@@ -7,6 +7,8 @@ import ./View.bend as V
 import ./Pic.bend as Pc
 import ./Code.bend as C
 import ./Codex.bend as X
+import ./Compactor.bend as Cm
+import ./GeminiApi.bend as Ga
 import ./Usage.bend as Us
 
 # Api: the Messages API by curl, as the original's Anthropic.ts and Agent.ts
@@ -29,37 +31,42 @@ import ./Usage.bend as Us
 # second of waiting takes (1000; tests make waits short), Claude Code's
 # settings (its wire, when on, the calls')
 type ap.Cfg is Data:
-  ap.Cfg{curl: String, url: String, max: U32, web: String, unit: U32, cc: C.cc.Cfg}
+  ap.Cfg{curl: String, url: String, max: U32, web: String, unit: U32, cc: C.cc.Cfg, gkey: String}
 
 def ap.cfg.curl(c: ap.Cfg) -> String:
   match c:
-    case ap.Cfg{curl, url, max, web, unit, cc}:
+    case ap.Cfg{curl, url, max, web, unit, cc, gkey}:
       curl
 
 def ap.cfg.url(c: ap.Cfg) -> String:
   match c:
-    case ap.Cfg{curl, url, max, web, unit, cc}:
+    case ap.Cfg{curl, url, max, web, unit, cc, gkey}:
       url
 
 def ap.cfg.max(c: ap.Cfg) -> U32:
   match c:
-    case ap.Cfg{curl, url, max, web, unit, cc}:
+    case ap.Cfg{curl, url, max, web, unit, cc, gkey}:
       max
 
 def ap.cfg.web(c: ap.Cfg) -> String:
   match c:
-    case ap.Cfg{curl, url, max, web, unit, cc}:
+    case ap.Cfg{curl, url, max, web, unit, cc, gkey}:
       web
 
 def ap.cfg.unit(c: ap.Cfg) -> U32:
   match c:
-    case ap.Cfg{curl, url, max, web, unit, cc}:
+    case ap.Cfg{curl, url, max, web, unit, cc, gkey}:
       unit
 
 def ap.cfg.cc(c: ap.Cfg) -> C.cc.Cfg:
   match c:
-    case ap.Cfg{curl, url, max, web, unit, cc}:
+    case ap.Cfg{curl, url, max, web, unit, cc, gkey}:
       cc
+
+def ap.cfg.gkey(c: ap.Cfg) -> String:
+  match c:
+    case ap.Cfg{curl, url, max, web, unit, cc, gkey}:
+      gkey
 
 def ap.tries() -> U32:
   8
@@ -605,10 +612,14 @@ def ap.pick.id(p: ap.Pick) -> String:
     case ap.Pick{m, e, s}:
       ap.id(m)
 
-# a Gemini model's label (gemini-4-carbon and the like): its calls run on
-# agy with agy's own sign-in (Agy.bend), whatever the chat's wire
+# a Gemini model on agy with agy's own sign-in (Agy.bend); Flash-Lite and
+# explicit `gemini-api:` labels run on the Gemini Developer REST API instead
 def ap.gemini(+label: String) -> Bool:
-  String.starts_with(label, "gemini-")
+  Cm.cm.is.agy(label)
+
+# a Gemini Developer REST API model (`gemini-*-flash-lite` or `gemini-api:ID`)
+def ap.gapi(+label: String) -> Bool:
+  Cm.cm.is.gapi(label)
 
 # an OpenAI model's label (gpt-6.3-astra and the like): its calls run on
 # codex with codex's own sign-in (Codex.bend), whatever the chat's wire
@@ -619,7 +630,7 @@ def ap.openai(+label: String) -> Bool:
 # then the speed ("xhigh slow": Claude's fast mode, OpenAI's priority
 # tier); Gemini has no slow/fast mode
 def ap.pick.pace(+p: ap.Pick) -> String:
-  Bool.pick(String, ap.gemini(ap.pick.id(p)), ap.pick.effort(p), ap.pick.effort(p) ++ " " ++ ap.pick.speed(p))
+  Bool.pick(String, Bool.or(ap.gemini(ap.pick.id(p)), ap.gapi(ap.pick.id(p))), ap.pick.effort(p), ap.pick.effort(p) ++ " " ++ ap.pick.speed(p))
 
 def ap.ask.pick(a: ap.Ask) -> ap.Pick:
   match a:
@@ -636,14 +647,46 @@ def ap.res.body(r: ap.Res) -> String:
     case ap.Res{exit, code, after, should, body, err}:
       body
 
-# one try: the body by curl, or the ask (its one message) by Claude Code
-# (by curl, its request kept, for /cache: Usage.bend; the first of its
-# call's if the body has no output of the model's yet)
-def ap.try.on(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Bool, +ctl: String, +body: String) -> IO(ap.Step):
-  match on:
-    case True{}:
+def ap.gapi.ok(o: Ga.ga.Out) -> ap.Step:
+  match o:
+    case Ga.ga.Out{True{}, +text, why}:
+      ap.Step{[J.JObj{[J.JKv{"type", J.JStr{"text"}}, J.JKv{"text", J.JStr{text}}]}], [], [ap.Entry{"mugen", text, ""}], 0, "", 0}
+    case Ga.ga.Out{False{}, text, why}:
+      ap.fail(why, 6, 0)
+
+def ap.read.gapi(r: ap.Res) -> ap.Step:
+  match r:
+    case ap.Res{+exit, +code, +after, +should, +body, +err}:
+      Bool.pick(ap.Step, U32.is_eq(exit, 78), ap.fail(Bool.pick(String, String.is_empty(err), "missing Gemini API key", err), 4, 0),
+        Bool.pick(ap.Step, Bool.not(U32.is_eq(exit, 0)), ap.fail(Bool.pick(String, String.is_empty(err), "curl exited " ++ U32.show(exit), err), 3, 0),
+          Bool.pick(ap.Step, U32.is_eq(code, 200), ap.gapi.ok(Ga.ga.parse(body)),
+            ap.fail("HTTP " ++ U32.show(code) ++ ": " ++ ap.reason(body), Bool.pick(U32, ap.passing(code, should), 3, 4), after))))
+
+def ap.send.gapi(+cfg: ap.Cfg, +id: String, +ctl: String, body: String) -> IO(ap.Res):
+  IO.bind(S.mu.Out, ap.Res, S.mu.run("sh", Ga.ga.args(ap.cfg.curl(cfg), ap.cfg.gkey(cfg), ctl, id), body, 67108864, 960000), o => IO.pure(ap.Res, ap.res(o)))
+
+def ap.try.mode(gapi: Bool, on: Bool) -> Nat:
+  match gapi on:
+    case True{} _:
+      2n
+    case False{} True{}:
+      1n
+    case False{} False{}:
+      0n
+
+# one try: direct Gemini REST API (2), CLI (1: Claude Code, agy or codex),
+# or Anthropic Messages API by curl (0)
+def ap.try.on(mode: Nat, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Bool, +ctl: String, +body: String) -> IO(ap.Step):
+  match mode:
+    case 2n:
+      +gbody = Ga.ga.body(id, ap.pick.effort(ap.ask.pick(a)), ap.cfg.max(cfg), ap.ask.system(a), ap.ask.blocks(a))
+      do IO<ap.Step>:
+        +r : ap.Res <- ap.send.gapi(cfg, id, ctl, gbody)
+        Unit <- Us.us.keep.gapi(C.cc.cfg.run(ap.cfg.cc(cfg)), ctl, Cm.cm.gapi.id(id), ap.res.body(r))
+        return ap.read.gapi(r)
+    case 1n:
       IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(ap.cfg.cc(cfg), id, o)))
-    case False{}:
+    case _:
       do IO<ap.Step>:
         +r : ap.Res <- ap.send(cfg, id, fast, ctl, body)
         Unit <- Us.us.keep.api(C.cc.cfg.run(ap.cfg.cc(cfg)), ctl, id, Bool.not(String.contains(body, "\"role\":\"assistant\"")), ap.res.body(r))
@@ -664,7 +707,7 @@ def ap.step.go(n: Nat, v: Nat, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Boo
         ap.step.go(f, Bool.pick(Nat, st, 3n, 4n), cfg, a, id, fast, body, notes, ctl, k, s)
     case 1n+f 4n:
       do IO<ap.Step>:
-        +s2 : ap.Step <- ap.try.on(C.cc.on(ap.cfg.cc(cfg)), cfg, a, id, fast, ctl, body)
+        +s2 : ap.Step <- ap.try.on(ap.try.mode(ap.gapi(id), C.cc.on(ap.cfg.cc(cfg))), cfg, a, id, fast, ctl, body)
         st : Bool <- ap.stopped(ctl)
         ap.step.go(f, Bool.pick(Nat, st, 3n, Bool.pick(Nat, ap.final(s2, k), 1n, 2n)), cfg, a, id, fast, body, notes, ctl, k, s2)
     case 1n+f 1n:
@@ -692,15 +735,15 @@ def ap.body.if(on: Bool, +cfg: ap.Cfg, +a: ap.Ask, its: List<&2, ap.Item>) -> St
 # own sign-in (cc.cdx); else c's
 def ap.cfg.on(gem: Bool, c: ap.Cfg) -> ap.Cfg:
   match gem c:
-    case True{} ap.Cfg{curl, url, max, web, unit, cc}:
-      ap.Cfg{curl, url, max, web, unit, C.cc.gem(cc)}
+    case True{} ap.Cfg{curl, url, max, web, unit, cc, gkey}:
+      ap.Cfg{curl, url, max, web, unit, C.cc.gem(cc), gkey}
     case False{} x:
       x
 
 def ap.cfg.cx(openai: Bool, c: ap.Cfg) -> ap.Cfg:
   match openai c:
-    case True{} ap.Cfg{curl, url, max, web, unit, cc}:
-      ap.Cfg{curl, url, max, web, unit, C.cc.cdx(cc)}
+    case True{} ap.Cfg{curl, url, max, web, unit, cc, gkey}:
+      ap.Cfg{curl, url, max, web, unit, C.cc.cdx(cc), gkey}
     case False{} x:
       x
 
@@ -708,8 +751,9 @@ def ap.cfg.for(c: ap.Cfg, +p: ap.Pick) -> ap.Cfg:
   ap.cfg.cx(ap.openai(ap.pick.id(p)), ap.cfg.on(ap.gemini(ap.pick.id(p)), c))
 
 # a step of a call: its body sent, as often as busy calls for; on a Gemini
-# model, on agy with its own sign-in (ap.cfg.for)
+# model, on agy with its own sign-in (ap.cfg.for), or direct Gemini REST API
 def ap.step(cfg0: ap.Cfg, +a: ap.Ask, its: List<&2, ap.Item>, +notes: Chan(String), +ctl: String) -> IO(ap.Step):
   +p = ap.ask.pick(a)
   +cfg = ap.cfg.for(cfg0, p)
-  ap.step.go(Nat.add(Nat.mul(U32.to_nat(ap.tries()), 4n), 4n), 0n, cfg, a, ap.pick.id(p), ap.fast(p), ap.body.if(C.cc.on(ap.cfg.cc(cfg)), cfg, a, its), notes, ctl, 1, ap.fail(ap.busy.text(), 3, 0))
+  +id = ap.pick.id(p)
+  ap.step.go(Nat.add(Nat.mul(U32.to_nat(ap.tries()), 4n), 4n), 0n, cfg, a, id, ap.fast(p), ap.body.if(Bool.or(ap.gapi(id), C.cc.on(ap.cfg.cc(cfg))), cfg, a, its), notes, ctl, 1, ap.fail(ap.busy.text(), 3, 0))

@@ -34,7 +34,7 @@ def me.seen.high() -> U32:
 # What view.json keeps besides the views: the chat's model pick, the user's
 # goal, the work that ran.
 type me.Kept is Data:
-  me.Kept{pick: J.Json, goal: Maybe<&2, String>, work: List<&2, String>}
+  me.Kept{pick: J.Json, compactor: J.Json, goal: Maybe<&2, String>, work: List<&2, String>}
 
 # how far each log is indexed
 type me.Ends is Data:
@@ -113,17 +113,22 @@ def me.with.kept(m: me.Mem, k2: me.Kept) -> me.Mem:
 
 def me.kept.goal(k: me.Kept) -> Maybe<&2, String>:
   match k:
-    case me.Kept{p, g, w}:
+    case me.Kept{p, c, g, w}:
       g
 
 def me.kept.pick(k: me.Kept) -> J.Json:
   match k:
-    case me.Kept{p, g, w}:
+    case me.Kept{p, c, g, w}:
       p
+
+def me.kept.compactor(k: me.Kept) -> J.Json:
+  match k:
+    case me.Kept{p, c, g, w}:
+      c
 
 def me.kept.work(k: me.Kept) -> List<&2, String>:
   match k:
-    case me.Kept{p, g, w}:
+    case me.Kept{p, c, g, w}:
       w
 
 # Ready queues ----------------------------------------------------------------
@@ -438,15 +443,25 @@ def me.end.json(e: St.st.End) -> J.Json:
     case St.st.End{d, a}:
       J.JArr{[J.js.u32(d), J.js.u32(a)]}
 
+def me.opt.comp(c: J.Json) -> List<&2, J.JKv>:
+  match c:
+    case J.JNull{}:
+      []
+    case x:
+      [J.JKv{"compactor", x}]
+
 # view.json as the original writes it, but "main" and "tree" [0, 0]: mugen's
 # indexes are its own, so the original makes its own anew on load
 def me.view.json(v: V.vw.V, s: V.vw.V, k: me.Kept) -> String:
   match v s k:
-    case V.vw.V{vp, vs, vb, vh} V.vw.V{sp, ss, sb, sh} me.Kept{pick, goal, work}:
-      J.js.write(J.JObj{[J.JKv{"parts", J.JArr{me.parts.json(vp)}}, J.JKv{"batch", J.JBool{vb}},
-        J.JKv{"seen", J.JObj{[J.JKv{"parts", J.JArr{me.parts.json(sp)}}, J.JKv{"batch", J.JBool{sb}}]}},
-        J.JKv{"pick", pick}, J.JKv{"goal", me.goal.json(goal)}, J.JKv{"work", J.JArr{me.strs.json(work)}},
-        J.JKv{"main", J.JArr{[J.js.u32(0), J.js.u32(0)]}}, J.JKv{"tree", J.JArr{[J.js.u32(0), J.js.u32(0)]}}]})
+    case V.vw.V{vp, vs, vb, vh} V.vw.V{sp, ss, sb, sh} me.Kept{pick, comp, goal, work}:
+      J.js.write(J.JObj{List.concat(&2, J.JKv, [
+        [J.JKv{"parts", J.JArr{me.parts.json(vp)}}, J.JKv{"batch", J.JBool{vb}},
+         J.JKv{"seen", J.JObj{[J.JKv{"parts", J.JArr{me.parts.json(sp)}}, J.JKv{"batch", J.JBool{sb}}]}},
+         J.JKv{"pick", pick}],
+        me.opt.comp(comp),
+        [J.JKv{"goal", me.goal.json(goal)}, J.JKv{"work", J.JArr{me.strs.json(work)}},
+         J.JKv{"main", J.JArr{[J.js.u32(0), J.js.u32(0)]}}, J.JKv{"tree", J.JArr{[J.js.u32(0), J.js.u32(0)]}}]])})
 
 def me.idx.json(e: me.Ends) -> String:
   match e:
@@ -779,9 +794,9 @@ def me.strs.of(xs: List<&2, J.Json>) -> List<&2, String>:
 def me.kept.of(s: Maybe<&2, J.Json>) -> me.Kept:
   match s:
     case Some{+j}:
-      me.Kept{Maybe.default(&2, J.Json, J.js.field(j, "pick"), J.JNull{}), J.js.str(j, "goal"), me.strs.of(J.js.arr(j, "work"))}
+      me.Kept{Maybe.default(&2, J.Json, J.js.field(j, "pick"), J.JNull{}), Maybe.default(&2, J.Json, J.js.field(j, "compactor"), J.JNull{}), J.js.str(j, "goal"), me.strs.of(J.js.arr(j, "work"))}
     case None{}:
-      me.Kept{J.JNull{}, None{}, []}
+      me.Kept{J.JNull{}, J.JNull{}, None{}, []}
 
 def me.end.of(+j: Maybe<&2, J.Json>) -> St.st.End:
   match j:

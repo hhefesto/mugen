@@ -145,5 +145,40 @@ scenario build.empty "$BUILD" "[{\"body\": $(msg end_turn '[{"type": "text", "te
 scenario build.refused "$BUILD" "[{\"body\": $(msg refusal '[]')}]" '
   .got.line == "user: hello there"'
 
+# Gemini Developer REST API (GeminiApi.bend): Paid-Tier API key file, no agy OAuth
+GKEY="$WORK/gkey"
+printf 'test-gemini-key\n' > "$GKEY"
+gmsg() { printf '{"candidates":[{"content":{"role":"model","parts":%s},"finishReason":"%s"}],"usageMetadata":{"promptTokenCount":120,"cachedContentTokenCount":90}}' "$2" "$1"; }
+G25=$(jq -nc --arg k "$GKEY" '{"mode":"step","model":"gemini-2.5-flash-lite","effort":"low","system":"sys","gkey":$k,"blocks":[["<chat>\n0+1|a\n</chat>",true],["<input>\nhi\n</input>",false]]}')
+G31=$(jq -nc --arg k "$GKEY" '{"mode":"step","model":"gemini-3.1-flash-lite","effort":"medium","system":"sys","gkey":$k,"blocks":[["hi",false]]}')
+GPRE=$(jq -nc --arg k "$GKEY" '{"mode":"step","model":"gemini-api:gemini-4-hydrogen","effort":"low","system":"sys","gkey":$k,"blocks":[["hi",false]]}')
+GNOKEY=$(jq -nc '{"mode":"step","model":"gemini-2.5-flash-lite","effort":"low","system":"sys","gkey":"/nonexistent/gemini-key","blocks":[["hi",false]]}')
+
+# 2.5 Flash-Lite: thinkingBudget, thought parts skipped, key via --variable (never in argv)
+scenario gapi.25 "$G25" "[{\"body\": $(gmsg STOP '[{"thought":true,"text":"secret thought"},{"text":"summary line"}]')}]" '
+  .got.stop == 0 and .got.entries == [["mugen", "summary line", ""]]
+  and .sent[0].body.generationConfig.thinkingConfig.thinkingBudget == 0
+  and .sent[0].body.generationConfig.thinkingConfig.thinkingLevel == null
+  and (.sent[0].argv | last | endswith("/gemini-2.5-flash-lite:generateContent"))
+  and ((.sent[0].argv | join(" ")) | contains("test-gemini-key") | not)'
+# 3.1 Flash-Lite: thinkingLevel
+scenario gapi.31 "$G31" "[{\"body\": $(gmsg STOP '[{"text":"ok 3.1"}]')}]" '
+  .got.stop == 0 and .got.entries == [["mugen", "ok 3.1", ""]]
+  and .sent[0].body.generationConfig.thinkingConfig.thinkingLevel == "medium"
+  and (.sent[0].argv | last | endswith("/gemini-3.1-flash-lite:generateContent"))'
+# gemini-api: prefix stripped in endpoint
+scenario gapi.prefix "$GPRE" "[{\"body\": $(gmsg STOP '[{"text":"ok pre"}]')}]" '
+  .got.stop == 0 and .got.entries == [["mugen", "ok pre", ""]]
+  and (.sent[0].argv | last | endswith("/gemini-4-hydrogen:generateContent"))'
+# missing key file: stop 4 (down, not model refusal), no curl call made
+scenario gapi.nokey "$GNOKEY" '[{}]' '
+  .got.stop == 4 and (.got.why | contains("no Gemini API key")) and (.sent | length) == 0'
+# 429 retries and succeeds
+scenario gapi.429 "$G25" "[{\"code\": 429, \"body\": {\"error\":{\"message\":\"rate\"}}}, {\"body\": $(gmsg STOP '[{"text":"recovered"}]')}]" '
+  .got.stop == 0 and .got.entries == [["mugen", "recovered", ""]] and (.sent | length) == 2'
+# safety block: stop 6 with reason
+scenario gapi.blocked "$G25" '[{"body": {"candidates": [], "promptFeedback": {"blockReason": "SAFETY"}}}]' '
+  .got.stop == 6 and .got.why == "blocked: SAFETY"'
+
 echo "apicheck: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

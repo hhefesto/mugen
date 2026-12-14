@@ -1,7 +1,8 @@
 #!/bin/sh
 # /model alone prompts the list; replying 4 selects gemini-4-carbon (fitting
-# xhigh -> high) and switches summaries to gemini-4-hydrogen on agy's own
-# sign-in, unaffected by a rejected Claude 5-hour limit in run/limits.json.
+# xhigh -> high) on agy's own sign-in (unaffected by a rejected Claude 5-hour
+# limit in run/limits.json), while auto summaries stay on haiku-5.5 instead
+# of burning Antigravity's shared quota on gemini-4-hydrogen.
 mkdir -p "$MUGEN_DIR/run"
 printf '%s\n' '{"at":1,"info":{"status":"rejected","resetsAt":4102444800,"rateLimitType":"five_hour"}}' > "$MUGEN_DIR/run/limits.json"
 

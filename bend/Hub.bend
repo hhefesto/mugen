@@ -29,6 +29,7 @@ import ./Remind.bend as Rd
 import ./Usage.bend as Us
 import ./Meta.bend as Mt
 import ./Codex.bend as Cx
+import ./Compactor.bend as Cm
 
 # Hub: the chat (the original's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -448,33 +449,58 @@ def hb.on.oai(+s: hb.S) -> Bool:
 def hb.on.ext(+s: hb.S) -> Bool:
   Bool.or(hb.on.gem(s), hb.on.oai(s))
 
-# whose a model is: 1 Gemini's, 2 OpenAI's, 0 Claude's
+# whose a model is: 0 Claude, 1 Gemini (agy), 2 OpenAI (codex), 3 Gemini REST API
 def hb.stack(+id: String) -> Nat:
-  Bool.pick(Nat, A.ap.gemini(id), 1n, Bool.pick(Nat, A.ap.openai(id), 2n, 0n))
+  Cm.cm.wire(id)
 
-# the summaries' model beside a model of each (k: hb.stack): the light one
-# of its own, so a chat on one vendor asks nothing of another (OpenAI's:
-# Codex.bend cx.light)
-def hb.compactor.auto(k: Nat) -> A.ap.Pick:
-  match k:
-    case 1n:
-      A.ap.Pick{"gemini-4-hydrogen", "low", "slow"}
-    case 2n:
-      A.ap.Pick{Cx.cx.light(), Cx.cx.light.effort(), "slow"}
-    case _:
-      A.ap.Pick{"haiku-5.5", "high", "slow"}
+def hb.to.cm(p: A.ap.Pick) -> Cm.cm.Pick:
+  match p:
+    case A.ap.Pick{m, e, sp}:
+      Cm.cm.Pick{m, e, sp}
 
-def hb.compactor.of(m: Maybe<&2, A.ap.Pick>, k: Nat) -> A.ap.Pick:
+def hb.from.cm(p: Cm.cm.Pick) -> A.ap.Pick:
+  match p:
+    case Cm.cm.Pick{m, e, sp}:
+      A.ap.Pick{m, e, sp}
+
+def hb.env.cm(m: Maybe<&2, A.ap.Pick>) -> Maybe<&2, Cm.cm.Pick>:
   match m:
-    case Some{cp}:
-      cp
+    case Some{p}:
+      Some{hb.to.cm(p)}
     case None{}:
-      hb.compactor.auto(k)
+      None{}
 
-# the compactor in force now: MUGEN_COMPACTOR's when set, else the vendor's
-# (haiku-5.5 on Claude, gemini-4-hydrogen on Gemini, gpt-6-luna on OpenAI)
+def hb.comp.choice.of(au: Maybe<&2, Bool>, mo: Maybe<&2, String>, +j: J.Json) -> Cm.cm.Choice:
+  match au mo:
+    case Some{True{}} _:
+      Cm.cm.Auto{}
+    case _ Some{+m}:
+      +e = Maybe.default(&2, String, J.js.str(j, "effort"), Cm.cm.default.effort(m))
+      +sp = Maybe.default(&2, String, J.js.str(j, "speed"), "slow")
+      Cm.cm.Set{Cm.cm.Pick{m, Em.em.effort.fit(m, e), sp}}
+    case _ _:
+      Cm.cm.Unset{}
+
+def hb.comp.choice(+s: hb.S) -> Cm.cm.Choice:
+  +j = M.me.kept.compactor(M.me.kept(hb.mem(s)))
+  hb.comp.choice.of(J.js.bool(j, "auto"), J.js.str(j, "model"), j)
+
+def hb.comp.pinned.of(ch: Cm.cm.Choice, env: Maybe<&2, A.ap.Pick>) -> Bool:
+  match ch:
+    case Cm.cm.Set{p}:
+      True{}
+    case Cm.cm.Auto{}:
+      False{}
+    case Cm.cm.Unset{}:
+      Maybe.is_some(&2, A.ap.Pick, env)
+
+def hb.comp.pinned(+s: hb.S) -> Bool:
+  hb.comp.pinned.of(hb.comp.choice(s), hb.cfg.compactor(hb.cfg(s)))
+
+# the compactor in force now: live /compactor Set > /compactor auto >
+# MUGEN_COMPACTOR env > vendor auto (Compactor.bend cm.resolve)
 def hb.compactor(+s: hb.S) -> A.ap.Pick:
-  hb.compactor.of(hb.cfg.compactor(hb.cfg(s)), hb.stack(A.ap.pick.id(hb.pick(s))))
+  hb.from.cm(Cm.cm.resolve(hb.comp.choice(s), hb.env.cm(hb.cfg.compactor(hb.cfg(s))), hb.stack(A.ap.pick.id(hb.pick(s)))))
 
 def hb.cfg.tty(c: hb.Cfg) -> Bool:
   match c:
@@ -1258,8 +1284,8 @@ def hb.ended(+s: hb.S, +ok: Bool, +text: String, +left: U32) -> IO(hb.S):
 
 def hb.kept.goal(k: M.me.Kept, g: Maybe<&2, String>) -> M.me.Kept:
   match k:
-    case M.me.Kept{p, o, w}:
-      M.me.Kept{p, g, w}
+    case M.me.Kept{p, c, o, w}:
+      M.me.Kept{p, c, g, w}
 
 def hb.goal.is(m: Maybe<&2, String>, +goal: String) -> Bool:
   match m:
@@ -1328,13 +1354,18 @@ def hb.checked(+s: hb.S, +goal: String, +ok: Bool, +text: String) -> IO(hb.S):
 
 def hb.kept.work(k: M.me.Kept, w2: List<&2, String>) -> M.me.Kept:
   match k:
-    case M.me.Kept{p, g, w}:
-      M.me.Kept{p, g, w2}
+    case M.me.Kept{p, c, g, w}:
+      M.me.Kept{p, c, g, w2}
 
 def hb.kept.pick(k: M.me.Kept, p2: J.Json) -> M.me.Kept:
   match k:
-    case M.me.Kept{p, g, w}:
-      M.me.Kept{p2, g, w}
+    case M.me.Kept{p, c, g, w}:
+      M.me.Kept{p2, c, g, w}
+
+def hb.kept.compactor(k: M.me.Kept, c2: J.Json) -> M.me.Kept:
+  match k:
+    case M.me.Kept{p, c, g, w}:
+      M.me.Kept{p, c2, g, w}
 
 # Agents -----------------------------------------------------------------------------
 
@@ -2176,7 +2207,8 @@ def hb.cmd.code(+w: String) -> Nat:
       Bool.pick(Nat, String.eq(w, "/effort"), 7n, Bool.pick(Nat, String.eq(w, "/status"), 8n, Bool.pick(Nat, String.eq(w, "/export"), 10n,
         Bool.pick(Nat, String.eq(w, "/tree"), 11n, Bool.pick(Nat, String.eq(w, "/plan"), 12n, Bool.pick(Nat, String.eq(w, "/auto"), 13n, Bool.pick(Nat, String.eq(w, "/now"), 14n,
           Bool.pick(Nat, String.eq(w, "/back"), 15n, Bool.pick(Nat, String.eq(w, "/login"), 17n, Bool.pick(Nat, String.eq(w, "/restart"), 18n, Bool.pick(Nat, String.eq(w, "/ana"), 19n, Bool.pick(Nat, String.eq(w, "/version"), 20n,
-            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.eq(w, "/yes"), 26n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n)))))))))))))))))))))))))
+            Bool.pick(Nat, String.eq(w, "/speed"), 21n, Bool.pick(Nat, String.eq(w, "/remind"), 22n, Bool.pick(Nat, String.eq(w, "/fresh"), 23n, Bool.pick(Nat, String.eq(w, "/cache"), 24n, Bool.pick(Nat, String.eq(w, "/meta"), 25n, Bool.pick(Nat, String.eq(w, "/yes"), 26n,
+              Bool.pick(Nat, Bool.or(String.eq(w, "/compactor"), String.eq(w, "/summaries")), 27n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))))))
 
 # /yes [MORE]: the user's go-ahead, said as their message (the user, 12-12:
 # "I want a mugen command '/yes' that tells the working model 'Yes and use
@@ -2193,7 +2225,10 @@ def hb.yes.text(+rest: String) -> String:
 # kept on one wire was not taken on another: now every pick runs on its
 # model's own, so any pick kept is taken)
 def hb.vendor(+p: A.ap.Pick) -> String:
-  Bool.pick(String, A.ap.gemini(A.ap.pick.id(p)), "gemini-agy", Bool.pick(String, A.ap.openai(A.ap.pick.id(p)), "openai-codex", "claude-api"))
+  +id = A.ap.pick.id(p)
+  Bool.pick(String, A.ap.gapi(id), "gemini-api",
+    Bool.pick(String, A.ap.gemini(id), "gemini-agy",
+      Bool.pick(String, A.ap.openai(id), "openai-codex", "claude-api")))
 
 # agy's program (Code.bend cc.Cfg)
 def hb.agy.prog(+s: hb.S) -> String:
@@ -2204,7 +2239,7 @@ def hb.agy.prog(+s: hb.S) -> String:
 def hb.agy.said(o: S.mu.Out, +prog: String, +sum: String) -> String:
   match o:
     case S.mu.Out{+st, out, err}:
-      Bool.pick(String, U32.is_eq(st, 0), " (Gemini, summaries on " ++ sum ++ ", on agy with its own sign-in)",
+      Bool.pick(String, U32.is_eq(st, 0), " (Gemini on agy with its own sign-in; summaries on " ++ sum ++ ")",
         Bool.pick(String, U32.is_eq(st, 127), "; but there is no " ++ prog ++ " to run: a Gemini model runs on Google's Antigravity CLI (MUGEN_AGY names it)",
           "; but agy is not signed in: run `" ++ prog ++ "` in a terminal to sign in with your Google account (a Gemini model runs on agy's own sign-in)"))
 
@@ -2235,7 +2270,7 @@ def hb.pick.json(+vendor: String, p: A.ap.Pick) -> J.Json:
 def hb.pick.label(p: A.ap.Pick) -> String:
   match p:
     case A.ap.Pick{+m, +e, +sp}:
-      Bool.pick(String, A.ap.gemini(A.ap.id(m)), m ++ ":" ++ e, m ++ ":" ++ e ++ ":" ++ sp)
+      Bool.pick(String, Bool.or(A.ap.gemini(A.ap.id(m)), A.ap.gapi(A.ap.id(m))), m ++ ":" ++ e, m ++ ":" ++ e ++ ":" ++ sp)
 
 def hb.stop.compactions(stop: Bool, +dir: String) -> IO(Unit):
   match stop:
@@ -2244,15 +2279,53 @@ def hb.stop.compactions(stop: Bool, +dir: String) -> IO(Unit):
     case False{}:
       IO.pure(Unit, Unit{})
 
+def hb.comp.warn.cdx(o: S.mu.Out, +sum: String) -> String:
+  match o:
+    case S.mu.Out{+st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), "",
+        "; summaries on " ++ sum ++ " need `codex login` (or `/compactor haiku-5.5` / `/compactor gemini-2.5-flash-lite`)")
+
+def hb.comp.warn.gapi(o: S.mu.Out, +sum: String, +gkey: String) -> String:
+  match o:
+    case S.mu.Out{+st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), "",
+        "; summaries on " ++ sum ++ " need a Paid-Tier Gemini API key at " ++ gkey)
+
+# warn if the compactor's vendor differs from the chat's and isn't ready
+def hb.comp.warn(same: Bool, ck: Nat, +s: hb.S, +sum: String) -> IO(String):
+  match same ck:
+    case True{} _:
+      IO.pure(String, "")
+    case False{} 2n:
+      +prog = Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "command -v \"$0\" > /dev/null 2>&1 || exit 127; \"$0\" login status > /dev/null 2>&1", prog], "", 4096, 15000), o => IO.pure(String, hb.comp.warn.cdx(o, sum)))
+    case False{} 3n:
+      +gkey = A.ap.cfg.gkey(hb.cfg.api(hb.cfg(s)))
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "[ -s \"$0\" ]", gkey], "", 4096, 5000), o => IO.pure(String, hb.comp.warn.gapi(o, sum, gkey)))
+    case _ _:
+      IO.pure(String, "")
+
+def hb.set.pick.go(gapi: Bool, +s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
+  match gapi:
+    case True{}:
+      hb.tell.user(s, hb.pick.model(p) ++ " runs on the Gemini Developer REST API for /compactor summaries only (no tool calling); use /compactor " ++ hb.pick.model(p))
+    case False{}:
+      +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(p), p)))
+      +s1 = hb.with.pick(hb.with.mem(s, m), p)
+      +cp0 = hb.compactor(s)
+      +cp1 = hb.compactor(s1)
+      +changed = Cm.cm.changed(hb.to.cm(cp0), hb.to.cm(cp1))
+      +chatk = hb.stack(A.ap.pick.id(p))
+      +compk = hb.stack(A.ap.pick.id(cp1))
+      do IO<hb.S>:
+        Unit <- M.me.save(m)
+        Unit <- hb.stop.compactions(changed, hb.dir(s1))
+        note : String <- hb.key.note(chatk, hb.agy.prog(s1), hb.pick.model(cp1), Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s1)))))
+        warn : String <- hb.comp.warn(Nat.is_eq(chatk, compk), compk, s1, hb.pick.model(cp1))
+        hb.tell.user(s1, "the chat now runs on " ++ hb.pick.label(p) ++ note ++ warn)
+
 def hb.set.pick(+s: hb.S, +p: A.ap.Pick) -> IO(hb.S):
-  +m = M.me.with.kept(hb.mem(s), hb.kept.pick(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(p), p)))
-  +s1 = hb.with.pick(hb.with.mem(s, m), p)
-  +changed = Bool.not(String.eq(hb.vendor(hb.compactor(s)), hb.vendor(hb.compactor(s1))))
-  do IO<hb.S>:
-    Unit <- M.me.save(m)
-    Unit <- hb.stop.compactions(changed, hb.dir(s1))
-    note : String <- hb.key.note(hb.stack(A.ap.pick.id(p)), hb.agy.prog(s1), hb.pick.model(hb.compactor(s1)), Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s1)))))
-    hb.tell.user(s1, "the chat now runs on " ++ hb.pick.label(p) ++ note)
+  hb.set.pick.go(A.ap.gapi(A.ap.pick.id(p)), s, p)
 
 def hb.set.goal(+s: hb.S, g: Maybe<&2, String>) -> IO(hb.S):
   +m = M.me.with.kept(hb.mem(s), hb.kept.goal(M.me.kept(hb.mem(s)), g))
@@ -2390,7 +2463,7 @@ def hb.status.lines(+s: hb.S, +lim: String) -> String:
   hb.row(s, "account", hb.acct(s))
     ++ hb.row(s, "limits", lim)
     ++ hb.row(s, "chat", U32.show(M.me.count(m)) ++ " messages · view " ++ U32.show(U32.div(M.me.v.size(M.me.view(m)), 1000)) ++ " KB, " ++ U32.show(hb.left(s)) ++ "% left before it folds · " ++ U32.show(M.me.nbusy(m)) ++ " summarizing")
-    ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ spd ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ ")")
+    ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ spd ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ Bool.pick(String, hb.comp.pinned(s), ", pinned", "") ++ ")")
     ++ hb.row(s, "mode", Bool.pick(String, hb.plan(s), hb.paint(hb.tty(s), "33", "plan") ++ ": mugen reads and proposes; /auto lets it act", hb.paint(hb.tty(s), "32", "auto") ++ ": mugen runs its tools as it needs them; /plan to plan first"))
     ++ hb.row(s, "work dir", hb.workdir(s))
     ++ hb.row(s, "goal", hb.goal.text(hb.goal(s)))
@@ -2447,8 +2520,137 @@ def hb.model.menu(+s: hb.S) -> String:
     ++ "\nType 1-" ++ Nat.show(List.length(&2, Em.em.Md, Em.em.models())) ++ " (or /model NAME) to switch; anything else cancels."
 
 def hb.model.prompt(+s: hb.S, id: Nat) -> IO(hb.S):
-  +s1 = hb.with.pick.ask(s, id)
+  +s1 = hb.with.pick.ask(s, Nat.mul(id, 2n))
   IO.bind(Unit, hb.S, hb.info(s1, hb.model.menu(s1)), u => IO.pure(hb.S, s1))
+
+def hb.comp.split(gapi: Bool, +s: String) -> String & List<&2, String>:
+  match gapi:
+    case True{}:
+      ("gemini-api:", L.tl.split(String.drop(s, 11n), ":"))
+    case False{}:
+      ("", L.tl.split(s, ":"))
+
+def hb.comp.part(+ps: List<&2, String>, +k: Nat, +d: String) -> String:
+  +x = Maybe.default(&2, String, List.get(&2, String, ps, k), "")
+  Bool.pick(String, String.is_empty(x), d, x)
+
+def hb.comp.parse.from(parts: String & List<&2, String>) -> A.ap.Pick:
+  match parts:
+    case (+pre, +ps):
+      +m0 = hb.comp.part(ps, 0n, "haiku-5.5")
+      +m = Bool.pick(String, String.is_empty(pre), m0, pre ++ m0)
+      +e0 = hb.comp.part(ps, 1n, Cm.cm.default.effort(m))
+      A.ap.Pick{m, Em.em.effort.fit(m, e0), hb.comp.part(ps, 2n, "slow")}
+
+def hb.comp.parse(+s: String) -> A.ap.Pick:
+  hb.comp.parse.from(hb.comp.split(Cm.cm.is.gapi.prefix(s), s))
+
+def hb.comp.agy.said(o: S.mu.Out, +prog: String) -> String:
+  match o:
+    case S.mu.Out{+st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), " (Gemini on agy sign-in; shares Gemini quota)",
+        Bool.pick(String, U32.is_eq(st, 127), "; but there is no " ++ prog ++ " to run",
+          "; but agy is not signed in: run `" ++ prog ++ "` in a terminal"))
+
+def hb.comp.cdx.said(o: S.mu.Out, +prog: String) -> String:
+  match o:
+    case S.mu.Out{+st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), " (OpenAI on codex sign-in)",
+        Bool.pick(String, U32.is_eq(st, 127), "; but there is no " ++ prog ++ " to run",
+          "; but codex is not signed in: run `" ++ prog ++ " login` in a terminal"))
+
+def hb.comp.gapi.said(o: S.mu.Out, +path: String) -> String:
+  match o:
+    case S.mu.Out{+st, out, err}:
+      Bool.pick(String, U32.is_eq(st, 0), " (Gemini Developer REST API, key in " ++ path ++ "; Paid Tier required, billing not verified)",
+        "; but no Gemini API key at " ++ path ++ " (put a Paid Tier key there or set MUGEN_GEMINI_KEY)")
+
+def hb.comp.note(k: Nat, +s: hb.S) -> IO(String):
+  match k:
+    case 1n:
+      +agy = hb.agy.prog(s)
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "command -v \"$0\" > /dev/null 2>&1 || exit 127; env -u GEMINI_API_KEY -u GOOGLE_API_KEY -u AGY_ADC_AUTH -u GOOGLE_GEMINI_BASE_URL -u GOOGLE_APPLICATION_CREDENTIALS \"$0\" usage --json > /dev/null 2>&1", agy], "", 4096, 15000), o => IO.pure(String, hb.comp.agy.said(o, agy)))
+    case 2n:
+      +cdx = Cc.cc.cfg.codex(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s))))
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "command -v \"$0\" > /dev/null 2>&1 || exit 127; \"$0\" login status > /dev/null 2>&1", cdx], "", 4096, 15000), o => IO.pure(String, hb.comp.cdx.said(o, cdx)))
+    case 3n:
+      +gkey = A.ap.cfg.gkey(hb.cfg.api(hb.cfg(s)))
+      +shown = hb.tilde(hb.cfg.home(hb.cfg(s)), gkey)
+      IO.bind(S.mu.Out, String, S.mu.run("sh", ["-c", "[ -s \"$0\" ]", gkey], "", 4096, 5000), o => IO.pure(String, hb.comp.gapi.said(o, shown)))
+    case _:
+      IO.pure(String, Bool.pick(String, hb.on.cc(s), " (Claude Code)", " (Anthropic API)"))
+
+def hb.comp.rows(ms: List<&2, Em.em.Md>, +cur: String, +i: Nat) -> List<&2, String>:
+  match ms:
+    case []:
+      []
+    case +m <> rest:
+      +id = Em.em.md.id(m)
+      +pad = T.tx.repeat(" ", Nat.sub(23n, U32.to_nat(U32.min(22, U32.from_nat(String.length(id))))))
+      +mark = Bool.pick(String, String.eq(id, cur), " \u{2713}", "")
+      (Bool.pick(String, Nat.is_lt(i, 10n), "  ", " ") ++ Nat.show(i) ++ ". " ++ id ++ pad ++ Em.em.md.desc(m) ++ mark) <> hb.comp.rows(rest, cur, Nat.add(i, 1n))
+
+def hb.comp.menu(+s: hb.S) -> String:
+  +cp = hb.compactor(s)
+  +mode = Bool.pick(String, hb.comp.pinned(s), "pinned", "auto")
+  +cur = Bool.pick(String, hb.comp.pinned(s), hb.pick.model(cp), "auto")
+  "Choose a summary model (now " ++ hb.pick.label(cp) ++ ", " ++ mode ++ "):\n"
+    ++ T.tx.join(hb.comp.rows(Em.em.compactors(), cur, 1n), "\n")
+    ++ "\nType 1-" ++ Nat.show(List.length(&2, Em.em.Md, Em.em.compactors())) ++ " (or /compactor NAME[:EFFORT] or /compactor auto) to switch; anything else cancels."
+
+def hb.comp.prompt(+s: hb.S, id: Nat) -> IO(hb.S):
+  +s1 = hb.with.pick.ask(s, Nat.add(Nat.mul(id, 2n), 1n))
+  IO.bind(Unit, hb.S, hb.info(s1, hb.comp.menu(s1)), u => IO.pure(hb.S, s1))
+
+def hb.set.comp.go(auto: Bool, +s: hb.S, +arg: String) -> IO(hb.S):
+  match auto:
+    case True{}:
+      +j = {J.JObj{[J.JKv{"auto", J.JBool{True{}}}]} : J.Json}
+      +m = M.me.with.kept(hb.mem(s), hb.kept.compactor(M.me.kept(hb.mem(s)), j))
+      +s1 = hb.with.mem(s, m)
+      +cp0 = hb.compactor(s)
+      +cp1 = hb.compactor(s1)
+      +changed = Cm.cm.changed(hb.to.cm(cp0), hb.to.cm(cp1))
+      do IO<hb.S>:
+        Unit <- M.me.save(m)
+        Unit <- hb.stop.compactions(changed, hb.dir(s1))
+        note : String <- hb.comp.note(hb.stack(A.ap.pick.id(cp1)), s1)
+        hb.tell.user(s1, "summaries now follow the chat's vendor: " ++ hb.pick.label(cp1) ++ note)
+    case False{}:
+      +cp = hb.comp.parse(arg)
+      +m = M.me.with.kept(hb.mem(s), hb.kept.compactor(M.me.kept(hb.mem(s)), hb.pick.json(hb.vendor(cp), cp)))
+      +s1 = hb.with.mem(s, m)
+      +cp0 = hb.compactor(s)
+      +changed = Cm.cm.changed(hb.to.cm(cp0), hb.to.cm(cp))
+      do IO<hb.S>:
+        Unit <- M.me.save(m)
+        Unit <- hb.stop.compactions(changed, hb.dir(s1))
+        note : String <- hb.comp.note(hb.stack(A.ap.pick.id(cp)), s1)
+        hb.tell.user(s1, "summaries now run on " ++ hb.pick.label(cp) ++ note)
+
+# A missing key must not replace a working compactor. Check the file only.
+def hb.comp.ready(o: S.mu.Out, +s: hb.S, +arg: String, +path: String) -> IO(hb.S):
+  match o:
+    case S.mu.Out{0, out, err}:
+      hb.set.comp.go(False{}, s, arg)
+    case _:
+      hb.tell.user(s, "summaries unchanged: put a Paid Tier Gemini API key in " ++ path ++ " or set MUGEN_GEMINI_KEY to its file")
+
+def hb.comp.choose(invalid: Bool, rest: Bool, +s: hb.S, +arg: String) -> IO(hb.S):
+  match invalid rest:
+    case True{} _:
+      hb.tell.user(s, "summaries unchanged: /compactor takes a menu number, a model name or auto")
+    case False{} True{}:
+      +path = A.ap.cfg.gkey(hb.cfg.api(hb.cfg(s)))
+      IO.bind(S.mu.Out, hb.S, S.mu.run("sh", ["-c", "[ -f \"$0\" ] && [ -r \"$0\" ] && [ -s \"$0\" ]", path], "", 4096, 5000),
+        o => hb.comp.ready(o, s, arg, hb.tilde(hb.cfg.home(hb.cfg(s)), path)))
+    case False{} False{}:
+      hb.set.comp.go(Cm.cm.is.auto(arg), s, arg)
+
+def hb.set.compactor(+s: hb.S, +raw: String) -> IO(hb.S):
+  +arg = Maybe.default(&2, String, Em.em.compactor.at(raw), raw)
+  +bad = Bool.or(Maybe.is_some(&2, Nat, Nat.read(arg)), Bool.or(String.contains(arg, " "), String.eq(arg, "gemini-api:")))
+  hb.comp.choose(bad, A.ap.gapi(A.ap.pick.id(hb.comp.parse(arg))), s, arg)
 
 def hb.with.effort(p: A.ap.Pick, +e2: String) -> A.ap.Pick:
   match p:
@@ -3193,6 +3395,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat) ->
       hb.meta.cmd(s, rest)
     case 26n:
       hb.said.user(s, hb.yes.text(rest), id)
+    case 27n:
+      Bool.pick(IO(hb.S), String.is_empty(rest), hb.comp.prompt(s, id), hb.set.compactor(s, rest))
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
@@ -3207,11 +3411,28 @@ def hb.line.picked(m: Maybe<&2, String>, +s: hb.S, +t: String, +peer: Nat) -> IO
     case None{}:
       Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "model kept: " ++ hb.pick.label(hb.pick(s))), hb.line.plain(s, t, peer))
 
+def hb.line.comp.picked(m: Maybe<&2, String>, +s: hb.S, +t: String, +peer: Nat) -> IO(hb.S):
+  match m:
+    case Some{+id}:
+      hb.set.compactor(hb.with.due(s, True{}), id)
+    case None{}:
+      Bool.pick(IO(hb.S), Bool.or(String.eq(t, "q"), String.eq(t, "cancel")), hb.tell.user(hb.with.due(s, True{}), "summaries kept: " ++ hb.pick.label(hb.compactor(s))), hb.line.plain(s, t, peer))
+
+def hb.line.ask(k: Nat, +s: hb.S, +t: String, +id: Nat) -> IO(hb.S):
+  match k:
+    case 1n:
+      hb.line.picked(Em.em.model.at(t), hb.with.pick.ask(s, 0n), t, id)
+    case 2n:
+      hb.line.comp.picked(Em.em.compactor.at(t), hb.with.pick.ask(s, 0n), t, id)
+    case _:
+      hb.line.plain(s, t, id)
+
 # a line the user typed (a prompt is due once the hub is idle again)
 def hb.line(+s: hb.S, +text: String, +id: Nat) -> IO(hb.S):
   +t = T.tx.trim(text)
-  +asking = Nat.is_eq(id,hb.ui.pick(hb.ui(s)))
-  Bool.pick(IO(hb.S), asking, hb.line.picked(Em.em.model.at(t), hb.with.pick.ask(s,0n), t, id), hb.line.plain(s,t,id))
+  +ask = hb.ui.pick(hb.ui(s))
+  +k = Bool.pick(Nat, Nat.is_eq(ask, Nat.mul(id, 2n)), 1n, Bool.pick(Nat, Nat.is_eq(ask, Nat.add(Nat.mul(id, 2n), 1n)), 2n, 0n))
+  hb.line.ask(k, s, t, id)
 
 # Events ------------------------------------------------------------------------------
 
@@ -3524,7 +3745,7 @@ def hb.pub.strs(xs: List<&2, String>) -> List<&2, J.Json>:
 def hb.pub.state(+s: hb.S, +lim: String) -> String:
   +p = hb.pick(s)
   J.js.write(J.JObj{[J.JKv{"plan", J.JBool{hb.plan(s)}}, J.JKv{"model", J.JStr{hb.pick.model(p)}}, J.JKv{"effort", J.JStr{A.ap.pick.effort(p)}}, J.JKv{"speed", J.JStr{A.ap.pick.speed(p)}},
-    J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
+    J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"compactor_pinned", J.JBool{hb.comp.pinned(s)}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
     J.JKv{"left", J.js.u32(hb.left(s))}, J.JKv{"goal", J.JStr{Maybe.default(&2, String, hb.goal(s), "")}},
     J.JKv{"agents", J.JArr{hb.pub.strs(hb.working(hb.agents(s)))}}, J.JKv{"blind", J.JArr{hb.pub.strs(hb.blind(hb.agents(s)))}}, J.JKv{"busy", J.JBool{hb.working.now(s)}},
     J.JKv{"held", J.JArr{hb.pub.strs(List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))))}},
@@ -3876,6 +4097,7 @@ def hb.start(+c: hb.Cfg, +chat: A.ap.Pick, +server: Bool) -> IO(Unit):
     +inbox : Chan(E.ev.Ev) <- Chan.new(E.ev.Ev, 4096)
     +junk : Chan(String) <- Chan.new(String, 1)
     +pick : A.ap.Pick = hb.pick.of(M.me.kept.pick(M.me.kept(mem)), chat)
+    Unit <- Bool.pick(IO(Unit), A.ap.gapi(A.ap.pick.id(pick)), IO.die(Unit, 2, "Gemini REST models are for summaries only. Set MUGEN_COMPACTOR, not MUGEN_PICK."), IO.pure(Unit, Unit{}))
     pane : String <- S.mu.env("TMUX_PANE", "")
     Unit <- hb.tmux.keys(Bool.and(hb.cfg.screen(c), Bool.not(String.is_empty(pane))))
     +scr : Maybe<&2, Chan(Sc.sc.In)> <- hb.screen.open(hb.cfg.screen(c), server, c, inbox)

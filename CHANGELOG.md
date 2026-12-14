@@ -2,6 +2,25 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.45.0 (2026-12-13)
+
+- `/compactor [LABEL[:EFFORT] | auto]` (alias `/summaries`) sets the memory
+  summary model live at any time, across vendors, persisted in `view.json`,
+  and cancels/restarts in-flight summaries when the summary model changes.
+  Plain `/compactor` opens a picker across terminal (`Screen.bend`), Emacs
+  (`C-c C-u` / `mugen-compactor`), and `mugen-app`. `/compactor auto`
+  restores per-vendor defaults and overrides `MUGEN_COMPACTOR`.
+- Paid-Tier Gemini Developer REST API wire (`GeminiApi.bend`) for
+  `gemini-*-flash-lite` (`gemini-2.5-flash-lite`, `gemini-3.1-flash-lite`,
+  `gemini-3.5-flash-lite`) and explicit `gemini-api:ID` summary models via
+  `curl` using `~/.config/mugen/gemini-paid-api-key` (`MUGEN_GEMINI_KEY`, never
+  passed in argv and never touching `agy`'s OAuth sign-in). Implicit prefix
+  cache hits (`cachedContentTokenCount`) are logged to `run/usage/DAY.jsonl`.
+- Auto summaries beside a Gemini chat now default to `haiku-5.5` (instead of
+  `gemini-4-hydrogen`, which ran at ~0.4% cache hit on `agy` and burned
+  Antigravity's shared Gemini quota). `Compactor.bend` routing and precedence
+  invariants are proved in `LAWS.bend` / `PROOF.bend`.
+
 ## 0.44.0
 
 - `mugen serve` owns a chat on Linux. Use `mugen attach` or just

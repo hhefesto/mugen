@@ -221,7 +221,7 @@ def em.md.desc(m: em.Md) -> String:
       d
 
 def em.gemini(+model: String) -> Bool:
-  String.starts_with(model, "gemini-")
+  Bool.or(String.starts_with(model, "gemini-"), String.starts_with(model, "gemini-api:"))
 
 def em.models() -> List<&2, em.Md>:
   [em.Md{"opus-5.5", "Claude Opus 5.5 \u{b7} deepest reasoning (low..max)"},
@@ -311,3 +311,31 @@ def em.model.index.go(ms: List<&2, em.Md>, hit: Bool, +id: String, +i: Nat) -> N
 
 def em.model.index(+id: String) -> Nat:
   em.model.index.go(em.models(), False{}, id, 0n)
+
+# Summary models /compactor offers (cross-platform: Claude, OpenAI, paid
+# Gemini Developer REST API, and agy). `/compactor NAME[:EFFORT]` also takes
+# any model id directly.
+def em.compactors() -> List<&2, em.Md>:
+  [em.Md{"auto", "Follow chat vendor (haiku-5.5 on Claude & Gemini, gpt-6-luna on OpenAI)"},
+   em.Md{"haiku-5.5", "Claude Haiku 5.5 \u{b7} Claude sign-in or --api"},
+   em.Md{"gpt-6-luna", "GPT-6 Luna \u{b7} codex sign-in"},
+   em.Md{"gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite \u{b7} Paid Gemini API key"},
+   em.Md{"gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite \u{b7} Paid Gemini API key"},
+   em.Md{"gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite \u{b7} Paid Gemini API key"},
+   em.Md{"gemini-4-hydrogen", "Gemini 4 Hydrogen \u{b7} agy sign-in (shared quota)"},
+   em.Md{"sonnet-5.5", "Claude Sonnet 5.5 \u{b7} Claude sign-in or --api"}]
+
+def em.compactor.num(n: Maybe<&2, Nat>) -> Maybe<&2, String>:
+  match n:
+    case Some{0n}:
+      None{}
+    case Some{1n+k}:
+      em.md.id.of(List.get(&2, em.Md, em.compactors(), k))
+    case None{}:
+      None{}
+
+def em.compactor.at(+s: String) -> Maybe<&2, String>:
+  em.compactor.num(Nat.read(s))
+
+def em.compactor.index(+id: String) -> Nat:
+  em.model.index.go(em.compactors(), False{}, id, 0n)
