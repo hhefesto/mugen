@@ -650,6 +650,7 @@ tmux's history, not the chat.
 | `MUGEN_TRANSCRIPTS` | `chat` | which calls Claude Code saves as sessions: `chat` (turns, agents, goal checks), `all` (summaries too), `none` |
 | `MUGEN_DEBUG_DIR` | | where each chat call's Claude Code debug log goes (none if unset) |
 | `MUGEN_PLAIN` | | `1`: not the full screen (lines as they come, a prompt) |
+| `MUGEN_SHELL_MEM` | `75%` | each shell command's memory cap (systemd's `MemoryMax`: bytes, `K`/`M`/`G`, or a share of the RAM; no swap), in a scope of its own in `mugen.slice`, so a runaway command is killed alone; `off`: no scope. Needs systemd running your session; without it, commands run uncapped |
 
 The data dir holds the log and the tree as JSON lines, a file per local day
 (see AGENTS.md).

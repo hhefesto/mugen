@@ -19,7 +19,11 @@ import ./Emacs.bend as Em
 # output piped to a file, so the call waits until all that holds its output
 # ends, a stop kills the whole group, and output of any size is read back as
 # its head and tail. Each group is listed in run/groups, which mugen kills
-# as it quits (no background job outlives it).
+# as it quits (no background job outlives it). Where systemd runs the
+# user's session, the job is also a cgroup of its own (a scope in
+# mugen.slice) with a memory cap, so a runaway job is killed alone: in
+# mugen's own cgroup, the kernel's OOM kill of it made systemd stop the
+# whole group, mugen with it (12-14, a Bend check at 30 GB, three times).
 #
 # Every def is prefixed `tl.` (a program's defs share one namespace).
 
@@ -242,8 +246,19 @@ def tl.chomp(+s: String) -> String:
 # 10 (and what it starts: builds, tests, gates), so mugen's one event loop,
 # at 0, is not starved by what its agents run (at a load of 30 on 16 cores
 # it waited for a CPU a quarter as long again as it ran, 11-27).
+# The pipeline's sh and the command run in a systemd scope of their own
+# (`systemd-run --user --scope`, which takes its own pid into the scope and
+# then execs: same pid, same group), capped at MUGEN_SHELL_MEM (systemd's
+# MemoryMax: bytes or a share of the RAM, default 75%; no swap; `off`: no
+# scope). OOMPolicy=continue: the kernel kills the biggest process in it,
+# the sh lives on, finds the kill in its cgroup's memory.events, says so,
+# and writes "oom" as the status. Its OOM score is raised to 500 (here or
+# not), so on a machine out of memory the jobs go before mugen. The sh
+# makes the status file first: if it is not there after systemd-run, no
+# scope was made (no user manager or bus) and the job runs as it did
+# before, never twice. cat stays in mugen's group.
 def tl.shell.script() -> String:
-  "cd \"$2\" || exit 125\nrenice -n 10 -p $$ > /dev/null 2>&1\necho $$ > \"$1\"\necho \"$$ $(cut -d' ' -f22 /proc/$$/stat 2> /dev/null)\" >> \"$7\"\nsh -c '\"$0\" -c \"exec 2>&1\n$1\" < /dev/null; echo $? > \"$2\"' \"$3\" \"$4\" \"$6\" 2>&1 | cat > \"$5\""
+  "cd \"$2\" || exit 125\nrenice -n 10 -p $$ > /dev/null 2>&1\necho $$ > \"$1\"\necho \"$$ $(cut -d' ' -f22 /proc/$$/stat 2> /dev/null)\" >> \"$7\"\nm=${MUGEN_SHELL_MEM:-75%}\nj='echo 500 2> /dev/null > /proc/self/oom_score_adj\n: > \"$2\" || exit 125\n\"$0\" -c \"exec 2>&1\n$1\" < /dev/null\ns=$?\nif [ -n \"$3\" ] && [ $s != 0 ] && grep -qs \"^oom_kill [1-9]\" \"/sys/fs/cgroup$(sed -n \"s/^0:://p\" /proc/self/cgroup)/memory.events\"; then\n  echo \"[mugen: out of memory: past its cap, MemoryMax=$3 with no swap, the command was killed alone]\"\n  s=oom\nfi\necho $s > \"$2\"'\nif [ \"$m\" != off ] && command -v systemd-run > /dev/null 2>&1; then\n  systemd-run --user --scope --quiet --collect --slice=mugen.slice -p MemoryMax=\"$m\" -p MemorySwapMax=0 -p OOMPolicy=continue sh -c \"$j\" \"$3\" \"$4\" \"$6\" \"$m\" 2>&1 | cat > \"$5\"\nfi\n[ -e \"$6\" ] || sh -c \"$j\" \"$3\" \"$4\" \"$6\" \"\" 2>&1 | cat > \"$5\""
 
 def tl.text.of(r: Result<&1, &1, U32 & String, String>) -> String:
   match r:
@@ -278,10 +293,12 @@ def tl.secs(+ms: Nat) -> String:
 
 # how it ended: its status kept, else stopped (the stop file), cut to send a
 # message (the cut file: it says by whom and why, from "by", Hub.bend
-# hb.cut.now and hb.cut.late; empty, "cut by the user"), or killed
+# hb.cut.now and hb.cut.late; empty, "cut by the user"), or killed; the
+# status "oom": killed past its memory cap (tl.shell.script)
 def tl.exit(+code: String, +stopped: Bool, +cut: Bool, +why: String) -> String:
   +cutby = Bool.pick(String, String.is_empty(why), "cut by the user", "cut")
-  Bool.pick(String, stopped, "stopped", Bool.pick(String, cut, cutby, Bool.pick(String, String.is_empty(code), "killed", "exit " ++ code)))
+  +ended = Bool.pick(String, String.eq(code, "oom"), "out of memory, killed", "exit " ++ code)
+  Bool.pick(String, stopped, "stopped", Bool.pick(String, cut, cutby, Bool.pick(String, String.is_empty(code), "killed", ended)))
 
 # what follows the time: a cut's why, as "(cut in 2.0 s by the user, who ...)"
 def tl.why(+stopped: Bool, +cut: Bool, +why: String) -> String:

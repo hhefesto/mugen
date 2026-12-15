@@ -2,6 +2,16 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.46.1 (2026-12-14)
+
+- Run each shell command (the model's, and your `!command`) in a systemd
+  scope of its own in `mugen.slice`, capped at `MUGEN_SHELL_MEM` (default
+  75% of RAM, no swap; `off` for none), at an OOM score of 500. A command
+  past its cap is killed alone, and the call ends with “out of memory,
+  killed”. Before, an OOM kill of a command made systemd stop mugen's
+  whole group, mugen with it. Without a user systemd, commands run as
+  before.
+
 ## 0.46.0 (2026-12-14)
 
 - Add opt-in provider Relay (`/relay on`): OpenAI + Luna, Neon +

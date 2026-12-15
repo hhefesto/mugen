@@ -80,6 +80,12 @@ owns.
   transcripts of its own (`tests/usage-import`: jq's fields, a line cut
   short, the day files, an import done again, a transcript gone). The
   scenario `basic` checks the lines a chat's turns leave.
+- `capcheck` (not a flake check: it needs systemd running the user's
+  session, which the sandbox has not; `tools/capcheck.sh`): the shell
+  tool's scope and memory cap (`tests/reference/tools-cap.jsonl`): a job
+  in `mugen.slice` at an OOM score of 500, one past the cap killed alone
+  and said so, the next as ever. Run it after any change to
+  `tl.shell.script`.
 - `laws`: `bend/PROOF.bend --verdict`, the laws of Cache, Tail, Print and Move
   (below, Laws).
 - `tail`: an agent's tab read from its log's end (`bend/tests/TailCheck.bend`):

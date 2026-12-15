@@ -1,0 +1,3 @@
+{"job":{"name":"shell","input":{"command":"grep -c /mugen.slice/ /proc/self/cgroup; cat /proc/self/oom_score_adj"}},"out":{"text":"1\n500\n(exit 0 in T s)","fail":false}}
+{"job":{"name":"shell","input":{"command":"echo before; x=$(head -c 400000000 /dev/zero | tr \"\\0\" a); echo after"}},"out":{"text":"before\n[mugen: out of memory: past its cap, MemoryMax=200M with no swap, the command was killed alone]\n(out of memory, killed in T s)","fail":true}}
+{"job":{"name":"shell","input":{"command":"echo still here; exit 2"}},"out":{"text":"still here\n(exit 2 in T s)","fail":true}}
