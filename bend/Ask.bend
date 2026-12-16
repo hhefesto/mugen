@@ -17,8 +17,11 @@ import ./Pretty.bend as P
 # offers the items of the list right under it (2 to 9 of them), else "Yes"
 # and "No" when it asks leave ("Should I ...", "May I ..."). Its quote is
 # mugen-app's (web/Asks.bend quote): "> " and its text, its white space
-# squashed, cut to 200 characters; an answer goes on the line under it, and
-# the same answer again takes the quote and the answer back out.
+# squashed, cut to 200 characters; an answer goes under it past a blank line
+# (which closes the quote: an answer right under it is drawn in it; the
+# user, 12-15: "All those 'Yes' shouldn't be part of the quote"; one right
+# under it, as before, still read), and the same answer again takes the
+# quote and the answer back out.
 #
 # Every def is prefixed `ak.` (a program's defs share one namespace).
 
@@ -442,9 +445,18 @@ def ak.cut.go(xs: List<&2, String>, +q: String, +acc: List<&2, String>, +got: Ma
 def ak.cut(xs: List<&2, String>, +q: String) -> Maybe<&2, ak.Cut>:
   ak.cut.go(xs, q, [], None{})
 
-# An answer's lines under its quote: up to a blank line or another quote.
+# An answer's lines under its quote, past the blank line that closes it: up
+# to a blank line or another quote.
 def ak.answer.line(+l: String) -> Bool:
   Bool.not(ak.blank(l)) && Bool.not(ak.quoted(l))
+
+# the lines under a quote past the blank line that closes it, if there is one
+def ak.skip.blank(xs: List<&2, String>) -> List<&2, String>:
+  match xs:
+    case Nil{}:
+      []
+    case Con{+x, +t}:
+      Bool.pick(List<&2, String>, ak.blank(x), t, x <> t)
 
 # (loops: on, still in the answer)
 def ak.block.take.go(xs: List<&2, String>, +on: Bool, +acc: List<&2, String>) -> List<&2, String>:
@@ -518,19 +530,25 @@ def ak.unanswer.join(+b: List<&2, String>, +rest: List<&2, String>) -> String:
       ak.unlines(ak.back.blank(List.reverse(&2, String, b)))
 
 # A question's quote and answer taken out of the box (b the lines before
-# the quote, a those after it), and the blank line that kept them apart.
+# the quote, a those after it past the blank line that closes it), and the
+# blank line that kept them apart.
 def ak.unanswer(+b: List<&2, String>, +a: List<&2, String>) -> String:
   ak.unanswer.join(b, ak.block.drop(a))
 
+# a question's quote, the blank line that closes it, and the answer
+def ak.answered(+q: String, +text: String) -> List<&2, String>:
+  [q, "", text]
+
 # the quote new to the box: at its end, after a blank line (none in an
-# empty box), the answer under it, the cursor after it
+# empty box), the answer under it past a blank line, the cursor after it
 def ak.answer.new(+q: String, +text: String, +ls: List<&2, String>) -> ak.Ed:
   +kept = ak.drop.blanks(ls)
-  ak.ed.end(ak.unlines(List.append(&2, String, Bool.pick(List<&2, String>, List.is_empty(&2, String, kept), [], List.append(&2, String, kept, [""])), [q, text])))
+  ak.ed.end(ak.unlines(List.append(&2, String, Bool.pick(List<&2, String>, List.is_empty(&2, String, kept), [], List.append(&2, String, kept, [""])), ak.answered(q, text))))
 
 # what is under a quote there: 0 an answer replaced by this one, 1 the same
 # answer again (taken back), 2 the quote alone asked for (what is written
-# under it kept, the cursor at its end; a blank line under it written on)
+# under it kept, the cursor at its end; a blank line under it written on);
+# a, the lines under the quote past the blank line that closes it
 def ak.answer.k(+text: String, +a: List<&2, String>) -> Nat:
   Bool.pick(Nat, String.is_empty(text), 2n, Bool.pick(Nat, String.eq(ak.unlines(ak.block.take(a)), text), 1n, 0n))
 
@@ -544,13 +562,13 @@ def ak.own.rest(+kept: List<&2, String>, +a: List<&2, String>) -> List<&2, Strin
 def ak.answer.in(k: Nat, +b: List<&2, String>, +q: String, +text: String, +a: List<&2, String>) -> ak.Ed:
   match k:
     case 0n:
-      +head = List.append(&2, String, b, [q, text])
+      +head = List.append(&2, String, b, ak.answered(q, text))
       ak.ed.of(List.append(&2, String, head, ak.block.drop(a)), head)
     case 1n:
       ak.ed.end(ak.unanswer(b, a))
     case _:
       +kept = ak.block.take(a)
-      +head = List.append(&2, String, b, q <> Bool.pick(List<&2, String>, List.is_empty(&2, String, kept), [""], kept))
+      +head = List.append(&2, String, b, q <> "" <> Bool.pick(List<&2, String>, List.is_empty(&2, String, kept), [""], kept))
       ak.ed.of(List.append(&2, String, head, ak.own.rest(kept, a)), head)
 
 def ak.answer.at(m: Maybe<&2, ak.Cut>, +q: String, +text: String, +ls: List<&2, String>) -> ak.Ed:
@@ -558,13 +576,15 @@ def ak.answer.at(m: Maybe<&2, ak.Cut>, +q: String, +text: String, +ls: List<&2, 
     case None{}:
       ak.answer.new(q, text, ls)
     case Some{ak.Cut{+b, +a}}:
-      ak.answer.in(ak.answer.k(text, a), b, q, text, a)
+      +past = ak.skip.blank(a)
+      ak.answer.in(ak.answer.k(text, past), b, q, text, past)
 
-# An answer put into the box under its question's quote (q, its line):
-# where the quote is not in the box, at its end, after a blank line; where
-# it is, the answer under it replaced, and the same answer again taken back
-# (the quote with it). "" (the quote alone) keeps what is written under it
-# and puts the cursor at its end, or on the line under it.
+# An answer put into the box under its question's quote (q, its line) and
+# the blank line that closes it: where the quote is not in the box, at its
+# end, after a blank line; where it is, the answer under it replaced, and
+# the same answer again taken back (the quote with it). "" (the quote
+# alone) keeps what is written under it and puts the cursor at its end, or
+# on the line under the blank one, out of the quote.
 def ak.answer(+q: String, +text: String, +box: String) -> ak.Ed:
   +ls = ak.lines(box)
   ak.answer.at(ak.cut(ls, q), q, text, ls)

@@ -2,6 +2,13 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.46.3 (2026-12-16)
+
+- Answering a question puts a blank line between its quote and the
+  answer, which closes the quote: the answer is no longer drawn inside
+  it. An answer right under its quote, as before, is still read,
+  replaced and taken back.
+
 ## 0.46.2 (2026-12-16)
 
 - A Claude Code refusal (a model's safeguards declining a request) is shown
