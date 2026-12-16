@@ -2459,7 +2459,7 @@ def hb.relay.resume(+s: hb.S, +left: U32) -> IO(hb.S):
   +next = hb.with.due(hb.with.sent(s, []), True{})
   do IO<hb.S>:
     +after : hb.S <- hb.relay.advance(hb.relay.next(next, same), next, "chat")
-    +p : hb.P <- hb.push(after, "note", "(mugen, not the user) Continue the interrupted turn. Check the transcript first; do not repeat completed actions.")
+    +p : hb.P <- hb.push(after, "note", "(mugen, not the user) Continue the interrupted turn. Check the view and the last tool results first; do not repeat completed actions.")
     +q : hb.S = hb.with.wait(hb.p.s(p), wait)
     hb.go.on(hb.queue(q, hb.p.msg(p)))
 

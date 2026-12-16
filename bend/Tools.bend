@@ -56,7 +56,7 @@ def tl.efforts() -> List<&2, String>:
 
 # everyone's (OWN)
 def tl.own() -> List<&2, J.Json>:
-  [tl.spec("zoom", "Open the line id+n of the view into the two lines of n/2 under it; n = 1 gives the message whole. With an agent's name as id, give that agent's whole chat. A long text comes in pages from character at, saying where to go on.",
+  [tl.spec("zoom", "Open the line id+n of the view into the two lines of n/2 under it; n = 1 gives the message whole. With an agent's name as id, give that agent's messages, all of them. A long text comes in pages from character at, saying where to go on.",
       [J.JKv{"id", J.JObj{[J.JKv{"type", J.JArr{[J.JStr{"integer"}, J.JStr{"string"}]}}]}}, J.JKv{"n", tl.ty("integer")}, J.JKv{"at", tl.ty("integer")}], ["id"]),
     tl.spec("date", "The date and time of message id.", [J.JKv{"id", tl.ty("integer")}], ["id"])]
 
@@ -126,7 +126,7 @@ def tl.sub(+who: String) -> List<&2, J.Json>:
 
 # a fresh agent's (spawn's `fresh`): zoom, on its own chat only, and the kit
 def tl.fresh(+who: String) -> List<&2, J.Json>:
-  tl.spec("zoom", "Give your own whole chat (id: your name, \"" ++ who ++ "\"). A long text comes in pages from character at, saying where to go on. You have no view, and no other chat is yours to read.",
+  tl.spec("zoom", "Give your own messages, all of them (id: your name, \"" ++ who ++ "\"). A long text comes in pages from character at, saying where to go on. You have no view, and no other chat is yours to read.",
     [J.JKv{"id", tl.ty("string")}, J.JKv{"at", tl.ty("integer")}], ["id"]) <> tl.kit(who)
 
 # Running ---------------------------------------------------------------------

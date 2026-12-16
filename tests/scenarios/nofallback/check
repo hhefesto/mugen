@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# a refusal's message is shown only: the chat keeps no line of it (12-16:
+# kept, it went into every later request), and no reply of mugen's
+! grep -h -q 'safeguards flagged' "$1"/main/*.jsonl
+! jq -e -s 'any(.[]; .kind == "mugen")' "$1"/main/*.jsonl > /dev/null

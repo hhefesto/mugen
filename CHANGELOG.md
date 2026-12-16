@@ -2,6 +2,20 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.46.2 (2026-12-16)
+
+- A Claude Code refusal (a model's safeguards declining a request) is shown
+  on the screen and in mugen-app, and no longer saved to the chat as
+  mugen's reply: its explanation, saved, went into every later request.
+  The turn's "No reply" note says "stopped: a refusal" and that the
+  details are on the screen (the API wire's note is as before).
+- A refused summary or call is `fail`, not `down`: before, a refused
+  summary was asked again every minute, holding its job slot, until
+  mugen was restarted.
+- Prompt wording: the system prompt, the zoom tool and the
+  interrupted-turn note no longer ask to restate things "close to
+  verbatim", "word for word" or from a "whole chat" or "transcript".
+
 ## 0.46.1 (2026-12-14)
 
 - Run each shell command (the model's, and your `!command`) in a systemd

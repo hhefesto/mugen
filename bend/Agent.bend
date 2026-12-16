@@ -67,6 +67,14 @@ def ag.ctl(e: ag.Env) -> String:
 def ag.busy() -> String:
   "the AI service is busy or unavailable right now"
 
+# a refusal's end note, as the chat keeps it (ag.cc.done.of): short, none
+# of Claude Code's explanation (shown on the screen, ag.cc.refused), which
+# names what triggers the refusal and would go on in every later request.
+# (Above its use: Bend 2.0.39 takes a nullary def used before it as an
+# unfilled law.)
+def ag.cc.refusal() -> String:
+  "stopped: a refusal (the model's safeguards declined the request; Claude Code's message, its category and request id are on the screen)"
+
 def ag.log(+env: ag.Env, +kind: String, +text: String) -> IO(Unit):
   E.ev.send(ag.hub(env), E.ev.Entry{ag.who(env), kind, text})
 
@@ -690,12 +698,40 @@ def ag.us.run(+env: ag.Env) -> String:
 def ag.us.model(+env: ag.Env, +id: String) -> String:
   Bool.pick(String, C.cc.agy(A.ap.cfg.cc(ag.cfg(env))), "gemini", id)
 
-# an output of Claude Code's: its messages logged and shown, its replies
-# kept; its request kept, for /cache, if its message is another than the
-# output's before (the first of its turn if none came since the call began
-# or its last result: ag.cc.with.res)
+# Claude Code's own message for a refusal (model <synthetic>, stop_reason
+# "refusal"): no words of the model's, so shown (the screen, mugen-app's
+# thoughts), never logged as mugen's reply. Its text (Claude Code 2.1.347:
+# "It looked like a request for Claude's internal reasoning. Asking for its
+# thinking, a context dump or a session transcript can trigger this.")
+# went into the chat, so into every later request's view, and the summary
+# of it too (12-16: two copies, 195637-38, after a refusal mid-port). The
+# call's end note says the refusal (ag.cc.done.of). A limit's own message
+# ("You've hit your ...") is still logged: hb.limit.said reads it.
+def ag.cc.refused(+j: J.Json) -> Bool:
+  +m = C.cc.message(j)
+  Bool.and(String.eq(C.cc.s(m, "model"), "<synthetic>"), String.eq(C.cc.s(m, "stop_reason"), "refusal"))
+
+def ag.cc.shown(es: List<&2, A.ap.Entry>) -> List<&2, A.ap.Entry>:
+  match es:
+    case []:
+      []
+    case A.ap.Entry{+k, +t, +o} <> rest:
+      A.ap.Entry{Bool.pick(String, String.eq(k, "mugen"), "mind", k), t, o} <> ag.cc.shown(rest)
+
+def ag.cc.own(refused: Bool, es: List<&2, A.ap.Entry>) -> List<&2, A.ap.Entry>:
+  match refused:
+    case True{}:
+      ag.cc.shown(es)
+    case False{}:
+      es
+
+# an output of Claude Code's: its messages logged and shown (a refusal's
+# shown only: ag.cc.refused), its replies kept; its request kept, for
+# /cache, if its message is another than the output's before (the first of
+# its turn if none came since the call began or its last result:
+# ag.cc.with.res)
 def ag.cc.assistant(+env: ag.Env, +s: ag.Cs, +j: J.Json) -> IO(ag.Cs):
-  +es = ag.cc.mine(A.ap.entries(A.ap.out(C.cc.blocks(j))))
+  +es = ag.cc.own(ag.cc.refused(j), ag.cc.mine(A.ap.entries(A.ap.out(C.cc.blocks(j)))))
   do IO<ag.Cs>:
     Unit <- Us.us.keep.event(ag.us.run(env), ag.us.who(env), ag.us.kind(env), ag.cs.msg(s), j)
     +ps : List<&2, ag.Pend> <- ag.entries(es, env, ag.cs.ps(s))
@@ -1130,9 +1166,10 @@ def ag.cc.done.of(r: Maybe<&2, C.cc.Res>, +wire: U32, +replies: String) -> ag.Ne
   match r:
     case Some{C.cc.Res{g, +ok, +status, +stop, +why}}:
       Bool.pick(ag.Next, Bool.and(ok, C.cc.fine(stop)), ag.Done{True{}, replies, 0},
+       Bool.pick(ag.Next, String.eq(stop, "refusal"), ag.Done{False{}, ag.cc.refusal(), 1},
         Bool.pick(ag.Next, ok, ag.Done{False{}, "stopped: " ++ stop, 1},
           Bool.pick(ag.Next, Cm.cm.quota(why), ag.Done{False{}, A.ap.cc.why(wire, status, why), 7},
-            Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(wire, status, why), 3}))))
+            Bool.pick(ag.Next, A.ap.passing(status, ""), ag.Done{False{}, ag.busy(), 3}, ag.Done{False{}, A.ap.cc.why(wire, status, why), 3})))))
     case None{}:
       ag.Done{False{}, ag.busy(), 3}
 

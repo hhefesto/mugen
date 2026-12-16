@@ -162,6 +162,7 @@
           remindcheck = bendBinary pkgs "remindcheck" "tests/RemindCheck.bend";
           agycheck = bendBinary pkgs "agycheck" "tests/AgyCheck.bend";
           codexcheck = bendBinary pkgs "codexcheck" "tests/CodexCheck.bend";
+          refusalcheck = bendBinary pkgs "refusalcheck" "tests/RefusalCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
           askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
           metacheck = bendBinary pkgs "metacheck" "tests/MetaCheck.bend";
@@ -408,6 +409,15 @@
           # and the wrapper's; OpenAI's models and the summaries'
           codex = pkgs.runCommand "codex" { } ''
             ${self.packages.${system}.codexcheck}/bin/codexcheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # a Claude Code run's end (bend/tests/RefusalCheck.bend): a refusal
+          # is `fail`, a summary's source kept and its slot let go, never
+          # asked again every minute (12-15: seven of eight slots held so,
+          # the turn stuck); not signed in, a quota, an overload as before
+          refusal = pkgs.runCommand "refusal" { } ''
+            ${self.packages.${system}.refusalcheck}/bin/refusalcheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

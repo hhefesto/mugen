@@ -553,13 +553,22 @@ def ap.cc.why.on(k: Nat, +status: U32, +why: String) -> String:
 def ap.cc.why(wire: U32, +status: U32, +why: String) -> String:
   ap.cc.why.on(U32.to_nat(wire), status, why)
 
+# a failed run's stop: a refusal `fail` (6: the input's doing, asked again
+# it fails alike; Claude Code 2.1.347 ends one as an error, is_error true,
+# stop_reason "refusal", no status), a quota `down`, a retry status `busy`,
+# else `down`. A refusal taken as `down` was asked anew every minute by a
+# patient summary, forever, its job slot held (12-15: seven of eight held,
+# the turn waited on summaries till mugen was restarted).
+def ap.cc.stop(+stop: String, +status: U32, +why: String) -> U32:
+  Bool.pick(U32, String.eq(stop, "refusal"), 6, Bool.pick(U32, Cm.cm.quota(why), 4, Bool.pick(U32, ap.passing(status, ""), 3, 4)))
+
 def ap.cc.res(+cc: C.cc.Cfg, +exit: U32, +err: String, o: C.cc.Once) -> ap.Step:
   match o:
     case C.cc.Once{+out, C.cc.Res{got, ok, +status, +stop, +why}}:
       +said = String.take(T.tx.trim(err), 2000n)
       Bool.pick(ap.Step, Bool.not(got), ap.fail(Bool.pick(String, String.is_empty(said), C.cc.cli(cc) ++ " exited " ++ U32.show(exit), said), 3, 0),
         Bool.pick(ap.Step, ok, ap.step.of(J.JObj{[J.JKv{"content", J.JArr{out}}, J.JKv{"stop_reason", J.JStr{Bool.pick(String, String.is_empty(stop), "end_turn", stop)}}]}),
-          ap.fail(ap.cc.why(C.cc.cfg.wire(cc), status, why), Bool.pick(U32, Cm.cm.quota(why), 4, Bool.pick(U32, ap.passing(status, ""), 3, 4)), 0)))
+          ap.fail(ap.cc.why(C.cc.cfg.wire(cc), status, why), ap.cc.stop(stop, status, why), 0)))
 
 def ap.cc.read(+cc: C.cc.Cfg, +id: String, o: S.mu.Out) -> ap.Step:
   match o:
