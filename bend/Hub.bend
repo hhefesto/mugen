@@ -3858,7 +3858,7 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
     case Some{E.ev.Line{t}}:
       hb.line(s, t, 1n, 0)
     case Some{E.ev.Join{id,out}}:
-      hb.display(hb.scr(s),s,Sc.sc.Join{id,out,M.me.count(hb.mem(s))})
+      hb.display(hb.scr(s),s,Sc.sc.Join{id,out,M.me.count(hb.mem(s)),"mugen " ++ hb.cfg.version(hb.cfg(s))})
     case Some{E.ev.Gone{id}}:
       hb.display(hb.scr(s),s,Sc.sc.Gone{id})
     case Some{E.ev.Remote{+id,pid,+t}}:

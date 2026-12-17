@@ -2,6 +2,14 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.47.1 (2026-12-16)
+
+- A screen that attaches, or reattaches after a `/restart`, shows the
+  version of the mugen that answers it (`mugen 0.47.1`), under `attached to
+  mugen` (the user, 12-16: "After a restart mugen should show the mugen
+  version"). The server says it, to that screen alone, so a screen of an
+  older mugen left running across the restart shows the new version too.
+
 ## 0.47.0 (2026-12-16)
 
 - The model's thoughts are off: no call asks for them (Claude Code runs

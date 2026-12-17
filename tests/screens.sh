@@ -105,6 +105,14 @@ for p in again desk; do
   done
   expect "$p" 'attached to mugen'
   if pane "$p" | grep -Fq "lost mugen's server"; then pane "$p" >&2; exit 1; fi
+  # the server that answers now says its version, under the screen's last
+  # "attached to mugen" (so after this reattach, not from the first attach)
+  said=0
+  for i in {1..150}; do
+    if pane "$p" | tac | sed '/attached to mugen/q' | grep -Fq -- "$("$MUGEN" --version)"; then said=1; break; fi
+    sleep .05
+  done
+  test "$said" = 1 || { echo "expected the version after the reattach in $p" >&2; pane "$p" >&2; exit 1; }
 done
 test "$pid" = "$(head -1 "$MUGEN_DIR/lock")"
 expect again 'summaries on sonnet-5.5'

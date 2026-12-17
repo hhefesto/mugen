@@ -137,10 +137,16 @@ def sn.console(m: Maybe<&2, Chan(Sc.sc.In)>, x: Sc.sc.In) -> IO(Unit):
 
 def sn.route(+console: Maybe<&2, Chan(Sc.sc.In)>, +xs: List<&2, sn.Peer>, +x: Sc.sc.In) -> IO(List<&2, sn.Peer>):
   match x:
-    case Sc.sc.Join{id,+out,n}:
+    # the screen that joins is told the chat's count, then (it alone) the
+    # server's own line: its version, so a screen that reattaches after a
+    # /restart shows which mugen answers now (the user, 12-16: "After a
+    # restart mugen should show the mugen version"). A put as any other, so
+    # a screen of an older mugen, left running across the restart, shows it.
+    case Sc.sc.Join{id,+out,n,+hello}:
       do IO<List<&2, sn.Peer>>:
-        ok : Bool <- sn.offer(out, "@" ++ U32.show(n))
-        return Bool.pick(List<&2, sn.Peer>,ok,sn.Peer{id,out} <> xs,xs)
+        +ok : Bool <- sn.offer(out, "@" ++ U32.show(n))
+        ok2 : Bool <- Bool.pick(IO(Bool), ok && Bool.not(String.is_empty(hello)), sn.offer(out, sn.put("", "info", hello, 0n)), IO.pure(Bool, ok))
+        return Bool.pick(List<&2, sn.Peer>,ok2,sn.Peer{id,out} <> xs,xs)
     case Sc.sc.Gone{id}:
       sn.fan(xs,id,"")
     case Sc.sc.Return{id,t}:

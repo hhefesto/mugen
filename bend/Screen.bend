@@ -93,7 +93,7 @@ type sc.In is Data:
   sc.Tick{}
   sc.Eof{}
   # Server multiplexer only, never keys or drafts on the wire.
-  sc.Join{id: Nat, out: Chan(String), count: U32}
+  sc.Join{id: Nat, out: Chan(String), count: U32, hello: String}
   sc.Gone{id: Nat}
   sc.Return{id: Nat, text: String}
   sc.Bye{done: Chan(Unit)}
@@ -5257,7 +5257,7 @@ def sc.on(+s: sc.S, m: Maybe<&1, sc.In>) -> IO(sc.S):
       sc.em.ask(s, a)
     case Some{sc.AgRest{+name, +gen, +rs}}:
       IO.pure(sc.S, sc.ag.rest.got(s, name, gen, rs))
-    case Some{sc.Join{id, out, count}}:
+    case Some{sc.Join{id, out, count, hello}}:
       IO.pure(sc.S, s)
     case Some{sc.Gone{id}}:
       IO.pure(sc.S, s)
