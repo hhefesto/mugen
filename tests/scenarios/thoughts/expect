@@ -1,0 +1,10 @@
+[thoughts are off: no call asks for them, so none comes, shows or is kept (/thoughts on)]
+user: hi
+mugen: First.
+[thoughts are on: each call asks for its thoughts summarized and they show dim on the screen, kept nowhere (/thoughts off); it holds from the next call on]
+[the chat now runs on sonnet-5.5:medium:slow]
+[thoughts are on: each call asks for its thoughts summarized and they show dim on the screen, kept nowhere (/thoughts off)]
+user: again
+mugen: Second.
+[thoughts are off: no call asks for them, so none comes, shows or is kept (/thoughts on); it holds from the next call on]
+[/thoughts takes on or off]

@@ -86,7 +86,7 @@ def ac.run(k: Nat, +cfg: A.ap.Cfg, +a: A.ap.Ask, +text: String, +notes: Chan(Str
 def ac.spec(+curl: String, +j: J.Json) -> IO(Unit):
   +gkey = Bool.pick(String, String.is_empty(ac.s(j, "gkey")), "/tmp/no-gemini-key", ac.s(j, "gkey"))
   +cfg = {A.ap.Cfg{curl, "https://api.anthropic.com/v1/messages", 16000, "web_search_20260209", 1, C.cc.Cfg{0, "claude", "", 1, "/tmp", "/tmp", "agy", "codex"}, gkey} : A.ap.Cfg}
-  +a = {A.ap.Ask{A.ap.Pick{ac.s(j, "model"), ac.s(j, "effort"), "slow"}, ac.s(j, "system"), ac.blocks(J.js.arr(j, "blocks")), [], U32.from_nat(Maybe.default(&2, Nat, J.js.num(j, "searches"), 0n)), True{}} : A.ap.Ask}
+  +a = {A.ap.Ask{A.ap.Pick{ac.s(j, "model"), ac.s(j, "effort"), "slow"}, ac.s(j, "system"), ac.blocks(J.js.arr(j, "blocks")), [], U32.from_nat(Maybe.default(&2, Nat, J.js.num(j, "searches"), 0n)), True{}, Maybe.default(&2, Bool, J.js.bool(j, "think"), False{})} : A.ap.Ask}
   do IO<Unit>:
     +notes : Chan(String) <- Chan.new(String, 64)
     +got : J.Json <- ac.run(ac.mode(ac.s(j, "mode")), cfg, a, ac.s(j, "text"), notes)

@@ -214,15 +214,15 @@ def cx.sh() -> String:
 # prompt's file; out: our MCP answers' file, "" none), codex (prog), exec,
 # JSON events, none of the user's config, the model, the sandbox and no
 # approvals, the instructions, a plain prompt, web search or not, the
-# thoughts summarized, the effort ("" the model's own), the speed, codex's
+# thoughts summarized (think) or none, the effort ("" the model's own), the speed, codex's
 # own features off, our MCP server (relay: its sh's arguments, [] none),
 # the prompt on stdin
-def cx.args(+prog: String, +prompt: String, +seed: String, slots: Nat, +sys: String, +out: String, +model: String, +effort: String, +fast: Bool, +search: Bool, relay: List<&2, J.Json>) -> List<&2, String>:
+def cx.args(+prog: String, +prompt: String, +seed: String, slots: Nat, +sys: String, +out: String, +model: String, +effort: String, +fast: Bool, +search: Bool, think: Bool, relay: List<&2, J.Json>) -> List<&2, String>:
   List.concat(&2, String, [cx.env(), ["sh", "-c", cx.sh(), prompt, seed, cx.tag(model, effort, fast, search), sys, out, Nat.show(slots)],
     [prog, "exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-m", model],
     cx.set("sandbox_mode", cx.str("read-only")), cx.set("approval_policy", cx.str("never")), cx.set("project_doc_max_bytes", "0"),
     cx.set("model_instructions_file", cx.str(sys)), cx.plain(),
-    cx.set("web_search", cx.str(Bool.pick(String, search, "live", "disabled"))), cx.set("model_reasoning_summary", cx.str("auto")),
+    cx.set("web_search", cx.str(Bool.pick(String, search, "live", "disabled"))), cx.set("model_reasoning_summary", cx.str(Bool.pick(String, think, "auto", "none"))),
     cx.opt(Bool.not(String.is_empty(effort)), cx.set("model_reasoning_effort", cx.str(effort))),
     cx.opt(fast, cx.set("service_tier", cx.str("priority"))),
     cx.offs(cx.off()), cx.mcp(relay), ["-"]])

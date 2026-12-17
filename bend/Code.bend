@@ -230,15 +230,20 @@ def cc.env() -> List<&2, String>:
 # file, Claude Code's own tools ("" none: WebSearch when it searches), the MCP
 # config ("" none), the session's id ("" no transcript), the debug log ("" none),
 # one turn only (a call with no tools), fast mode (the pick's speed fast:
-# Claude Code's hidden --fast-mode on|off, as its /fast). A call with tools
-# asks for its thoughts summarized (Claude Code's hidden
-# --thinking-display), so the screen can show them; else they come empty.
+# Claude Code's hidden --fast-mode on|off, as its /fast), whether its
+# thoughts are asked for (/thoughts on): then a call with tools asks for
+# them summarized (Claude Code's hidden --thinking-display), so the screen
+# can show them; else they come empty.
 type cc.Run is Data:
-  cc.Run{id: String, effort: String, sys: String, tools: String, mcp: String, sid: String, debug: String, once: Bool, fast: Bool}
+  cc.Run{id: String, effort: String, sys: String, tools: String, mcp: String, sid: String, debug: String, once: Bool, fast: Bool, think: Bool}
+
+# the thoughts' flag: only for a call that asks for them and has tools
+def cc.think(think: Bool, once: Bool) -> List<&2, String>:
+  cc.opt(Bool.and(think, Bool.not(once)), ["--thinking-display", "summarized"])
 
 def cc.args(+c: cc.Cfg, r: cc.Run) -> List<String>:
   match r:
-    case cc.Run{id, effort, sys, tools, +mcp, +sid, +debug, +once, fast}:
+    case cc.Run{id, effort, sys, tools, +mcp, +sid, +debug, +once, fast, think}:
       cc.list(List.concat(&2, String, [cc.env(),
         [cc.cfg.prog(c), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--replay-user-messages",
           "--model", id, "--effort", effort, "--fast-mode", Bool.pick(String, fast, "on", "off"), "--system-prompt-file", sys, "--strict-mcp-config", "--disable-slash-commands", "--tools", tools],
@@ -247,7 +252,7 @@ def cc.args(+c: cc.Cfg, r: cc.Run) -> List<String>:
         cc.opt(String.is_empty(sid), ["--no-session-persistence", "--setting-sources", "", "--settings", "{\"disableAllHooks\":true}"]),
         cc.opt(Bool.not(String.is_empty(debug)), ["--debug-file", debug]),
         cc.opt(once, ["--max-turns", "1"]),
-        cc.opt(Bool.not(once), ["--thinking-display", "summarized"])]))
+        cc.think(think, once)]))
 
 # Messages ------------------------------------------------------------------
 
@@ -551,7 +556,7 @@ def cc.once.cc(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: S
     +debug : String <- Bool.pick(IO(String), keep, cc.debug.file(c, Bool.pick(String, String.is_empty(ctl), "compact", "goal"), u), IO.pure(String, ""))
     +m : String <- cc.uuid()
     +o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", cc.cfg.work(c) ++ "/main", "env"],
-      cc.args(c, cc.Run{id, effort, sys, "", "", sid, debug, True{}, fast})), cc.user(c, cc.parts(blocks, False{}), m), 67108864, 960000)
+      cc.args(c, cc.Run{id, effort, sys, "", "", sid, debug, True{}, fast, False{}})), cc.user(c, cc.parts(blocks, False{}), m), 67108864, 960000)
     Unit <- cc.limits.keep(c, cc.limits.find(String.lines(cc.out.text(o)), None{}))
     return o
 
@@ -607,7 +612,7 @@ def cc.once.cx(+c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: S
   do IO<S.mu.Out>:
     r : Result<&1, &1, U32 & String, Unit> <- S.mu.save(sys, system, 0)
     o : S.mu.Out <- S.mu.run("sh", List.append(&1, String, ["-c", "cd \"$0\" && exec \"$@\"", cc.cfg.work(c) ++ "/main", "env"],
-      cc.list(X.cx.args(cc.cfg.codex(c), "", cc.cfg.run(c) ++ "/codex", X.cx.slots(), sys, "", id, effort, fast, False{}, []))), cc.cx.prompt(blocks), 67108864, 960000)
+      cc.list(X.cx.args(cc.cfg.codex(c), "", cc.cfg.run(c) ++ "/codex", X.cx.slots(), sys, "", id, effort, fast, False{}, False{}, []))), cc.cx.prompt(blocks), 67108864, 960000)
     return cc.cx.out(o)
 
 def cc.once.wire(wire: Nat, +c: cc.Cfg, +id: String, +effort: String, +fast: Bool, +system: String, +blocks: List<&2, V.vw.B>, +ctl: String) -> IO(S.mu.Out):
@@ -665,7 +670,7 @@ def cc.mcp.ay(+ctl: String, names: List<&2, String>) -> String:
 # codex's, or Claude Code's
 def cc.argv.ay(+c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
   match r:
-    case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast}:
+    case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast, think}:
       cc.list(cc.ay.args(c, id, effort, ws))
 
 # codex's (Codex.bend cx.args): the call's prompt file, the chat's thread
@@ -673,8 +678,8 @@ def cc.argv.ay(+c: cc.Cfg, r: cc.Run, +ws: String) -> List<String>:
 # MCP server by its relay, web search when the call has Claude Code's
 def cc.argv.cx(+c: cc.Cfg, r: cc.Run, +ctl: String, +seed: String) -> List<String>:
   match r:
-    case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast}:
-      cc.list(X.cx.args(cc.cfg.codex(c), cc.cx.file(ctl), seed, 0n, sys, ctl ++ ".cc.mcp.out", id, effort, fast, Bool.not(String.is_empty(tools)), cc.relay(ctl)))
+    case cc.Run{id, effort, sys, tools, mcp, sid, debug, once, fast, think}:
+      cc.list(X.cx.args(cc.cfg.codex(c), cc.cx.file(ctl), seed, 0n, sys, ctl ++ ".cc.mcp.out", id, effort, fast, Bool.not(String.is_empty(tools)), think, cc.relay(ctl)))
 
 def cc.argv.on(wire: Nat, +c: cc.Cfg, r: cc.Run, +ws: String, +ctl: String, +seed: String) -> List<String>:
   match wire:

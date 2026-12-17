@@ -50,7 +50,7 @@ def api() -> String:
   "{\\n  \\\"type\\\": \\\"error\\\",\\n  \\\"error\\\": {\\n    \\\"type\\\": \\\"invalid_request_error\\\",\\n    \\\"message\\\": \\\"Invalid value: 'bogus'.\\\"\\n  },\\n  \\\"status\\\": 400\\n}"
 
 def args(+prompt: String, +seed: String, +fast: Bool, +search: Bool, relay: List<&2, J.Json>) -> List<&2, String>:
-  X.cx.args("codex", prompt, seed, 0n, "/r/main.cc.system", "/r/main.cc.mcp.out", "gpt-6.3-astra", "high", fast, search, relay)
+  X.cx.args("codex", prompt, seed, 0n, "/r/main.cc.system", "/r/main.cc.mcp.out", "gpt-6.3-astra", "high", fast, search, True{}, relay)
 
 def yn(b: Bool) -> String:
   Bool.pick(String, b, "y", "n")
@@ -99,13 +99,15 @@ def cases() -> List<&2, C>:
     "/r/main.cx.prompt||gpt-6.3-astra:high:slow:plain|/r/main.cc.system|/r/main.cc.mcp.out|0"},
    C{"args: the chat's thread, fast, searching", T.tx.join(List.take(&2, String, List.drop(&2, String, args("/r/main.cx.prompt", "/r/codex", True{}, True{}, []), 11n), 6n), "|"),
     "/r/main.cx.prompt|/r/codex|gpt-6.3-astra:high:fast:search|/r/main.cc.system|/r/main.cc.mcp.out|0"},
-   C{"args: a summary's, one of the threads they share", T.tx.join(List.take(&2, String, List.drop(&2, String, X.cx.args("codex", "", "/r/codex", X.cx.slots(), "/r/once.cx.system", "", "gpt-6-luna", "medium", False{}, False{}, []), 11n), 7n), "|"),
+   C{"args: a summary's, one of the threads they share", T.tx.join(List.take(&2, String, List.drop(&2, String, X.cx.args("codex", "", "/r/codex", X.cx.slots(), "/r/once.cx.system", "", "gpt-6-luna", "medium", False{}, False{}, False{}, []), 11n), 7n), "|"),
     "|/r/codex|gpt-6-luna:medium:slow:plain|/r/once.cx.system||8|codex"},
    C{"args: codex's, no tools", T.tx.join(List.drop(&2, String, args("", "", False{}, False{}, []), 17n), " "), head("disabled") ++ " " ++ off() ++ " -"},
    C{"args: fast, searching, our MCP server", T.tx.join(List.drop(&2, String, args("", "", True{}, True{}, [J.JStr{"-c"}, J.JStr{"relay"}]), 17n), " "),
     head("live") ++ " -c service_tier=\"priority\" " ++ off()
       ++ " -c mcp_servers.mugen.command=\"sh\" -c mcp_servers.mugen.args=[\"-c\",\"relay\"] -c mcp_servers.mugen.default_tools_approval_mode=\"approve\" -c mcp_servers.mugen.tool_timeout_sec=86400 -c mcp_servers.mugen.startup_timeout_sec=120 -"},
-   C{"args: no effort, none asked", yn(String.contains(T.tx.join(List.drop(&2, String, X.cx.args("codex", "", "", 0n, "/s", "", "gpt-6-luna", "", False{}, False{}, []), 17n), " "), "model_reasoning_effort")), "n"},
+   C{"args: thoughts on, their summary asked", yn(String.contains(T.tx.join(args("", "", False{}, False{}, []), " "), "model_reasoning_summary=\"auto\"")), "y"},
+   C{"args: thoughts off (and every summary's call), no summary of them asked", yn(String.contains(T.tx.join(X.cx.args("codex", "", "", 0n, "/s", "", "gpt-6-luna", "", False{}, False{}, False{}, []), " "), "model_reasoning_summary=\"none\"")), "y"},
+   C{"args: no effort, none asked", yn(String.contains(T.tx.join(List.drop(&2, String, X.cx.args("codex", "", "", 0n, "/s", "", "gpt-6-luna", "", False{}, False{}, False{}, []), 17n), " "), "model_reasoning_effort")), "n"},
    C{"the wrapper: stdin from the prompt's file, a thread of its own with no seed", yn(String.starts_with(X.cx.sh(), "p=$0 d=$1 g=$2 s=$3 m=$4 n=$5\nshift 5\nprog=$1\nshift 2\nif [ -n \"$p\" ]; then exec < \"$p\" || exit 2; fi\nif [ -z \"$d\" ]; then exec \"$prog\" exec --ephemeral \"$@\"; fi\n")), "y"},
    C{"the wrapper: the seed resumed, else a thread of its own", yn(Bool.and(String.contains(X.cx.sh(), "{ \"$prog\" exec resume \"$(cat \"$d/id\")\" \"$@\"; echo $? > \"$d/status\"; } | tee \"$d/out\"\n"), String.ends_with(X.cx.sh(), "fi\nexec \"$prog\" exec --ephemeral \"$@\"\n"))), "y"},
    C{"the wrapper: a thread's lock, the first free of the shared ones", yn(Bool.and(String.contains(X.cx.sh(), "    exec 9> \"$d/once.$i.lock\"\n    if flock -n 9 2> /dev/null; then break; fi\n"), String.contains(X.cx.sh(), "  exec 9> \"$d/main.lock\"\n  flock 9 2> /dev/null\n  d=$d/main\n"))), "y"},

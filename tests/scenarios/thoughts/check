@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+first=$(grep -l '"tools"' log/*.json | head -1)
+last=$(grep -l '"tools"' log/*.json | tail -1)
+[ "$first" != "$last" ]
+if [ "$MUGEN_WIRE" = api ]; then
+  jq -e '.body.thinking.display == "omitted"' "$first" > /dev/null
+  jq -e '.body.thinking.display == "summarized"' "$last" > /dev/null
+else
+  jq -e '.argv | index("--thinking-display") == null' "$first" > /dev/null
+  jq -e '.argv | index("--thinking-display") != null' "$last" > /dev/null
+fi
+jq -e '.pick.model == "sonnet-5.5" and (.pick | has("thoughts") | not)' "$1/view.json" > /dev/null
+[ ! -e "$1/run/thoughts.jsonl" ]

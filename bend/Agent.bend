@@ -987,7 +987,7 @@ def ag.cc.out.of(has: Bool, stopped: Bool, +env: ag.Env, +name: String, +input: 
 
 def ag.ask.tools(a: A.ap.Ask) -> List<&2, J.Json>:
   match a:
-    case A.ap.Ask{p, sy, b, t, se, pa}:
+    case A.ap.Ask{p, sy, b, t, se, pa, th}:
       t
 
 # a tool call run as the API path runs one (only a tool the call offers),
@@ -1003,7 +1003,7 @@ def ag.cc.call(+env: ag.Env, +ask: A.ap.Ask, off: Bool, +m: J.Json) -> IO(String
 
 def ag.ask.searches(a: A.ap.Ask) -> U32:
   match a:
-    case A.ap.Ask{p, sy, b, t, se, pa}:
+    case A.ap.Ask{p, sy, b, t, se, pa, th}:
       se
 
 # a request's answer (not a tool call's): "" for a notification
@@ -1294,7 +1294,7 @@ def ag.cc.run(+env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.ev.Say)) -> IO(Unit):
     +sid : String = Bool.pick(String, keep, u, "")
     +debug : String <- Bool.pick(IO(String), keep, C.cc.debug.file(cc, ag.cc.name(ag.who(env)), u), IO.pure(String, ""))
     +tools : String = Bool.pick(String, U32.is_eq(ag.ask.searches(ask), 0), "", "WebSearch")
-    +run : C.cc.Run = C.cc.Run{A.ap.pick.id(p), A.ap.pick.effort(p), ctl ++ ".cc.system", tools, C.cc.mcp(ctl), sid, debug, False{}, String.eq(A.ap.pick.speed(p), "fast")}
+    +run : C.cc.Run = C.cc.Run{A.ap.pick.id(p), A.ap.pick.effort(p), ctl ++ ".cc.system", tools, C.cc.mcp(ctl), sid, debug, False{}, String.eq(A.ap.pick.speed(p), "fast"), A.ap.ask.think(ask)}
     o : S.mu.Out <- C.cc.start(cc, ctl, Bool.pick(String, agy, ws, cwd), C.cc.argv(cc, run, ws, ctl, C.cc.cx.seed(cc, ag.who(env))))
     Unit <- ag.cc.failed(Bool.not(U32.is_eq(ag.out.status(o), 0)), ctl)
     +ch : Chan(ag.Cv) <- Chan.new(ag.Cv, 4096)

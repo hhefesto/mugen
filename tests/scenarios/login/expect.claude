@@ -18,6 +18,7 @@ If the page then shows a code, paste it here as /login CODE. The account you sig
   chat      0 messages · view 0 KB, 100% left before it folds · 0 summarizing
   model     opus-5.5 · effort medium · speed slow · summaries on haiku-5.5 (high)
   mode      auto: mugen runs its tools as it needs them; /plan to plan first
+  thoughts  off: none asked for; /thoughts on
   work dir  @WORK@/main
   goal      none
   agents    none at work

@@ -399,6 +399,43 @@ def hb.scr(+s: hb.S) -> Maybe<&2, Chan(Sc.sc.In)>:
 def hb.on.screen(+s: hb.S) -> Bool:
   Maybe.is_some(&2, Chan(Sc.sc.In), hb.scr(s))
 
+# Thoughts: whether a call asks for its thoughts' summaries, to show them
+# dim on the screen (/thoughts on|off). Off unless the user turned them on
+# (the user, 12-16: "Off by default, with /thoughts on|off to turn them back
+# on, and nothing written to thoughts.jsonl"): then no call asks for any,
+# so none comes. Kept with the pick in view.json ("thoughts": true), and
+# carried over when the pick changes (hb.kept.pick).
+def hb.thoughts.of(+j: J.Json) -> Bool:
+  Maybe.default(&2, Bool, J.js.bool(j, "thoughts"), False{})
+
+def hb.thoughts.keep(drop: Bool, kv: J.JKv, tail: List<&2, J.JKv>) -> List<&2, J.JKv>:
+  match drop:
+    case True{}:
+      tail
+    case False{}:
+      kv <> tail
+
+def hb.thoughts.rest(kvs: List<&2, J.JKv>) -> List<&2, J.JKv>:
+  match kvs:
+    case []:
+      []
+    case J.JKv{+k, v} <> rest:
+      hb.thoughts.keep(String.eq(k, "thoughts"), J.JKv{k, v}, hb.thoughts.rest(rest))
+
+def hb.thoughts.kvs(j: J.Json) -> List<&2, J.JKv>:
+  match j:
+    case J.JObj{kvs}:
+      hb.thoughts.rest(kvs)
+    case _:
+      []
+
+# a pick's record with the flag set: the key only when on
+def hb.thoughts.put(j: J.Json, on: Bool) -> J.Json:
+  J.JObj{List.append(&2, J.JKv, hb.thoughts.kvs(j), Bool.pick(List<&2, J.JKv>, on, [J.JKv{"thoughts", J.JBool{True{}}}], []))}
+
+def hb.thoughts(+s: hb.S) -> Bool:
+  hb.thoughts.of(M.me.kept.pick(M.me.kept(hb.mem(s))))
+
 # plan mode: mugen reads and proposes, changing nothing
 def hb.plan(+s: hb.S) -> Bool:
   U32.is_eq(hb.ui.mode(hb.ui(s)), 1)
@@ -638,8 +675,9 @@ def hb.print(+s: hb.S, +who: String, +kind: String, +text: String) -> IO(Unit):
 
 # What mugen shows only on its screen (a command's reply, /status, /help),
 # for mugen-web: run/said.jsonl, a JSON line each (when, what kind, the text
-# without its colors); its thoughts too, in run/thoughts.jsonl (the log's
-# length as it thought, when, the text)
+# without its colors). Its thoughts are written nowhere (till 0.46.4 they
+# went to run/thoughts.jsonl, 51 MB of them by 12-16: the user, "nothing
+# written to thoughts.jsonl")
 def hb.pub.line(+path: String, +j: J.Json) -> IO(Unit):
   IO.bind(Result<&1, &1, U32 & String, Nat>, Unit, S.mu.append(path, J.js.write(j) ++ "\n", 0), r => IO.pure(Unit, Unit{}))
 
@@ -647,11 +685,6 @@ def hb.said.pub(+s: hb.S, +kind: String, +text: String) -> IO(Unit):
   do IO<Unit>:
     now : Nat <- S.mu.wall()
     hb.pub.line(hb.dir(s) ++ "/run/said.jsonl", J.JObj{[J.JKv{"date", J.JStr{C.ck.iso(now)}}, J.JKv{"kind", J.JStr{kind}}, J.JKv{"text", J.JStr{Pp.pp.clean(text)}}]})
-
-def hb.thought.pub(+s: hb.S, +text: String) -> IO(Unit):
-  do IO<Unit>:
-    now : Nat <- S.mu.wall()
-    hb.pub.line(hb.dir(s) ++ "/run/thoughts.jsonl", J.JObj{[J.JKv{"i", J.js.u32(M.me.count(hb.mem(s)))}, J.JKv{"date", J.JStr{C.ck.iso(now)}}, J.JKv{"text", J.JStr{text}}]})
 
 # mugen's own word to the user: a line of the screen's, else a status line
 def hb.say.on(m: Maybe<&2, Chan(Sc.sc.In)>, +s: hb.S, +text: String) -> IO(Unit):
@@ -979,7 +1012,7 @@ def hb.turn.ask(+s: hb.S, +from: U32, +text: String, pics: List<&2, String>) -> 
   A.ap.Ask{hb.pick(s), hb.system(s, hb.master()),
     List.concat(&2, V.vw.B, [hb.view(s, from), [V.vw.B{hb.devices(s), False{}}, V.vw.B{hb.at.work(s), False{}}],
       Bool.pick(List<&2, V.vw.B>, plan, [V.vw.B{hb.plan.note(), False{}}], []), [V.vw.B{Pr.pr.head() ++ text, True{}}], Pc.pc.blocks(pics)]),
-    Bool.pick(List<&2, J.Json>, plan, L.tl.plan(), L.tl.main()), hb.searches(), False{}}
+    Bool.pick(List<&2, J.Json>, plan, L.tl.plan(), L.tl.main()), hb.searches(), False{}, hb.thoughts(s)}
 
 # the turn's call started on the messages waiting, from message `from`
 def hb.call(+s: hb.S, +from: U32) -> IO(hb.S):
@@ -1117,7 +1150,7 @@ def hb.check(+s: hb.S, +goal: String) -> IO(hb.S):
   do IO<hb.S>:
     +at : U32 <- M.me.whole(hb.mem(s), 0)
     tail : List<&2, String> <- hb.lines(U32.to_nat((M.me.count(hb.mem(s)) - at : U32)), s, at, [])
-    +a : A.ap.Ask = A.ap.Ask{hb.pick(s), Pr.pr.goal(), List.append(&2, V.vw.B, hb.view(s, at), [V.vw.B{T.tx.concat(tail) ++ Pr.pr.goal.ask() ++ goal, True{}}]), [], 0, False{}}
+    +a : A.ap.Ask = A.ap.Ask{hb.pick(s), Pr.pr.goal(), List.append(&2, V.vw.B, hb.view(s, at), [V.vw.B{T.tx.concat(tail) ++ Pr.pr.goal.ask() ++ goal, True{}}]), [], 0, False{}, False{}}
     Unit <- hb.fresh(hb.ctl(s, ""))
     Unit <- IO.spawn(Unit, hb.goal.run(hb.cfg.api(hb.cfg(s)), hb.inbox(s), hb.junk(s), hb.ctl(s, ""), a, goal))
     return hb.with.turn(s, hb.Check{goal})
@@ -1437,8 +1470,13 @@ def hb.kept.work(k: M.me.Kept, w2: List<&2, String>) -> M.me.Kept:
 
 def hb.kept.pick(k: M.me.Kept, p2: J.Json) -> M.me.Kept:
   match k:
+    case M.me.Kept{+p, c, g, w}:
+      M.me.Kept{hb.thoughts.put(p2, hb.thoughts.of(p)), c, g, w}
+
+def hb.kept.thoughts(k: M.me.Kept, on: Bool) -> M.me.Kept:
+  match k:
     case M.me.Kept{p, c, g, w}:
-      M.me.Kept{p2, c, g, w}
+      M.me.Kept{hb.thoughts.put(p, on), c, g, w}
 
 def hb.kept.compactor(k: M.me.Kept, c2: J.Json) -> M.me.Kept:
   match k:
@@ -1637,7 +1675,7 @@ def hb.agent.call(+s: hb.S, +a: hb.Ag) -> IO(hb.S):
     +clean : Bool = Bool.or(hb.ag.clean(a), hb.log.clean(log))
     +says : Chan(E.ev.Say) <- Chan.new(E.ev.Say, 256)
     +ask : A.ap.Ask = A.ap.Ask{hb.pick.on(hb.pick.effort(hb.pick(s), hb.ag.effort(a)), hb.log.model(log)), hb.agent.system(clean, s),
-      hb.agent.blocks(clean, a, hb.devices(s), log), Bool.pick(List<&2, J.Json>, clean, L.tl.fresh(name), L.tl.sub(name)), hb.searches(), False{}}
+      hb.agent.blocks(clean, a, hb.devices(s), log), Bool.pick(List<&2, J.Json>, clean, L.tl.fresh(name), L.tl.sub(name)), hb.searches(), False{}, hb.thoughts(s)}
     Unit <- hb.fresh(hb.ctl(s, name))
     Unit <- S.mu.must(Unit, "mkdir work", S.mu.mkdirs(hb.cfg.work(hb.cfg(s)) ++ "/" ++ name))
     Unit <- IO.spawn(Unit, G.ag.run(hb.env(s, name), ask, says))
@@ -2289,7 +2327,24 @@ def hb.cmd.other(+w: String) -> Nat:
               Bool.pick(Nat, Bool.or(String.eq(w, "/compactor"), String.eq(w, "/summaries")), 27n, Bool.pick(Nat, String.starts_with(w, "/"), 9n, 0n))))))))))))))))))))))))))
 
 def hb.cmd.code(+w: String) -> Nat:
-  Bool.pick(Nat, String.eq(w, "/relay"), 28n, hb.cmd.other(w))
+  Bool.pick(Nat, String.eq(w, "/relay"), 28n, Bool.pick(Nat, String.eq(w, "/thoughts"), 29n, hb.cmd.other(w)))
+
+# /thoughts [on|off]: set, saved, and said; alone, which it is. It holds
+# from the next call on (a call running keeps what it started with).
+def hb.thoughts.say(on: Bool) -> String:
+  Bool.pick(String, on, "thoughts are on: each call asks for its thoughts summarized and they show dim on the screen, kept nowhere (/thoughts off)",
+    "thoughts are off: no call asks for them, so none comes, shows or is kept (/thoughts on)")
+
+def hb.thoughts.set(+s: hb.S, +on: Bool) -> IO(hb.S):
+  +next = hb.with.mem(s, M.me.with.kept(hb.mem(s), hb.kept.thoughts(M.me.kept(hb.mem(s)), on)))
+  do IO<hb.S>:
+    Unit <- M.me.save(hb.mem(next))
+    hb.tell.user(next, hb.thoughts.say(on) ++ "; it holds from the next call on")
+
+def hb.thoughts.cmd(+s: hb.S, +arg: String) -> IO(hb.S):
+  Bool.pick(IO(hb.S), String.is_empty(arg), hb.tell.user(s, hb.thoughts.say(hb.thoughts(s))),
+    Bool.pick(IO(hb.S), Bool.or(String.eq(arg, "on"), String.eq(arg, "off")), hb.thoughts.set(s, String.eq(arg, "on")),
+      hb.tell.user(s, "/thoughts takes on or off")))
 
 # /yes [MORE]: the user's go-ahead, said as their message (the user, 12-12:
 # "I want a mugen command '/yes' that tells the working model 'Yes and use
@@ -2708,6 +2763,7 @@ def hb.status.lines(+s: hb.S, +lim: String) -> String:
     ++ Bool.pick(String, hb.relay(s), hb.row(s, "relay", hb.relay.label(s) ++ " · OpenAI → Neon → Opus · /relay off"), "")
     ++ hb.row(s, "model", hb.paint(hb.tty(s), "36", hb.pick.model(p)) ++ " · effort " ++ A.ap.pick.effort(p) ++ spd ++ " · summaries on " ++ hb.pick.model(cp) ++ " (" ++ A.ap.pick.effort(cp) ++ Bool.pick(String, hb.comp.pinned(s), ", pinned", "") ++ ")")
     ++ hb.row(s, "mode", Bool.pick(String, hb.plan(s), hb.paint(hb.tty(s), "33", "plan") ++ ": mugen reads and proposes; /auto lets it act", hb.paint(hb.tty(s), "32", "auto") ++ ": mugen runs its tools as it needs them; /plan to plan first"))
+    ++ hb.row(s, "thoughts", Bool.pick(String, hb.thoughts(s), "on: shown dim, kept nowhere; /thoughts off", "off: none asked for; /thoughts on"))
     ++ hb.row(s, "work dir", hb.workdir(s))
     ++ hb.row(s, "goal", hb.goal.text(hb.goal(s)))
     ++ hb.row(s, "agents", Bool.pick(String, hb.busy(hb.turn(s)), "a turn runs; ", "") ++ Bool.pick(String, List.is_empty(&2, String, agents), "none at work", T.tx.join(agents, ", ") ++ " at work"))
@@ -3675,6 +3731,8 @@ def hb.cmd(k: Nat, +s: hb.S, +t: String, +w: String, +rest: String, +id: Nat, +p
       Bool.pick(IO(hb.S), String.is_empty(rest), hb.comp.prompt(s, id), hb.set.compactor(s, rest))
     case 28n:
       hb.relay.cmd(s, rest)
+    case 29n:
+      hb.thoughts.cmd(s, rest)
     case _:
       hb.tell.user(s, w ++ " is no command; nothing was sent. /help lists the commands.")
 
@@ -3817,7 +3875,6 @@ def hb.on(+s: hb.S, m: Maybe<&1, E.ev.Ev>) -> IO(hb.S):
     case Some{E.ev.Show{+who, +kind, +text}}:
       do IO<hb.S>:
         Unit <- hb.print(s, who, kind, text)
-        Unit <- Bool.pick(IO(Unit), Bool.and(String.eq(kind, "mind"), String.is_empty(who)), hb.thought.pub(s, text), IO.pure(Unit, Unit{}))
         # the chat's line after a turn (the prompt cache's share read), for
         # mugen-app too (the user, 12-12: "I'm also not seeing the cache hits
         # in mugen-app"): kind usage in run/said.jsonl

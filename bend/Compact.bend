@@ -137,8 +137,8 @@ def cp.kept(+line: String, +best: Maybe<&2, String>) -> Maybe<&2, String>:
 
 def cp.with(a: A.ap.Ask, bs: List<&2, V.vw.B>) -> A.ap.Ask:
   match a:
-    case A.ap.Ask{p, sy, b, t, se, pa}:
-      A.ap.Ask{p, sy, bs, t, se, pa}
+    case A.ap.Ask{p, sy, b, t, se, pa, th}:
+      A.ap.Ask{p, sy, bs, t, se, pa, th}
 
 # try t ended e, judged v; best: the shortest line so far
 type cp.Outcome is Data:
@@ -168,7 +168,7 @@ def cp.tries.go(n: Nat, v: Nat, +relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +not
 def cp.build.ctl(+relay: Bool, +cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), +ctl: String, job: M.me.Job) -> IO(cp.Outcome):
   match job:
     case M.me.Job{l, i, +blocks, +text}:
-      +a = {A.ap.Ask{pick, system, blocks, [], 0, True{}} : A.ap.Ask}
+      +a = {A.ap.Ask{pick, system, blocks, [], 0, True{}, False{}} : A.ap.Ask}
       do IO<cp.Outcome>:
         +e : cp.End <- cp.call.ctl(relay, cfg, a, notes, ctl)
         cp.tries.go(6n, cp.verdict(e, 1), relay, cfg, a, notes, ctl, blocks, text, 1, e, None{})

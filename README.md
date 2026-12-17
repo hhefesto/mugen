@@ -263,7 +263,7 @@ opus-5.5 · medium slow · summaries on haiku-5.5 · 87% left · auto
 
 Each entry is a block: your message (`❯`), mugen's reply (`●`, with a
 little markdown: code, headings, bullets, tables), its summarized
-thinking (`✻`), and each tool call with its result: the command or
+thinking (`✻`, only after `/thoughts on`), and each tool call with its result: the command or
 path asked, how it went (`✓ 0.4 s`,
 `✗ exit 1`, `✂ cut`), its first lines of output, and for an edit or a
 write the diff, with the file's line numbers, each line taken out on red and
@@ -412,7 +412,12 @@ Commands:
   note; nothing more till your next message).
 - `/model opus-5.5|sonnet-5.5|haiku-5.5`, `/effort low..max` (`/effort
   next`: the one after), `/speed slow|fast` (`/speed next`: the other,
-  as `Shift-Tab`; `/speed` alone says which). Only the
+  as `Shift-Tab`; `/speed` alone says which). `/thoughts on|off`:
+  whether mugen asks the model for its thoughts summarized and shows
+  them dim between its tool calls. Off at first: no call asks for them,
+  so none comes; on or off they are kept nowhere (not in the chat, its
+  memory or a file). It holds from the next call on, across restarts.
+  Only the
   model picked answers: never an earlier one in its place (Claude Code's
   switch on a refusal or an outage is turned off). A refused turn is
   asked once more by mugen itself, with a note in the chat that says no
@@ -521,7 +526,7 @@ browser) and Emacs, mugen writes its state beside the log, in
 `~/.mugen/run/`: `state.json` (mode, model, effort, speed, room left,
 goal, agents, the messages waiting, account, limits; `"emacs": 1`),
 `said.jsonl` (what it shows only on its screen: commands' replies,
-`/status`, `/help`, `/cache`, and the line after each turn, kind `usage`), `thoughts.jsonl` (its thoughts), `term.json`
+`/status`, `/help`, `/cache`, and the line after each turn, kind `usage`), `term.json`
 while a `!` command runs in a window of its own, and `usage/DAY.jsonl`
 (each request's tokens, for `/cache`).
 

@@ -351,7 +351,7 @@ mugen --api</pre>
     <section id="screen">
       <div class="eyebrow">The screen</div>
       <h2>What you see</h2>
-      <p>The chat fills the top. Each entry is a block: your message after <code>❯</code>, mugen's reply after <code>●</code> (with its code blocks, headings, bullets, tables and <code>code</code> set apart), its summarized thinking after <code>✻</code>, notes after <code>※</code>, an agent's report after <code>◆</code>. Your messages and mugen's replies show the time they were logged, dim, at the right of the blank row over them (<code>21:40</code>), with the day too where it changes (<code>Fri Nov 27 · 21:40</code>).</p>
+      <p>The chat fills the top. Each entry is a block: your message after <code>❯</code>, mugen's reply after <code>●</code> (with its code blocks, headings, bullets, tables and <code>code</code> set apart), its summarized thinking after <code>✻</code> (only after <code>/thoughts on</code>; off at first, and kept nowhere), notes after <code>※</code>, an agent's report after <code>◆</code>. Your messages and mugen's replies show the time they were logged, dim, at the right of the blank row over them (<code>21:40</code>), with the day too where it changes (<code>Fri Nov 27 · 21:40</code>).</p>
       <ul>
         <li><strong>A tool call is one block.</strong> Its header says the tool, what it was asked (a shell's command, a file's path) and how it went on the right: <code>✓ 0.4 s</code>, <code>✗ exit 1 · 0.2 s</code>, <code>✂ cut</code>, <code>■ stopped</code>, or <code>running…</code>. Under it, the first lines of its output.</li>
         <li><strong>An edit or a write shows its diff,</strong> with the line numbers of the file, each taken-out line on a red background and each added one on a green one (so too the lines of a <code>```diff</code> block in a reply), long lines wrapped under their own text.</li>
@@ -622,7 +622,6 @@ mugen --api</pre>
     emacs/in/               <span class="c">what an Emacs asks (M-x mugen): a JSON file an ask, read and deleted</span>
     emacs/driven            <span class="c">while an Emacs writes the input (emacs mode): its pid</span>
     said.jsonl              <span class="c">what mugen showed only on its screen: command replies, /status, /help</span>
-    thoughts.jsonl          <span class="c">its thoughts (✻), by where they sit in the log</span>
     term.json  term/        <span class="c">a <code>!</code> command running in a window of its own; its output and exit</span>
   lock                      <span class="c">one mugen per data dir: its pid and tmux pane</span></pre>
       <p>The log and the tree are JSON lines, a file per day, so any tool can read them.</p>
@@ -686,7 +685,7 @@ mugen --api</pre>
         <li><strong>Send now</strong> (as <kbd>C-s</kbd>) shows while messages wait for mugen; the menu also stops the turn, restarts mugen (<code>/restart</code>), and switches Claude Code's account (<code>/login</code>: Anthropic's page opens in a new tab).</li>
         <li><strong><code>!ns</code></strong>, from the menu or typed: the command runs in its own tmux window (as on the screen), and a panel shows that window and says where to type the password; a bar above the message box (“!ns waits for your password”) stays until the command ends and opens the panel again. Its box types into the window, the password for sudo too, only on the page opened over the tailnet (WireGuard from the phone to the computer, end to end), never through the public name, where Cloudflare and the tunnel's host would carry it; the password goes from the page to the window by tmux's paste, never to mugen, never on a command line.</li>
       </ul>
-      <p>mugen 0.11.0 and later write what the page needs beside the log (<code>run/state.json</code>, <code>said.jsonl</code>, <code>thoughts.jsonl</code>, <code>term.json</code>); with an older mugen the page shows what the log says alone.</p>
+      <p>mugen 0.11.0 and later write what the page needs beside the log (<code>run/state.json</code>, <code>said.jsonl</code>, <code>term.json</code>; till 0.46.4 <code>thoughts.jsonl</code> too, its thoughts, written no more); with an older mugen the page shows what the log says alone.</p>
     </section>
 
     <section id="emacs">

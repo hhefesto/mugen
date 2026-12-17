@@ -39,6 +39,13 @@ type K is Data:
 def cfg() -> C.cc.Cfg:
   C.cc.Cfg{0, "claude", "", 0, "/run", "/work", "", ""}
 
+# The model's thoughts (/thoughts on|off, off at first: the user, 12-16):
+# off, no wire asks for them, so none comes; the body the API is sent, with
+# and without
+def body(think: Bool) -> String:
+  A.ap.body(A.ap.Cfg{"curl", "https://api.anthropic.com/v1/messages", 16000, "web_search_20260209", 1, cfg(), ""},
+    A.ap.Ask{A.ap.Pick{"opus-5.5", "high", "slow"}, "system", [], [], 0, False{}, think}, [])
+
 # a run's stdout read as a summary's step is
 def step(+exit: U32, ls: List<&2, String>) -> A.ap.Step:
   A.ap.cc.res(cfg(), exit, "", C.cc.once.read("claude-haiku-5-5", T.tx.join(ls, "\n")))
@@ -195,6 +202,14 @@ def cases() -> List<&2, K>:
   , K{"a call's refusal: its note names no trigger", b(names.trigger(G.ag.cc.refusal())), "false"}
   , K{"a call's overload: as before", end.of(529, "", "API Error: 529 Overloaded"), "false 3 " ++ G.ag.busy()}
   , K{"a call's other error: its why, as before", end.of(0, "", "API Error: 400 bad"), "false 3 Claude Code: API Error: 400 bad"}
+  , K{"thoughts off: the API is asked to omit them", b(String.contains(body(False{}), "\"display\":\"omitted\"")), "true"}
+  , K{"thoughts off: the API is not asked for them summarized", b(String.contains(body(False{}), "summarized")), "false"}
+  , K{"thoughts on: the API is asked for them summarized", b(String.contains(body(True{}), "\"display\":\"summarized\"")), "true"}
+  , K{"thoughts off: Claude Code is not asked for them", T.tx.join(C.cc.think(False{}, False{}), " "), ""}
+  , K{"thoughts on: Claude Code is asked for them summarized", T.tx.join(C.cc.think(True{}, False{}), " "), "--thinking-display summarized"}
+  , K{"thoughts on, a call with no tools (a summary): not asked", T.tx.join(C.cc.think(True{}, True{}), " "), ""}
+  , K{"an empty thinking block (thoughts off): no entry", Nat.show(List.length(&2, A.ap.Entry, A.ap.thought(""))), "0"}
+  , K{"a thinking block with words (thoughts on): one entry, shown", Nat.show(List.length(&2, A.ap.Entry, A.ap.thought("I look."))), "1"}
   ]
 
 def run(cs: List<&2, K>, +pass: Nat, +n: Nat) -> IO(Unit):

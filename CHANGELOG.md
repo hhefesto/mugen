@@ -2,6 +2,20 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.47.0 (2026-12-16)
+
+- The model's thoughts are off: no call asks for them (Claude Code runs
+  without `--thinking-display`, the API with `display: omitted`, codex
+  with `model_reasoning_summary="none"`), so none comes and none shows.
+  `/thoughts on` asks for them summarized again and shows them dim, as
+  before; `/thoughts off` stops; `/thoughts` alone says which, and so
+  does `/status`. The choice is kept across restarts (in `view.json`,
+  with the pick) and holds from the next call on. A summary or a goal
+  check never asks for them.
+- Thoughts are written nowhere: `~/.mugen/run/thoughts.jsonl` (what
+  mugen-app showed them from; 51 MB by 12-16) is no longer written. An
+  old one can be deleted.
+
 ## 0.46.4 (2026-12-16)
 
 - A summary's line is the summarizer's own words only: a block of

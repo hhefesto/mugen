@@ -100,9 +100,12 @@ def ap.fast(+p: ap.Pick) -> Bool:
 
 # A call: what it runs on, its system prompt, the blocks of its message
 # (marked: a cache entry ends after it), its tools' definitions, the most web
-# searches it runs (0: none), whether it is patient.
+# searches it runs (0: none), whether it is patient, whether its thoughts'
+# summaries are asked for (/thoughts on; else none is asked for, so none
+# comes: nothing of a model's reasoning to show, keep or leak. The user,
+# 12-16: "Off by default, with /thoughts on|off to turn them back on").
 type ap.Ask is Data:
-  ap.Ask{pick: ap.Pick, system: String, blocks: List<&2, V.vw.B>, tools: List<&2, J.Json>, searches: U32, patient: Bool}
+  ap.Ask{pick: ap.Pick, system: String, blocks: List<&2, V.vw.B>, tools: List<&2, J.Json>, searches: U32, patient: Bool, think: Bool}
 
 # a tool's result: its call's id, its text, whether it failed
 type ap.Bk is Data:
@@ -207,11 +210,12 @@ def ap.opt(b: Bool, kv: J.JKv) -> List<&2, J.JKv>:
       []
 
 # the request's body (Anthropic.body), not streamed: adaptive thinking,
-# summarized; the system prompt marked, and the top level as the last block
+# summarized if the call asks for its thoughts, else omitted (the blocks
+# come empty, signed); the system prompt marked, and the top level as the last block
 # is; no fallback to another model
 def ap.body(+cfg: ap.Cfg, a: ap.Ask, its: List<&2, ap.Item>) -> String:
   match a:
-    case ap.Ask{+p, system, +blocks, defs, +searches, patient}:
+    case ap.Ask{+p, system, +blocks, defs, +searches, patient, think}:
       match p:
         case ap.Pick{+label, effort, +speed}:
           +id = ap.id(label)
@@ -219,7 +223,7 @@ def ap.body(+cfg: ap.Cfg, a: ap.Ask, its: List<&2, ap.Item>) -> String:
           J.js.write(J.JObj{List.concat(&2, J.JKv, [
             [J.JKv{"model", J.JStr{id}}, J.JKv{"max_tokens", J.js.u32(ap.cfg.max(cfg))},
               J.JKv{"system", J.JArr{[ap.text(system, True{})]}},
-              J.JKv{"thinking", J.JObj{[J.JKv{"type", J.JStr{"adaptive"}}, J.JKv{"display", J.JStr{"summarized"}}]}},
+              J.JKv{"thinking", J.JObj{[J.JKv{"type", J.JStr{"adaptive"}}, J.JKv{"display", J.JStr{Bool.pick(String, think, "summarized", "omitted")}}]}},
               J.JKv{"output_config", J.JObj{[J.JKv{"effort", J.JStr{effort}}]}}],
             ap.opt(ap.last.mark(blocks, False{}), J.JKv{"cache_control", ap.mark()}),
             ap.opt(Bool.not(List.is_empty(&2, J.Json, tools)), J.JKv{"tools", J.JArr{tools}}),
@@ -401,10 +405,14 @@ def ap.or.none(+t: String) -> String:
 def ap.s(+b: J.Json, +k: String) -> String:
   Maybe.default(&2, String, J.js.str(b, k), "")
 
+# a thinking block's entry: none for an empty one (thoughts not asked for)
+def ap.thought(+t: String) -> List<&2, ap.Entry>:
+  Bool.pick(List<&2, ap.Entry>, String.is_empty(t), [], [ap.Entry{"mind", t, ""}])
+
 def ap.entry(+b: J.Json) -> List<&2, ap.Entry>:
   +ty = ap.ty(b)
   Bool.pick(List<&2, ap.Entry>, String.eq(ty, "text"), [ap.Entry{"mugen", ap.s(b, "text"), ""}],
-    Bool.pick(List<&2, ap.Entry>, String.eq(ty, "thinking"), [ap.Entry{"mind", ap.s(b, "thinking"), ""}],
+    Bool.pick(List<&2, ap.Entry>, String.eq(ty, "thinking"), ap.thought(ap.s(b, "thinking")),
       Bool.pick(List<&2, ap.Entry>, Bool.or(String.eq(ty, "tool_use"), String.eq(ty, "server_tool_use")),
         [ap.Entry{"tool", ap.s(b, "name") ++ " " ++ J.js.write(Maybe.default(&2, J.Json, J.js.field(b, "input"), J.JObj{[]})), ap.s(b, "id")}],
         Bool.pick(List<&2, ap.Entry>, ap.is.result(ty),
@@ -607,7 +615,7 @@ def ap.note(+notes: Chan(String), +text: String) -> IO(Unit):
 
 def ap.ask.system(a: ap.Ask) -> String:
   match a:
-    case ap.Ask{p, sy, b, t, se, pa}:
+    case ap.Ask{p, sy, b, t, se, pa, th}:
       sy
 
 def ap.pick.effort(p: ap.Pick) -> String:
@@ -647,14 +655,19 @@ def ap.openai(+label: String) -> Bool:
 def ap.pick.pace(+p: ap.Pick) -> String:
   Bool.pick(String, Bool.or(ap.gemini(ap.pick.id(p)), ap.gapi(ap.pick.id(p))), ap.pick.effort(p), ap.pick.effort(p) ++ " " ++ ap.pick.speed(p))
 
+def ap.ask.think(a: ap.Ask) -> Bool:
+  match a:
+    case ap.Ask{p, sy, b, t, se, pa, th}:
+      th
+
 def ap.ask.pick(a: ap.Ask) -> ap.Pick:
   match a:
-    case ap.Ask{p, sy, b, t, se, pa}:
+    case ap.Ask{p, sy, b, t, se, pa, th}:
       p
 
 def ap.ask.blocks(a: ap.Ask) -> List<&2, V.vw.B>:
   match a:
-    case ap.Ask{p, sy, b, t, se, pa}:
+    case ap.Ask{p, sy, b, t, se, pa, th}:
       b
 
 def ap.res.body(r: ap.Res) -> String:
