@@ -2,6 +2,25 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.46.4 (2026-12-16)
+
+- A summary's line is the summarizer's own words only: a block of
+  deliberation a model wrote before it as text (`<thinking>...`,
+  `<think>`, `<reasoning>`, ...) is dropped, never kept in the memory and
+  never sent back to a model. Before, a line too long was pasted back
+  whole with "write the whole line again": with such a block in it, that
+  asked a model to write reasoning out again, and the model's safeguards
+  refused it (category `reasoning_extraction`). Measured on the 62904
+  such retries up to 12-16: 13668 of the 15041 whose line began with such
+  a tag were refused, 152 of the other 47863; of the 9711 calls refused
+  since 12-07, 9506 were these. An answer that was all block is asked
+  again with a note that holds none of it.
+- A turn the model's safeguards refused is asked once more by mugen
+  itself, in a new call, with a note kept in the chat: no reasoning
+  extraction of any kind (no model's thinking or reasoning shown, quoted,
+  restated, summarized, asked for, or read from session logs). Refused
+  again, the turn ends with its "No reply" note, which says the same.
+
 ## 0.46.3 (2026-12-16)
 
 - Answering a question puts a blank line between its quote and the

@@ -114,11 +114,26 @@ def cp.best(b: Maybe<&2, String>, +e: cp.End, +text: String) -> Maybe<&2, String
       Bool.pick(Maybe<&2, String>, Bool.and(Bool.not(cp.end.ok(e)), Bool.not(U32.is_eq(cp.end.stop(e), 1))), None{},
         Some{T.tx.cut(T.tx.flat(text), R.tr.node())})
 
-# 0: no line (stop); 1: a line to keep, the last; 2: one too long, to ask again
+# an answer's line: its own words only (Tree.bend tr.own: no block of
+# deliberation written before it)
+def cp.line(+e: cp.End) -> String:
+  R.tr.own(cp.end.text(e))
+
+# 0: no line (stop; an empty answer; none after the last try); 1: a line to
+# keep, the last; 2: to ask again: one too long, or an answer with words
+# but no line of its own (all of it deliberation)
 def cp.verdict(+e: cp.End, +t: U32) -> Nat:
-  +line = T.tx.trim(cp.end.text(e))
-  Bool.pick(Nat, Bool.or(Bool.not(cp.end.ok(e)), String.is_empty(line)), 0n,
-    Bool.pick(Nat, Bool.or(U32.is_le(T.tx.bytes(line), R.tr.node()), U32.is_eq(t, cp.tries())), 1n, 2n))
+  +line = cp.line(e)
+  +last = U32.is_eq(t, cp.tries())
+  +none = String.is_empty(line)
+  +blank = String.is_empty(T.tx.trim(cp.end.text(e)))
+  Bool.pick(Nat, Bool.or(Bool.not(cp.end.ok(e)), Bool.or(blank, Bool.and(none, last))), 0n,
+    Bool.pick(Nat, none, 2n,
+      Bool.pick(Nat, Bool.or(U32.is_le(T.tx.bytes(line), R.tr.node()), last), 1n, 2n)))
+
+# the shortest line so far, with a try's: an answer with no line adds none
+def cp.kept(+line: String, +best: Maybe<&2, String>) -> Maybe<&2, String>:
+  Bool.pick(Maybe<&2, String>, String.is_empty(line), best, Some{cp.shorter(line, best)})
 
 def cp.with(a: A.ap.Ask, bs: List<&2, V.vw.B>) -> A.ap.Ask:
   match a:
@@ -139,10 +154,10 @@ def cp.tries.go(n: Nat, v: Nat, +relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +not
     case 1n+k 0n:
       IO.pure(cp.Outcome, cp.out(best, e, text))
     case 1n+k 1n:
-      IO.pure(cp.Outcome, cp.Outcome{False{}, Some{cp.shorter(T.tx.trim(cp.end.text(e)), best)}})
+      IO.pure(cp.Outcome, cp.Outcome{False{}, Some{cp.shorter(cp.line(e), best)}})
     case 1n+k _:
-      +line = T.tx.trim(cp.end.text(e))
-      +b2 = {Some{cp.shorter(line, best)} : Maybe<&2, String>}
+      +line = cp.line(e)
+      +b2 = cp.kept(line, best)
       +t2 = (t + 1 : U32)
       do IO<cp.Outcome>:
         +e2 : cp.End <- cp.call.ctl(relay, cfg, cp.with(a, List.append(&2, V.vw.B, blocks, [V.vw.B{R.tr.over(line), False{}}])), notes, ctl)

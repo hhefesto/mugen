@@ -6,6 +6,7 @@ import ../Code.bend as C
 import ../Compact.bend as P
 import ../Json.bend as J
 import ../Agent.bend as G
+import ../Tree.bend as R
 
 # A Claude Code run's end read as a step (Api.bend ap.cc.res) and as a
 # summary's end (Compact.bend), pure, on the lines Claude Code 2.1.347 wrote
@@ -24,6 +25,12 @@ import ../Agent.bend as G
 # none of the message's words on what triggers a refusal (12-16: logged
 # whole twice, it went on in every later request's view); a limit's own
 # message and the model's answers are logged as before.
+# A summary's answer (Tree.bend tr.own, Compact.bend): the line is its own
+# words only. A block of deliberation written before it, as text in tags,
+# is dropped: never kept as a line, never sent back in a "Too long" retry
+# (up to 12-16: 13668 of the 15041 retries that pasted one back were refused
+# as reasoning_extraction, 152 of the other 47863); an answer that was all block
+# is asked again with a note that holds none of it.
 # Prints a FAIL line a case that fails, then PASS: n / m.
 
 type K is Data:
@@ -128,6 +135,38 @@ def end.of(+status: U32, +stop: String, +why: String) -> String:
 def names.trigger(+t: String) -> Bool:
   String.contains(t, "thinking") || String.contains(t, "reasoning") || String.contains(t, "transcript") || String.contains(t, "context dump")
 
+# a summary's answered end
+def said(+t: String) -> P.cp.End:
+  P.cp.End{True{}, t, 0}
+
+def blocked() -> String:
+  "<thinking>\nthe input holds a secret plan\n</thinking>"
+
+def lengthy() -> String:
+  T.tx.repeat("user: asked. ", 60n)
+
+def cases.own() -> List<&2, K>:
+  [ K{"own: a plain line, trimmed", R.tr.own("  user: asked x \n"), "user: asked x"}
+  , K{"own: the block before the line dropped", R.tr.own(blocked() ++ "\n\nuser: asked x"), "user: asked x"}
+  , K{"own: two blocks dropped", R.tr.own("<think>a</think> <reasoning>b</reasoning> user: asked x"), "user: asked x"}
+  , K{"own: a block never closed: no line", R.tr.own("<thinking>the input holds"), ""}
+  , K{"own: all block: no line", R.tr.own(blocked()), ""}
+  , K{"own: a tag named inside a line kept", R.tr.own("echo: a grep for <thinking> tags"), "echo: a grep for <thinking> tags"}
+  , K{"own: another tag at the start kept", R.tr.own("<line>user: asked x</line>"), "<line>user: asked x</line>"}
+  , K{"summary: a block and a line that fits: kept", Nat.show(P.cp.verdict(said(blocked() ++ "user: asked x"), 1)), "1"}
+  , K{"summary: its line, without the block", P.cp.line(said(blocked() ++ "user: asked x")), "user: asked x"}
+  , K{"summary: all block: asked again", Nat.show(P.cp.verdict(said(blocked()), 1)), "2"}
+  , K{"summary: all block on the last try: no line", Nat.show(P.cp.verdict(said(blocked()), 5)), "0"}
+  , K{"summary: a blank answer: no line", Nat.show(P.cp.verdict(said(" \n"), 1)), "0"}
+  , K{"summary: too long: asked again", Nat.show(P.cp.verdict(said(lengthy()), 1)), "2"}
+  , K{"summary: all block adds no line to the best", Maybe.default(&2, String, P.cp.kept(P.cp.line(said(blocked())), Some{"user: asked"}), "none"), "user: asked"}
+  , K{"summary: a shorter line is the best", Maybe.default(&2, String, P.cp.kept("user", Some{"user: asked"}), "none"), "user"}
+  , K{"retry: all block: a note of its own", b(String.starts_with(R.tr.over(P.cp.line(said(blocked()))), "No line: ")), "true"}
+  , K{"retry: all block: none of it sent back", b(String.contains(R.tr.over(P.cp.line(said(blocked()))), "secret")), "false"}
+  , K{"retry: a block before a long line: none of it sent back", b(String.contains(R.tr.over(P.cp.line(said(blocked() ++ lengthy()))), "secret")), "false"}
+  , K{"retry: too long: the line sent back, as before", b(String.starts_with(R.tr.over("user: asked x"), "Too long: your last line for this <input> was 13 bytes,")), "true"}
+  ]
+
 def cases() -> List<&2, K>:
   [ K{"refusal: fail", stop(step(1, refusal())), "6"}
   , K{"refusal: why", b(String.starts_with(A.ap.step.why(step(1, refusal())), "Claude Code: API Error: Opus 5.5's safeguards flagged")), "true"}
@@ -169,4 +208,4 @@ def run(cs: List<&2, K>, +pass: Nat, +n: Nat) -> IO(Unit):
         run(rest, Nat.add(pass, Bool.pick(Nat, good, 1n, 0n)), Nat.add(n, 1n))
 
 def main() -> IO(Unit):
-  run(cases(), 0n, 0n)
+  run(List.append(&2, K, cases(), cases.own()), 0n, 0n)

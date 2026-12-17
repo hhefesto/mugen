@@ -414,9 +414,11 @@ Commands:
   next`: the one after), `/speed slow|fast` (`/speed next`: the other,
   as `Shift-Tab`; `/speed` alone says which). Only the
   model picked answers: never an earlier one in its place (Claude Code's
-  switch on a refusal or an outage is turned off). A refused turn ends
-  with "No reply: stopped: refusal"; a busy or unavailable model is
-  waited and asked again.
+  switch on a refusal or an outage is turned off). A refused turn is
+  asked once more by mugen itself, with a note in the chat that says no
+  model's thinking or reasoning is to be shown, quoted or asked for;
+  refused again, it ends with "No reply: stopped: refusal" and the same
+  reminder. A busy or unavailable model is waited and asked again.
 - `/plan`: mugen reads and proposes, changing nothing. `/auto` lets it act.
   `M-m` switches between them.
 - `/spell on|off`: the spellcheck (on as mugen starts); `/spell` alone

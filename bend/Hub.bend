@@ -1286,9 +1286,44 @@ def hb.limited(+s: hb.S, +now: Nat, +tz: U32, +at: Nat) -> IO(hb.S):
     Unit <- hb.limit.watch(Cc.cc.claude(A.ap.cfg.cc(hb.cfg.api(hb.cfg(s2)))), s2, Nat.div(wake, 1000n))
     return s2
 
+# Refusals -----------------------------------------------------------------------------
+
+# A turn's call the model's safeguards stopped (Agent.bend ag.cc.refusal;
+# the API's stop "refusal", Api.bend) is asked once more by mugen itself: a
+# new call, its message a note of mugen's that says what the user wants
+# (12-16: "I do not want reasoning extraction of any kind"; "in the retry
+# be explicit that it should NOT show thinking/reasoning"; "have the
+# recovery message after a stoppage of this kind remind that in the
+# chat"). The note is kept in the chat, so every later call reads it. A
+# call that note started is not asked again: its refusal is noted, with the
+# same words, and mugen waits for a message.
+def hb.refusal.is(+text: String) -> Bool:
+  Bool.or(String.starts_with(text, "stopped: a refusal"), String.starts_with(text, "stopped: refusal"))
+
+def hb.refusal.rule() -> String:
+  "The user wants no reasoning extraction of any kind: do NOT show, quote, restate, summarize or ask for thinking or reasoning (yours or any model's), in replies, files, tool calls or agents' tasks, and do not read or print it from session logs or transcripts. Give results, actions and short conclusions only."
+
+def hb.refusal.head() -> String:
+  "(mugen, not the user) The model's safeguards stopped the last reply"
+
+def hb.refusal.say() -> String:
+  hb.refusal.head() ++ " (a refusal). " ++ hb.refusal.rule() ++ " Continue the interrupted turn that way: check the view and the last tool results first, and do not repeat completed actions."
+
+# whether the call's messages hold mugen's note (its peek: hb.peek)
+def hb.refusal.asked(ms: List<&2, hb.Msg>) -> Bool:
+  match ms:
+    case []:
+      False{}
+    case hb.Msg{i, e, +pk} <> rest:
+      Bool.or(String.starts_with(pk, "note: " ++ hb.refusal.head()), hb.refusal.asked(rest))
+
+def hb.refusal.again(+s: hb.S, +ok: Bool, +text: String) -> Bool:
+  Bool.not(ok) && String.is_empty(hb.halt(s)) && Bool.not(hb.quit(s)) && hb.refusal.is(text) && Bool.not(hb.refusal.asked(hb.sent(s)))
+
 # the turn's call failed: at a usage limit (on Claude; never on Gemini, and
 # codex's own limit is said as codex says it), mugen goes on by itself
-# later; else it waits for a message
+# later; else it waits for a message (after a refusal, with what the user
+# wants said again: hb.refusal.rule)
 def hb.failed(+s: hb.S, +text: String) -> IO(hb.S):
   do IO<hb.S>:
     +now : Nat <- S.mu.wall()
@@ -1298,7 +1333,7 @@ def hb.failed(+s: hb.S, +text: String) -> IO(hb.S):
     +n : U32 = M.me.count(hb.mem(s))
     m : Maybe<&2, St.st.Root> <- St.st.message(hb.dir(s), Bool.pick(U32, U32.is_eq(n, 0), 0, (n - 1 : U32)))
     +hit : Bool = Bool.and(Bool.not(hb.on.ext(s)), Bool.or(Nat.is_gt(at, now), Bool.and(Bool.not(U32.is_eq(n, 0)), hb.limit.said(m))))
-    Bool.pick(IO(hb.S), hit, hb.limited(s, now, tz, at), hb.note(s, "No reply: " ++ hb.chop(text) ++ ". Send a message to try again."))
+    Bool.pick(IO(hb.S), hit, hb.limited(s, now, tz, at), hb.note(s, "No reply: " ++ hb.chop(text) ++ ". " ++ Bool.pick(String, hb.refusal.is(text), hb.refusal.rule() ++ " ", "") ++ "Send a message to try again."))
 
 # what mugen says for itself when the limit has reset
 def hb.limit.say() -> String:
@@ -2463,10 +2498,23 @@ def hb.relay.resume(+s: hb.S, +left: U32) -> IO(hb.S):
     +q : hb.S = hb.with.wait(hb.p.s(p), wait)
     hb.go.on(hb.queue(q, hb.p.msg(p)))
 
+# a refused call asked once more (hb.refusal.again): as a relayed turn goes
+# on, on the same model, with mugen's note
+def hb.refusal.resume(+s: hb.S, +left: U32) -> IO(hb.S):
+  +sent = hb.sent(s)
+  +fresh = hb.relay.fresh(sent, M.me.count(hb.mem(s)))
+  +wait = hb.requeue(sent, Bool.pick(U32, fresh, 1, left), hb.wait(s))
+  +next = hb.with.due(hb.with.sent(s, []), True{})
+  do IO<hb.S>:
+    +p : hb.P <- hb.push(next, "note", hb.refusal.say())
+    +q : hb.S = hb.with.wait(hb.p.s(p), wait)
+    hb.go.on(hb.queue(q, hb.p.msg(p)))
+
 def hb.relay.end(+s: hb.S, +ok: Bool, +text: String, +stop: U32, +left: U32) -> IO(hb.S):
   +eligible = hb.relay(s) && String.is_empty(hb.halt(s)) && Bool.not(hb.quit(s)) && Bool.not(ok) && U32.is_eq(stop, 7)
   +target = Cm.cm.next(eligible, hb.relay.from(hb.turn(s)), True{})
-  Bool.pick(IO(hb.S), Maybe.is_some(&2, String, target), hb.relay.resume(s, left), hb.ended(s, ok, text, left))
+  Bool.pick(IO(hb.S), Maybe.is_some(&2, String, target), hb.relay.resume(s, left),
+    Bool.pick(IO(hb.S), hb.refusal.again(s, ok, text), hb.refusal.resume(s, left), hb.ended(s, ok, text, left)))
 
 def hb.relay.goal(+s: hb.S, +goal: String, +ok: Bool, +text: String, +wire: Nat, +quota: Bool) -> IO(hb.S):
   +on = String.is_empty(hb.halt(s)) && Bool.not(hb.quit(s)) && List.is_empty(&2, hb.Msg, hb.wait(s)) && hb.goal.is(hb.goal(s), goal)

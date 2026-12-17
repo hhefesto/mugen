@@ -1,4 +1,7 @@
 #!/bin/sh
-# no other model's words kept
+# no other model's words kept (Claude Code's wire: it switched models). On
+# the API's wire nothing switches: the script's second answer is the same
+# model's, to mugen's own retry after the refusal, and is kept.
 set -e
+[ "$MUGEN_WIRE" = api ] && exit 0
 ! grep -q "an earlier model answers" "$1"/main/*.jsonl

@@ -167,6 +167,22 @@ def tx.trim_start(+s: String) -> String:
 def tx.trim(s: String) -> String:
   String.reverse(tx.trim_start(String.reverse(tx.trim_start(s))))
 
+# After ---------------------------------------------------------------------
+
+# the text after pat's first occurrence (None: none); n, pat's length less
+# one (pat is not empty)
+def tx.after.go(s: String, here: Bool, +pat: String, +n: Nat) -> Maybe<&2, String>:
+  match s here:
+    case SNil{} _:
+      None{}
+    case SCon{h, +t} True{}:
+      Some{String.drop(t, n)}
+    case SCon{h, +t} False{}:
+      tx.after.go(t, String.starts_with(t, pat), pat, n)
+
+def tx.after(+s: String, +pat: String) -> Maybe<&2, String>:
+  tx.after.go(s, String.starts_with(s, pat), pat, Nat.sub(String.length(pat), 1n))
+
 # Cut -----------------------------------------------------------------------
 
 def tx.fits8(+s: String, +room: U32) -> Bool:

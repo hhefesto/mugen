@@ -1,5 +1,6 @@
 #!/bin/sh
 set -e
-# the second call's message is the one left: its turn text ends with it
+# the second call's message is the one left, then mugen's note after the
+# refusal (the call is mugen's own retry): its turn text is the two
 last=$(grep -l '"tools"' log/*.json | tail -1)
-jq -e '.body.messages[0].content[-1].text == "Turn: the user'"'"'s new message:\n\nsecond"' "$last" > /dev/null
+jq -e '.body.messages[0].content[-1].text | (startswith("Turn: the user'"'"'s new message:\n\nsecond\n\n(mugen, not the user) The model'"'"'s safeguards stopped the last reply (a refusal). The user wants no reasoning extraction of any kind: do NOT show") and endswith("do not repeat completed actions."))' "$last" > /dev/null

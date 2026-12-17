@@ -115,6 +115,50 @@ def tr.task(+p: tr.P) -> String:
   Bool.pick(String, U32.is_eq(tr.l(p), 0), tr.leaf(U32.show(a)),
     tr.merge(U32.show(a) ++ "+" ++ U32.show(n), U32.show((a + n : U32)) ++ "+" ++ U32.show(n), U32.show(a), U32.show(tr.last(p))))
 
-# "Too long" (Memory.over): a retry's note for a line past NODE bytes
+# The tags a model may write its deliberation in, as text, before its line
+# (seen 12-07..16 from Haiku 5.5: <thinking> mostly; <think>, <reasoning>,
+# <reason>)
+def tr.tags() -> List<&2, String>:
+  ["thinking", "think", "reasoning", "reason", "thought", "thoughts", "scratchpad", "analysis", "reflection"]
+
+# s past the block <tag>...</tag> it starts with, trimmed ("" if never
+# closed: all of it was the block); None: it starts with none
+def tr.lead(tags: List<&2, String>, +s: String) -> Maybe<&2, String>:
+  match tags:
+    case []:
+      None{}
+    case +t <> rest:
+      Bool.pick(Maybe<&2, String>, String.starts_with(s, "<" ++ t ++ ">"),
+        Some{T.tx.trim(Maybe.default(&2, String, T.tx.after(s, "</" ++ t ++ ">"), ""))}, tr.lead(rest, s))
+
+def tr.own.go(n: Nat, m: Maybe<&2, String>, +s: String) -> String:
+  match n m:
+    case 1n+k Some{+x}:
+      tr.own.go(k, tr.lead(tr.tags(), x), x)
+    case 0n Some{+x}:
+      x
+    case _ None{}:
+      s
+
+# A compactor's answer, its own line only: trimmed, without the blocks of
+# deliberation it starts with (four at most). Such a block is never kept as
+# a line, and never sent back to a model: a "Too long" retry that pasted
+# one back, asking to "write the whole line again", asked a model to write
+# reasoning out again, and the model's safeguards refused it (category
+# reasoning_extraction; of the 62904 retries up to 12-16: 13668 of the
+# 15041 whose line began with such a tag refused, 152 of the other 47863).
+def tr.own(+s: String) -> String:
+  +t = T.tx.trim(s)
+  tr.own.go(4n, tr.lead(tr.tags(), t), t)
+
+# what the note for an answer with no line ends with
+def tr.only() -> String:
+  "Output only the line itself, as plain text: no tags, and no thinking or reasoning\ntext before or after it."
+
+# "Too long" (Memory.over): a retry's note for a line past NODE bytes (its
+# words as Memory.ts wrote them: tests/reference/memory is built on them);
+# for an answer that held no line (all of it a block of deliberation: ""),
+# a note that says so, with none of the answer in it
 def tr.over(+line: String) -> String:
-  "Too long: your last line for this <input> was " ++ U32.show(T.tx.bytes(line)) ++ " bytes,\nover the " ++ U32.show(tr.node()) ++ "-byte limit. Write the whole line again, cutting just\nenough of the least valuable items to fit before this cut:\n" ++ T.tx.cut(line, tr.node()) ++ "| \u{2190} LIMIT"
+  Bool.pick(String, String.is_empty(line), "No line: your last answer for this <input> held no line of its own.\nWrite the line. " ++ tr.only(),
+    "Too long: your last line for this <input> was " ++ U32.show(T.tx.bytes(line)) ++ " bytes,\nover the " ++ U32.show(tr.node()) ++ "-byte limit. Write the whole line again, cutting just\nenough of the least valuable items to fit before this cut:\n" ++ T.tx.cut(line, tr.node()) ++ "| \u{2190} LIMIT")
