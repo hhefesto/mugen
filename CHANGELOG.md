@@ -2,6 +2,17 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.47.2 (2026-12-18)
+
+- The shell tool keeps a command's `${name}`: since 0.46.1 systemd, which
+  runs each command in a scope of its own, replaced every `${name}` in the
+  command with its own variable of that name, mostly nothing, before the
+  shell saw it (`x=1; echo "${x}"` printed an empty line; `$x`,
+  `${x:-y}` and `${x:+y}` were kept). The scope is now started with
+  `--expand-environment=no`. A script in a file was never touched: only
+  the command's own text was. A result of a command with `${name}` in it,
+  run between 0.46.1 (12-15) and this, may be wrong.
+
 ## 0.47.1 (2026-12-16)
 
 - A screen that attaches, or reattaches after a `/restart`, shows the

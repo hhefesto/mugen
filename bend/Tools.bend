@@ -257,8 +257,13 @@ def tl.chomp(+s: String) -> String:
 # makes the status file first: if it is not there after systemd-run, no
 # scope was made (no user manager or bus) and the job runs as it did
 # before, never twice. cat stays in mugen's group.
+# --expand-environment=no: a scope's command line is else read by systemd
+# as a unit's is, every `${name}` in it replaced by the manager's variable
+# of that name, or by nothing (0.46.1 to 0.47.1: `${x}` of the command's
+# own was gone before its shell saw it; only `$x`, `${x:-y}` and `${x:+y}`
+# came through).
 def tl.shell.script() -> String:
-  "cd \"$2\" || exit 125\nrenice -n 10 -p $$ > /dev/null 2>&1\necho $$ > \"$1\"\necho \"$$ $(cut -d' ' -f22 /proc/$$/stat 2> /dev/null)\" >> \"$7\"\nm=${MUGEN_SHELL_MEM:-75%}\nj='echo 500 2> /dev/null > /proc/self/oom_score_adj\n: > \"$2\" || exit 125\n\"$0\" -c \"exec 2>&1\n$1\" < /dev/null\ns=$?\nif [ -n \"$3\" ] && [ $s != 0 ] && grep -qs \"^oom_kill [1-9]\" \"/sys/fs/cgroup$(sed -n \"s/^0:://p\" /proc/self/cgroup)/memory.events\"; then\n  echo \"[mugen: out of memory: past its cap, MemoryMax=$3 with no swap, the command was killed alone]\"\n  s=oom\nfi\necho $s > \"$2\"'\nif [ \"$m\" != off ] && command -v systemd-run > /dev/null 2>&1; then\n  systemd-run --user --scope --quiet --collect --slice=mugen.slice -p MemoryMax=\"$m\" -p MemorySwapMax=0 -p OOMPolicy=continue sh -c \"$j\" \"$3\" \"$4\" \"$6\" \"$m\" 2>&1 | cat > \"$5\"\nfi\n[ -e \"$6\" ] || sh -c \"$j\" \"$3\" \"$4\" \"$6\" \"\" 2>&1 | cat > \"$5\""
+  "cd \"$2\" || exit 125\nrenice -n 10 -p $$ > /dev/null 2>&1\necho $$ > \"$1\"\necho \"$$ $(cut -d' ' -f22 /proc/$$/stat 2> /dev/null)\" >> \"$7\"\nm=${MUGEN_SHELL_MEM:-75%}\nj='echo 500 2> /dev/null > /proc/self/oom_score_adj\n: > \"$2\" || exit 125\n\"$0\" -c \"exec 2>&1\n$1\" < /dev/null\ns=$?\nif [ -n \"$3\" ] && [ $s != 0 ] && grep -qs \"^oom_kill [1-9]\" \"/sys/fs/cgroup$(sed -n \"s/^0:://p\" /proc/self/cgroup)/memory.events\"; then\n  echo \"[mugen: out of memory: past its cap, MemoryMax=$3 with no swap, the command was killed alone]\"\n  s=oom\nfi\necho $s > \"$2\"'\nif [ \"$m\" != off ] && command -v systemd-run > /dev/null 2>&1; then\n  systemd-run --user --scope --quiet --collect --expand-environment=no --slice=mugen.slice -p MemoryMax=\"$m\" -p MemorySwapMax=0 -p OOMPolicy=continue sh -c \"$j\" \"$3\" \"$4\" \"$6\" \"$m\" 2>&1 | cat > \"$5\"\nfi\n[ -e \"$6\" ] || sh -c \"$j\" \"$3\" \"$4\" \"$6\" \"\" 2>&1 | cat > \"$5\""
 
 def tl.text.of(r: Result<&1, &1, U32 & String, String>) -> String:
   match r:
