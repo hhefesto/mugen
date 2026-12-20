@@ -4,8 +4,8 @@ set -e
 test "$(grep -c '^new gpt-6.3-astra medium$' codex.log)" = 1
 test "$(grep -c '^resume gpt-6.3-astra medium$' codex.log)" = 2
 # the summaries': a thread of theirs made, then resumed
-grep -q '^new gpt-6-luna medium$' codex.log
-grep -q '^resume gpt-6-luna medium$' codex.log
+grep -q '^new gpt-6-luna low$' codex.log
+grep -q '^resume gpt-6-luna low$' codex.log
 ! grep -q '^own ' codex.log
 ls "$1"/run/codex/main/*/rollout "$1"/run/codex/once.0/*/rollout > /dev/null
 # nothing asked of Claude

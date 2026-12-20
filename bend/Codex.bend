@@ -72,16 +72,6 @@ import ./Agy.bend as Y
 def cx.is(+label: String) -> Bool:
   Bool.or(String.starts_with(label, "gpt-"), String.starts_with(label, "codex-"))
 
-# the summaries' model beside an OpenAI one (the user, 12-11: "An
-# equivalent to Haiku also has to be chosen for the openai stack"): GPT-6
-# Luna, codex's "fast and affordable model for easier tasks", at its own
-# default effort
-def cx.light() -> String:
-  "gpt-6-luna"
-
-def cx.light.effort() -> String:
-  "medium"
-
 # Arguments -----------------------------------------------------------------
 
 def cx.opt(b: Bool, xs: List<&2, String>) -> List<&2, String>:

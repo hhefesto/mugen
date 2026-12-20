@@ -392,7 +392,7 @@ law compactor_auto_claude:
   {Cm.cm.auto(0n) == Cm.cm.Pick{"haiku-5.5", "high", "slow"} : Cm.cm.Pick}
 
 law compactor_auto_openai:
-  {Cm.cm.auto(2n) == Cm.cm.Pick{"gpt-6-luna", "medium", "slow"} : Cm.cm.Pick}
+  {Cm.cm.auto(2n) == Cm.cm.Pick{"gpt-6-luna", "low", "slow"} : Cm.cm.Pick}
 
 law compactor_auto_gemini_flash:
   {Cm.cm.auto(1n) == Cm.cm.Pick{"gemini-3.1-flash-lite", "low", "slow"} : Cm.cm.Pick}

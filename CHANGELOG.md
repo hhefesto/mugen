@@ -2,6 +2,11 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.47.3 (2026-12-20)
+
+- Luna summaries default to low effort, both automatically and when
+  chosen by name or number. Explicit efforts and saved pins still win.
+
 ## 0.47.2 (2026-12-18)
 
 - The shell tool keeps a command's `${name}`: since 0.46.1 systemd, which

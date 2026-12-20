@@ -536,7 +536,7 @@ mugen --api</pre>
           <div class="how">/model gpt-6.3-astra</div>
           <ul>
             <li>An OpenAI model's calls run on OpenAI's Codex CLI (<code>codex exec</code>), on either wire, with codex's own sign-in (<code>codex login</code>, a ChatGPT plan). mugen passes it no API key, and <code>/model</code> says so if codex is not signed in.</li>
-            <li>Summaries go to <code>gpt-6-luna</code> at medium (unless <code>MUGEN_COMPACTOR</code> is set). <code>/effort</code> is low to max; <code>/speed fast</code> is OpenAI's priority tier.</li>
+            <li>Summaries go to <code>gpt-6-luna</code> at low (unless <code>MUGEN_COMPACTOR</code> is set). <code>/effort</code> is low to max; <code>/speed fast</code> is OpenAI's priority tier.</li>
             <li>codex runs the tool loop, mugen serves its tools over MCP; codex's own shell, patches, apps, agents, memories and hooks are off, its sandbox read-only, your codex config unread. Its web search is on.</li>
             <li>The prompt cache: OpenAI keys it by codex's thread, so the turns resume one thread kept for them and the summaries share eight, each put back to its first message before a call. <code>/cache</code> shows the share read.</li>
             <li>A message sent while mugen works is taken when its turn ends. Text only: an image is named, not sent.</li>

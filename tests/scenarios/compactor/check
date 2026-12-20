@@ -17,8 +17,8 @@ done
 # 2) Usage metadata for gemini-2.5-flash-lite was recorded as kind "sum" with cache read.
 jq -se 'any(.[]; .model == "gemini-2.5-flash-lite" and .kind == "sum" and .read == 80 and .in == 20)' "$1"/run/usage/*.jsonl > /dev/null
 
-# 3) Codex ran gpt-6-luna medium for cross-vendor compaction.
-grep -q 'gpt-6-luna "medium"$' codex.log
+# 3) Codex ran gpt-6-luna low for cross-vendor compaction.
+grep -q 'gpt-6-luna "low"$' codex.log
 
 # 4) Explicit /compactor gemini-4-hydrogen ran on agy sign-in (with API keys unset).
 grep -q '^gemini-4-hydrogen low sign-in$' agy.log

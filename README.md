@@ -153,7 +153,7 @@ paste it as `/login CODE`. The chat's next call goes with that account.
 - **OpenAI's models, on codex with its own sign-in.** `/model
   gpt-6.3-astra` (or `gpt-6.2-sol`, `gpt-6-luna`: 11 to 13 in `/model`'s
   list; `/model LABEL`, `MUGEN_PICK` and `MUGEN_COMPACTOR` take any `gpt-`
-  id) runs the chat's calls and its summaries (`gpt-6-luna:medium`, unless
+  id) runs the chat's calls and its summaries (`gpt-6-luna:low`, unless
   `MUGEN_COMPACTOR` is set) on OpenAI's Codex CLI (`codex exec`, the
   equivalent of `claude -p`), on either wire above, with codex's own
   sign-in (`codex login`, a ChatGPT plan): mugen passes it no API key

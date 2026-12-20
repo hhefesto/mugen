@@ -3,6 +3,7 @@ import Base
 import ../Text.bend as T
 import ../Json.bend as J
 import ../Codex.bend as X
+import ../Compactor.bend as Cm
 
 # codex's wire (Codex.bend), pure: its events read as Claude Code's (`codex
 # exec --json`'s own lines, as codex 0.177.1 wrote them: an answer in one
@@ -99,8 +100,8 @@ def cases() -> List<&2, C>:
     "/r/main.cx.prompt||gpt-6.3-astra:high:slow:plain|/r/main.cc.system|/r/main.cc.mcp.out|0"},
    C{"args: the chat's thread, fast, searching", T.tx.join(List.take(&2, String, List.drop(&2, String, args("/r/main.cx.prompt", "/r/codex", True{}, True{}, []), 11n), 6n), "|"),
     "/r/main.cx.prompt|/r/codex|gpt-6.3-astra:high:fast:search|/r/main.cc.system|/r/main.cc.mcp.out|0"},
-   C{"args: a summary's, one of the threads they share", T.tx.join(List.take(&2, String, List.drop(&2, String, X.cx.args("codex", "", "/r/codex", X.cx.slots(), "/r/once.cx.system", "", "gpt-6-luna", "medium", False{}, False{}, False{}, []), 11n), 7n), "|"),
-    "|/r/codex|gpt-6-luna:medium:slow:plain|/r/once.cx.system||8|codex"},
+   C{"args: a summary's, one of the threads they share", T.tx.join(List.take(&2, String, List.drop(&2, String, X.cx.args("codex", "", "/r/codex", X.cx.slots(), "/r/once.cx.system", "", Cm.cm.pick.model(Cm.cm.auto(2n)), Cm.cm.pick.effort(Cm.cm.auto(2n)), False{}, False{}, False{}, []), 11n), 7n), "|"),
+    "|/r/codex|gpt-6-luna:low:slow:plain|/r/once.cx.system||8|codex"},
    C{"args: codex's, no tools", T.tx.join(List.drop(&2, String, args("", "", False{}, False{}, []), 17n), " "), head("disabled") ++ " " ++ off() ++ " -"},
    C{"args: fast, searching, our MCP server", T.tx.join(List.drop(&2, String, args("", "", True{}, True{}, [J.JStr{"-c"}, J.JStr{"relay"}]), 17n), " "),
     head("live") ++ " -c service_tier=\"priority\" " ++ off()
@@ -112,7 +113,8 @@ def cases() -> List<&2, C>:
    C{"the wrapper: the seed resumed, else a thread of its own", yn(Bool.and(String.contains(X.cx.sh(), "{ \"$prog\" exec resume \"$(cat \"$d/id\")\" \"$@\"; echo $? > \"$d/status\"; } | tee \"$d/out\"\n"), String.ends_with(X.cx.sh(), "fi\nexec \"$prog\" exec --ephemeral \"$@\"\n"))), "y"},
    C{"the wrapper: a thread's lock, the first free of the shared ones", yn(Bool.and(String.contains(X.cx.sh(), "    exec 9> \"$d/once.$i.lock\"\n    if flock -n 9 2> /dev/null; then break; fi\n"), String.contains(X.cx.sh(), "  exec 9> \"$d/main.lock\"\n  flock 9 2> /dev/null\n  d=$d/main\n"))), "y"},
    C{"OpenAI's models", yn(X.cx.is("gpt-6.3-astra")) ++ yn(X.cx.is("gpt-6-luna")) ++ yn(X.cx.is("codex-auto-review")) ++ yn(X.cx.is("opus-5.5")) ++ yn(X.cx.is("gemini-4-carbon")) ++ yn(X.cx.is("")), "yyynnn"},
-   C{"the summaries' model", X.cx.light() ++ ":" ++ X.cx.light.effort(), "gpt-6-luna:medium"},
+   C{"Luna by name", Cm.cm.default.effort("gpt-6-luna"), "low"},
+   C{"other OpenAI compactors", Cm.cm.default.effort("gpt-6.3-astra"), "medium"},
    C{"the seed's tag", X.cx.tag("gpt-6-luna", "", False{}, False{}) ++ " " ++ X.cx.tag("gpt-6.2-sol", "max", True{}, True{}), "gpt-6-luna::slow:plain gpt-6.2-sol:max:fast:search"}]
 
 def run(cs: List<&2, C>, +pass: Nat, +n: Nat) -> IO(Unit):
