@@ -104,7 +104,9 @@ paste it as `/login CODE`. The chat's next call goes with that account.
   Both agy routes share Gemini quota. `/compactor auto` checks again.
   A plain `/compactor` opens the picker; `/compactor haiku-5.5` pins Haiku
   even when you switch chat vendors. `/compactor auto` restores the defaults
-  (Haiku beside Claude, Luna beside OpenAI, Flash beside Gemini). Both
+  (Haiku beside Claude, Luna beside OpenAI, Flash beside Gemini). Auto
+  and named choices use low effort by default. To pin another level,
+  give it explicitly, e.g. `/compactor gpt-6-luna:medium`. Both
   settings persist in `view.json`, taking precedence over `MUGEN_COMPACTOR`.
   A change starts unfinished summaries on the new model without waiting
   for old calls. An old request already sent may finish and incur usage,

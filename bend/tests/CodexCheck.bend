@@ -114,7 +114,7 @@ def cases() -> List<&2, C>:
    C{"the wrapper: a thread's lock, the first free of the shared ones", yn(Bool.and(String.contains(X.cx.sh(), "    exec 9> \"$d/once.$i.lock\"\n    if flock -n 9 2> /dev/null; then break; fi\n"), String.contains(X.cx.sh(), "  exec 9> \"$d/main.lock\"\n  flock 9 2> /dev/null\n  d=$d/main\n"))), "y"},
    C{"OpenAI's models", yn(X.cx.is("gpt-6.3-astra")) ++ yn(X.cx.is("gpt-6-luna")) ++ yn(X.cx.is("codex-auto-review")) ++ yn(X.cx.is("opus-5.5")) ++ yn(X.cx.is("gemini-4-carbon")) ++ yn(X.cx.is("")), "yyynnn"},
    C{"Luna by name", Cm.cm.default.effort("gpt-6-luna"), "low"},
-   C{"other OpenAI compactors", Cm.cm.default.effort("gpt-6.3-astra"), "medium"},
+   C{"other OpenAI compactors", Cm.cm.default.effort("gpt-6.3-astra"), "low"},
    C{"the seed's tag", X.cx.tag("gpt-6-luna", "", False{}, False{}) ++ " " ++ X.cx.tag("gpt-6.2-sol", "max", True{}, True{}), "gpt-6-luna::slow:plain gpt-6.2-sol:max:fast:search"}]
 
 def run(cs: List<&2, C>, +pass: Nat, +n: Nat) -> IO(Unit):

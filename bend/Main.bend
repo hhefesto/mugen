@@ -118,7 +118,7 @@ def mn.key(+api: Bool, +curl: String, r: Result<&1, &1, U32 & String, String>) -
 # and prompts the model sees, the files under ~/.mugen, the wires to the
 # API or Claude Code), and only then; see AGENTS.md, Versions
 def mn.version() -> String:
-  "0.47.3"
+  "0.47.4"
 
 def mn.usage() -> String:
   "usage: mugen [serve | attach | --api | login | logout | cache [DAYS] | move KIND | agy [--model gemini-ID] -p [PROMPT] | --version]\n  mugen serve   own one chat, accepting local terminal clients (no network port)\n  mugen attach  attach a terminal to that chat; /quit detaches only this terminal\n  mugen        attaches when a server is running; otherwise runs on Claude Code's CLI (claude -p), signed in with a Claude plan\n  mugen --api  runs on the Messages API, with ANTHROPIC_API_KEY\n  (either way, /model gemini-4-carbon and the like run on Google's Antigravity CLI, agy, with agy's own sign-in; /model gpt-6.3-astra and the like on OpenAI's Codex CLI, codex, with its own sign-in, codex login)\n  mugen agy -p [PROMPT]  ask Gemini once (default gemini-4-carbon; stdin if omitted); uses agy's own sign-in, no chat\n  mugen login  signs Claude Code in to your Claude plan (claude auth login), or to another account\n  mugen logout signs Claude Code out (claude auth logout)\n  mugen cache [DAYS]  prints the prompt cache's page, as /cache does (the last 7 days, or DAYS), whether a mugen runs or not\n  mugen move KIND  migrate old replies with mugen stopped (README: Moving a data dir)\n  mugen --version  says mugen's version"

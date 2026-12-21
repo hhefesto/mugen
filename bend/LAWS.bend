@@ -388,8 +388,16 @@ law relay_codex_limit:
 law relay_agy_limit:
   {Cm.cm.quota("QUOTA_EXHAUSTED") == True{} : Bool}
 
+law compactor_named_low:
+  for label: String
+  {Cm.cm.default.effort(label) == "low" : String}
+
+law compactor_auto_low:
+  for w: Nat
+  {Cm.cm.pick.effort(Cm.cm.auto(w)) == "low" : String}
+
 law compactor_auto_claude:
-  {Cm.cm.auto(0n) == Cm.cm.Pick{"haiku-5.5", "high", "slow"} : Cm.cm.Pick}
+  {Cm.cm.auto(0n) == Cm.cm.Pick{"haiku-5.5", "low", "slow"} : Cm.cm.Pick}
 
 law compactor_auto_openai:
   {Cm.cm.auto(2n) == Cm.cm.Pick{"gpt-6-luna", "low", "slow"} : Cm.cm.Pick}

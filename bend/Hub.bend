@@ -4082,7 +4082,7 @@ def hb.pub.strs(xs: List<&2, String>) -> List<&2, J.Json>:
 def hb.pub.state(+s: hb.S, +lim: String) -> String:
   +p = hb.pick(s)
   J.js.write(J.JObj{[J.JKv{"plan", J.JBool{hb.plan(s)}}, J.JKv{"model", J.JStr{hb.pick.model(p)}}, J.JKv{"effort", J.JStr{A.ap.pick.effort(p)}}, J.JKv{"speed", J.JStr{A.ap.pick.speed(p)}},
-    J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"compactor_pinned", J.JBool{hb.comp.pinned(s)}}, J.JKv{"relay", J.JStr{hb.relay.label(s)}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
+    J.JKv{"compactor", J.JStr{hb.pick.model(hb.compactor(s))}}, J.JKv{"compactor_effort", J.JStr{A.ap.pick.effort(hb.compactor(s))}}, J.JKv{"compactor_pinned", J.JBool{hb.comp.pinned(s)}}, J.JKv{"relay", J.JStr{hb.relay.label(s)}}, J.JKv{"what", J.JStr{hb.what.of(hb.turn(s), s)}},
     J.JKv{"left", J.js.u32(hb.left(s))}, J.JKv{"goal", J.JStr{Maybe.default(&2, String, hb.goal(s), "")}},
     J.JKv{"agents", J.JArr{hb.pub.strs(hb.working(hb.agents(s)))}}, J.JKv{"blind", J.JArr{hb.pub.strs(hb.blind(hb.agents(s)))}}, J.JKv{"busy", J.JBool{hb.working.now(s)}},
     J.JKv{"held", J.JArr{hb.pub.strs(List.append(&2, String, hb.peeks(hb.wait(s)), hb.held.peeks(hb.held(s))))}},

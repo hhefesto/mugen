@@ -657,6 +657,21 @@ def Laws.relay_busy(): {==}
 def Laws.relay_codex_limit(): {==}
 def Laws.relay_agy_limit(): {==}
 
+def Laws.compactor_named_low(label): {==}
+
+def Laws.compactor_auto_low(w):
+  match w:
+    case 0n:
+      {==}
+    case 1n:
+      {==}
+    case 2n:
+      {==}
+    case 3n:
+      {==}
+    case 4n+k:
+      {==}
+
 def Laws.compactor_auto_claude():
   {==}
 

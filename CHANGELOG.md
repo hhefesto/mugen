@@ -2,6 +2,11 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.47.4 (2026-12-21)
+
+- Default every automatic and named compactor to low effort. Keep
+  explicit levels and report the live compactor effort to mugen-app.
+
 ## 0.47.3 (2026-12-20)
 
 - Luna summaries default to low effort, both automatically and when

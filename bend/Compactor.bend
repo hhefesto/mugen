@@ -121,7 +121,7 @@ def cm.auto(chat_wire: Nat) -> cm.Pick:
     case 3n:
       cm.Pick{"gemini-3.1-flash-lite", "low", "slow"}
     case _:
-      cm.Pick{"haiku-5.5", "high", "slow"}
+      cm.Pick{"haiku-5.5", "low", "slow"}
 
 # Only auto Gemini may adapt. Without the dedicated key or a listed Flash
 # use the signed-in chat model at low effort, never an unrelated account.
@@ -162,8 +162,7 @@ def cm.accept(current: Bool, line: Maybe<&2, String>) -> Maybe<&2, Maybe<&2, Str
 
 # Default effort when `/compactor MODEL` omits `:effort`
 def cm.default.effort(+label: String) -> String:
-  Bool.pick(String, Bool.or(String.eq(label, "haiku-5.5"), String.starts_with(label, "claude-haiku")), "high",
-    Bool.pick(String, Bool.and(cm.is.openai(label), Bool.not(String.eq(label, "gpt-6-luna"))), "medium", "low"))
+  "low"
 
 def cm.is.auto(+s: String) -> Bool:
   Bool.or(String.eq(s, "auto"), Bool.or(String.eq(s, "default"), String.eq(s, "reset")))

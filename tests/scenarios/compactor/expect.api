@@ -21,4 +21,4 @@ user: CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 mind: fake thought
 mugen: fake reply
 [gemini-2.5-flash-lite runs on the Gemini Developer REST API for /compactor summaries only (no tool calling); use /compactor gemini-2.5-flash-lite]
-[summaries now follow the chat's vendor: haiku-5.5:high:slow (Anthropic API)]
+[summaries now follow the chat's vendor: haiku-5.5:low:slow (Anthropic API)]
