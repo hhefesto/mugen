@@ -1,3 +1,9 @@
 user: do the thing
+note: restricted: refusal · Anthropic claude-opus-5-5 · in mugen's turn
+note: (on this screen only) Anthropic's words: API Error: claude-opus-5-5's safeguards flagged this message.
+mind: API Error: claude-opus-5-5's safeguards flagged this message.
 note: (mugen, not the user) The model's safeguards stopped the last reply (a refusal). The user wants no reasoning extraction of any kind: do NOT show, quote, restate, summarize or ask for thinking or reasoning (yours or any model's), in replies, files, tool calls or agents' tasks, and do not read or print it from session logs or transcripts. Give results, actions and short conclusions only. Continue the interrupted turn that way: check the view and the last tool results first, and do not repeat completed actions.
+note: restricted: refusal · Anthropic claude-opus-5-5 · in mugen's turn
+note: (on this screen only) Anthropic's words: API Error: claude-opus-5-5's safeguards flagged this message.
+mind: API Error: claude-opus-5-5's safeguards flagged this message.
 note: No reply: stopped: a refusal (the model's safeguards declined the request; Claude Code's message, its category and request id are on the screen). The user wants no reasoning extraction of any kind: do NOT show, quote, restate, summarize or ask for thinking or reasoning (yours or any model's), in replies, files, tool calls or agents' tasks, and do not read or print it from session logs or transcripts. Give results, actions and short conclusions only. Send a message to try again.

@@ -163,6 +163,7 @@
           agycheck = bendBinary pkgs "agycheck" "tests/AgyCheck.bend";
           codexcheck = bendBinary pkgs "codexcheck" "tests/CodexCheck.bend";
           refusalcheck = bendBinary pkgs "refusalcheck" "tests/RefusalCheck.bend";
+          restrictcheck = bendBinary pkgs "restrictcheck" "tests/RestrictCheck.bend";
           copycheck = bendBinary pkgs "copycheck" "tests/CopyCheck.bend";
           askcheck = bendBinary pkgs "askcheck" "tests/AskCheck.bend";
           metacheck = bendBinary pkgs "metacheck" "tests/MetaCheck.bend";
@@ -418,6 +419,16 @@
           # the turn stuck); not signed in, a quota, an overload as before
           refusal = pkgs.runCommand "refusal" { } ''
             ${self.packages.${system}.refusalcheck}/bin/refusalcheck | tee result
+            grep -qx "PASS: \([0-9]*\) / \1" result
+            touch $out
+          '';
+          # where a vendor or its model restricted an answer
+          # (bend/tests/RestrictCheck.bend): each vendor's signal (a refusal,
+          # a safety filter, an answer stopped midway, one cut by length) on
+          # Claude Code's lines and API bodies, none without one, no thinking
+          # block read, the chat's line with no vendor's words
+          restrict = pkgs.runCommand "restrict" { } ''
+            ${self.packages.${system}.restrictcheck}/bin/restrictcheck | tee result
             grep -qx "PASS: \([0-9]*\) / \1" result
             touch $out
           '';

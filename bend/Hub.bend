@@ -31,6 +31,7 @@ import ./Meta.bend as Mt
 import ./Codex.bend as Cx
 import ./Compactor.bend as Cm
 import ./Agy.bend as Ay
+import ./Restrict.bend as Rx
 
 # Hub: the chat (the original's Server.ts Chat, for one user in one process). One
 # computation owns the memory and all of the chat's state; everything else
@@ -743,14 +744,27 @@ def hb.compact.clean(+ctl: String) -> IO(Unit):
 # a job run: its line told to the hub
 def hb.compact.ev(o: P.cp.Outcome, epoch: Nat, l: U32, i: U32) -> E.ev.Ev:
   match o:
-    case P.cp.Outcome{q, line}:
+    case P.cp.Outcome{q, line, x}:
       E.ev.Built{epoch, l, i, q, line}
+
+# a restriction of a call of the hub's own (a summary's, a goal check's),
+# told the hub as an agent's call tells it (Agent.bend ag.rx), where it came
+def hb.rx.place(m: Maybe<&2, Rx.rx.R>, +place: String) -> String:
+  match m:
+    case Some{r}:
+      Rx.rx.text(Rx.rx.with.place(r, place))
+    case None{}:
+      ""
+
+def hb.rx.tell(+inbox: Chan(E.ev.Ev), +rx: String, +place: String) -> IO(Unit):
+  Bool.pick(IO(Unit), String.is_empty(rx), IO.pure(Unit, Unit{}), E.ev.send(inbox, E.ev.Entry{"", "restricted", hb.rx.place(Rx.rx.read(rx), place)}))
 
 def hb.compact(+relay: Bool, +epoch: Nat, +api: A.ap.Cfg, +cp: A.ap.Pick, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +system: String, +ctl: String, j: M.me.Job) -> IO(Unit):
   match j:
     case M.me.Job{+l, +i, b, t}:
       do IO<Unit>:
-        out : P.cp.Outcome <- P.cp.build.ctl(relay, api, cp, system, junk, ctl, M.me.Job{l, i, b, t})
+        +out : P.cp.Outcome <- P.cp.build.ctl(relay, api, cp, system, junk, ctl, M.me.Job{l, i, b, t})
+        Unit <- hb.rx.tell(inbox, P.cp.out.rx(out), "a summary")
         E.ev.send(inbox, hb.compact.ev(out, epoch, l, i))
 
 # a call's control files made fresh: no stop asked, no pid
@@ -1133,12 +1147,13 @@ def hb.lines(n: Nat, +s: hb.S, +i: U32, acc: List<&2, String>) -> IO(List<&2, St
 
 def hb.goal.ev(+goal: String, wire: Nat, e: P.cp.End) -> E.ev.Ev:
   match e:
-    case P.cp.End{ok, text, stop}:
+    case P.cp.End{ok, text, stop, x}:
       E.ev.Goal{goal, ok, text, wire, U32.is_eq(stop, 7)}
 
 def hb.goal.run(+c: A.ap.Cfg, +inbox: Chan(E.ev.Ev), +junk: Chan(String), +ctl: String, +a: A.ap.Ask, +goal: String) -> IO(Unit):
   do IO<Unit>:
-    s : A.ap.Step <- A.ap.step(c, a, [A.ap.User{A.ap.ask.blocks(a)}], junk, ctl)
+    +s : A.ap.Step <- A.ap.step(c, a, [A.ap.User{A.ap.ask.blocks(a)}], junk, ctl)
+    Unit <- hb.rx.tell(inbox, A.ap.step.rx(s), "a goal check")
     E.ev.send(inbox, hb.goal.ev(goal, hb.stack(A.ap.pick.id(A.ap.ask.pick(a))), P.cp.route(True{}, s)))
 
 # the note of a goal that waits on the user (the check answered wait): no
@@ -3777,10 +3792,79 @@ def hb.line(+s: hb.S, +text: String, +id: Nat, +pid: U32) -> IO(hb.S):
 def hb.entry.then(+s: hb.S, +kind: String) -> IO(hb.S):
   Bool.pick(IO(hb.S), Bool.and(String.eq(kind, "tool"), Nat.is_eq(hb.turn.k(hb.turn(s)), 2n)), hb.release(s), IO.pure(hb.S, hb.late.heard(s, kind)))
 
+# Restrictions -------------------------------------------------------------------------
+#
+# A restriction of an answer's (Restrict.bend: a refusal, a safety filter's
+# block, an answer stopped midway by safeguards, one cut off by length), as
+# a call tells it (kind "restricted", its JSON) where it came: noted in the
+# chat it came in (a note, Restrict.bend rx.line: the kind, the vendor and
+# model, where, the vendor's code, the request), an agent's in its own
+# chat and in mugen's too, so mugen can tell the user what was refused;
+# and kept whole, the vendor's own words too (never in the chat, which
+# every later call reads), in docs/restricted.jsonl, a JSON line each: whose
+# chat ("" mugen's), the note's place in it (`at`), when, and the
+# restriction's fields. mugen-app shows it there. The words are shown on
+# the screen only.
+
+def hb.rx.file(+s: hb.S) -> String:
+  hb.dir(s) ++ "/docs/restricted.jsonl"
+
+def hb.rx.kvs(j: J.Json) -> List<&2, J.JKv>:
+  match j:
+    case J.JObj{kvs}:
+      kvs
+    case _:
+      []
+
+def hb.rx.keep(+s: hb.S, +who: String, +at: U32, r: Rx.rx.R) -> IO(Unit):
+  do IO<Unit>:
+    now : Nat <- S.mu.wall()
+    hb.pub.line(hb.rx.file(s), J.JObj{List.append(&2, J.JKv, [J.JKv{"who", J.JStr{who}}, J.JKv{"at", J.js.u32(at)}, J.JKv{"date", J.JStr{C.ck.iso(now)}}],
+      hb.rx.kvs(Rx.rx.json(r)))})
+
+# its note in mugen's chat, kept
+def hb.rx.main(+s: hb.S, +r: Rx.rx.R) -> IO(hb.S):
+  +line = Rx.rx.line(r)
+  do IO<hb.S>:
+    +p : hb.P <- hb.push(s, "note", line)
+    Unit <- hb.rx.keep(hb.p.s(p), "", hb.msg.id(hb.p.msg(p)), r)
+    return hb.p.s(p)
+
+# an agent's: in its chat (its next line), then in mugen's
+def hb.rx.agent(m: Maybe<&2, hb.Ag>, +s: hb.S, +who: String, +r: Rx.rx.R) -> IO(hb.S):
+  match m:
+    case Some{+a}:
+      do IO<hb.S>:
+        +k : U32 = hb.ag.n(a)
+        +s2 : hb.S <- hb.alog(s, a, "note", Rx.rx.line(r))
+        Unit <- hb.rx.keep(s2, who, k, r)
+        hb.rx.main(s2, r)
+    case None{}:
+      hb.rx.main(s, r)
+
+def hb.rx.said(+s: hb.S, +who: String, +r: Rx.rx.R) -> IO(Unit):
+  +w = Rx.rx.reason(r)
+  Bool.pick(IO(Unit), String.is_empty(w), IO.pure(Unit, Unit{}), hb.print(s, who, "note", "(on this screen only) " ++ Rx.rx.vendor.label(Rx.rx.vendor(r)) ++ "'s words: " ++ w))
+
+def hb.rx.on(m: Maybe<&2, Rx.rx.R>, +s: hb.S, +who: String) -> IO(hb.S):
+  match m:
+    case Some{+r0}:
+      +r = Rx.rx.with.place(r0, Rx.rx.place.of(who, Rx.rx.place(r0)))
+      do IO<hb.S>:
+        +s2 : hb.S <- Bool.pick(IO(hb.S), String.is_empty(who), hb.rx.main(s, r), hb.rx.agent(hb.ag.find(hb.agents(s), who), s, who, r))
+        Unit <- hb.rx.said(s2, who, r)
+        return s2
+    case None{}:
+      IO.pure(hb.S, s)
+
+def hb.rx(+s: hb.S, +who: String, +text: String) -> IO(hb.S):
+  hb.rx.on(Rx.rx.read(text), s, who)
+
 def hb.entry(+s: hb.S, +who: String, +kind: String, +text: String) -> IO(hb.S):
   Bool.pick(IO(hb.S), String.eq(kind, "user"), IO.pure(hb.S, s),
+   Bool.pick(IO(hb.S), String.eq(kind, "restricted"), hb.rx(s, who, text),
     Bool.pick(IO(hb.S), String.is_empty(who), IO.bind(hb.P, hb.S, hb.push(s, kind, text), p => hb.entry.then(hb.p.s(p), kind)),
-      hb.alog.by(s, hb.ag.find(hb.agents(s), who), kind, text)))
+      hb.alog.by(s, hb.ag.find(hb.agents(s), who), kind, text))))
 
 def hb.is.call(t: hb.T) -> Bool:
   match t:

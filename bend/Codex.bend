@@ -3,6 +3,7 @@ import Base
 import ./Text.bend as T
 import ./Json.bend as J
 import ./Agy.bend as Y
+import ./Restrict.bend as Rx
 
 # Codex: the calls on OpenAI's Codex CLI (codex), for OpenAI's models (the
 # user, 12-11: "add integration for openai models into mugen. I want to
@@ -254,6 +255,13 @@ def cx.result(+ok: Bool, +id: String, +text: String, +status: Nat, +u: J.Json) -
   J.js.write(J.JObj{[J.JKv{"type", J.JStr{"result"}}, J.JKv{"subtype", J.JStr{Bool.pick(String, ok, "success", "error")}}, J.JKv{"is_error", J.JBool{Bool.not(ok)}},
     J.JKv{"result", J.JStr{text}}, J.JKv{"api_error_status", J.js.nat(status)}, J.JKv{"session_id", J.JStr{id}}, J.JKv{"usage", cx.usage(u)}]})
 
+def cx.kvs(m: Maybe<&2, J.Json>) -> Maybe<&2, List<&2, J.JKv>>:
+  match m:
+    case Some{J.JObj{kvs}}:
+      Some{kvs}
+    case _:
+      None{}
+
 # a failure's words: the API's, when codex says its error whole (a JSON
 # with the error's message), else codex's
 def cx.why(+m: String) -> String:
@@ -321,10 +329,20 @@ def cx.item(+it: J.Json, +st: String) -> Y.ay.Fed:
   +k = Bool.pick(Nat, String.eq(ty, "agent_message"), 1n, Bool.pick(Nat, String.eq(ty, "reasoning"), 2n, Bool.pick(Nat, String.eq(ty, "web_search"), 3n, 0n)))
   cx.item.of(k, cx.st.id(st) ++ "/" ++ Y.ay.s(it, "id"), it, st)
 
+# a failed turn's result, with its restriction if codex's words say one
+# (Restrict.bend rx.codex: a content filter, an answer cut by length; the
+# model is the call's, Agent.bend's reading fills it in)
+def cx.result.rx(+line: String, m: Maybe<&2, Rx.rx.R>) -> String:
+  match m:
+    case Some{r}:
+      J.js.write(J.JObj{List.append(&2, J.JKv, Maybe.default(&2, List<&2, J.JKv>, cx.kvs(J.js.read(line)), []), [J.JKv{"restricted", Rx.rx.json(r)}])})
+    case None{}:
+      line
+
 # a turn that failed: a result with why
 def cx.failed(+j: J.Json, +st: String) -> Y.ay.Fed:
   +m = Y.ay.s(Y.ay.obj(j, "error"), "message")
-  Y.ay.Fed{[cx.result(False{}, cx.st.id(st), cx.why(m), cx.code(m), J.JObj{[]})], st}
+  Y.ay.Fed{[cx.result.rx(cx.result(False{}, cx.st.id(st), cx.why(m), cx.code(m), J.JObj{[]}), Rx.rx.codex("", m))], st}
 
 # an event of codex's (k: 1 the thread started, 2 a turn started: the
 # message taken, 3 an item done, 4 the turn's end, 5 its failure, 6 the

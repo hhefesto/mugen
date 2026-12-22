@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+d="$1"
+name=$(basename "$(ls "$d/docs/agent" | head -1)" .jsonl)
+test -n "$name"
+r="$d/docs/restricted.jsonl"
+# the agent's refusal, kept twice (its chat, mugen's), with the vendor's
+# words and code; the agent's note is its log's third line, mugen's its
+# chat's fourth (after the user's message, the spawn and its result)
+jq -s -e --arg n "$name" '
+  any(.[]; .who == $n and .at == 2 and .kind == "refusal" and .vendor == "anthropic" and .code == "cyber"
+    and .reason == "This request was declined because it could enable cyber harm." and .where == ($n + "'"'"'s call"))
+  and any(.[]; .who == "" and .at == 3 and .kind == "refusal" and .code == "cyber" and .where == ($n + "'"'"'s call"))' "$r" > /dev/null
+# the notes at those places
+jq -s -e '.[2].kind == "note" and (.[2].text | startswith("restricted: refusal · Anthropic"))' "$d/docs/agent/$name.jsonl" > /dev/null
+cat "$d/main/"*.jsonl | jq -s -e '.[3].kind == "note" and (.[3].text | startswith("restricted: refusal · Anthropic"))' > /dev/null
+# the vendor's words never in a chat (every later call reads them)
+! grep -h -q 'enable cyber harm' "$d/main/"*.jsonl "$d/docs/agent/$name.jsonl"
+# mugen's answer cut by length: noted, not as a refusal
+jq -s -e 'any(.[]; .who == "" and .kind == "length" and .code == "max_tokens" and .where == "mugen'"'"'s turn")' "$r" > /dev/null
+grep -h -q 'restricted: cut off by length' "$d/main/"*.jsonl

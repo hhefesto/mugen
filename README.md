@@ -426,6 +426,25 @@ Commands:
   model's thinking or reasoning is to be shown, quoted or asked for;
   refused again, it ends with "No reply: stopped: refusal" and the same
   reminder. A busy or unavailable model is waited and asked again.
+- Where a vendor or its model restricts an answer, mugen says so where it
+  happened, as a note in the chat: `restricted: KIND · VENDOR MODEL · in
+  WHERE · CODE · request ID`. KIND is a refusal (Anthropic's stop_reason
+  `refusal`, its stop_details' category; OpenAI's refusal field), blocked
+  by a safety filter (Gemini's SAFETY, RECITATION, PROHIBITED_CONTENT,
+  BLOCKLIST, SPII or promptFeedback.blockReason; OpenAI's content_filter;
+  Anthropic's "Output blocked by content filtering policy"), stopped
+  midway by safeguards (Claude Code went on: its notice "... safeguards
+  stopped the response above"), or cut off by length (max_tokens and the
+  like: no refusal). WHERE is mugen's turn, an agent's call (noted in its
+  chat and in mugen's, so mugen can say what was refused), a summary or a
+  goal check. The vendor's own words (an explanation, a block message,
+  Claude Code's notice) are never put in the chat, which every later call
+  reads: they show on the screen only, and are kept with the rest in
+  `~/.mugen/docs/restricted.jsonl` (a JSON line each: whose chat, `""`
+  mugen's, the note's place in it, when, the kind, vendor, model, code,
+  words, request), where mugen-app reads them to show them at the note.
+  Only signals a vendor sets are read: a refusal written as plain text is
+  not guessed at, and no thinking or reasoning block is ever read for it.
 - `/plan`: mugen reads and proposes, changing nothing. `/auto` lets it act.
   `M-m` switches between them.
 - `/spell on|off`: the spellcheck (on as mugen starts); `/spell` alone

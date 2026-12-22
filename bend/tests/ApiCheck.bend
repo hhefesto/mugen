@@ -56,12 +56,12 @@ def ac.say(+what: J.Json, +notes: List<&2, String>) -> IO(Unit):
 
 def ac.step.json(s: A.ap.Step) -> J.Json:
   match s:
-    case A.ap.Step{out, uses, es, stop, why, after, m}:
+    case A.ap.Step{out, uses, es, stop, why, after, m, rx}:
       J.JObj{[J.JKv{"stop", J.js.u32(stop)}, J.JKv{"why", J.JStr{why}}, J.JKv{"entries", J.JArr{ac.entries(es)}}, J.JKv{"out", J.JArr{out}}]}
 
 def ac.end.json(e: P.cp.End) -> J.Json:
   match e:
-    case P.cp.End{ok, text, stop}:
+    case P.cp.End{ok, text, stop, rx}:
       J.JObj{[J.JKv{"ok", J.JBool{ok}}, J.JKv{"text", J.JStr{text}}, J.JKv{"stop", J.js.u32(stop)}]}
 
 def ac.line.json(m: Maybe<&2, String>) -> J.Json:

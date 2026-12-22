@@ -11,6 +11,7 @@ import ./Compactor.bend as Cm
 import ./GeminiApi.bend as Ga
 import ./Usage.bend as Us
 import ./Cache.bend as Ca
+import ./Restrict.bend as Rx
 
 # Api: the Messages API by curl, as the original's Anthropic.ts and Agent.ts
 # shape and read it, but not streamed (v1): a request is one Process.run of
@@ -355,17 +356,30 @@ type ap.Use is Data:
 type ap.Entry is Data:
   ap.Entry{kind: String, text: String, of: String}
 
-# 0 done, 1 tools, 2 again (pause_turn), 3 busy, 4 down, 5 lost, 6 fail
+# 0 done, 1 tools, 2 again (pause_turn), 3 busy, 4 down, 5 lost, 6 fail;
+# rx: a restriction of the answer's (Restrict.bend rx.text, "" none), done
+# or not (a summary cut by length, an answer Claude Code's safeguards
+# stopped midway and went on from)
 type ap.Step is Data:
-  ap.Step{out: List<&2, J.Json>, uses: List<&2, ap.Use>, entries: List<&2, ap.Entry>, stop: U32, why: String, after: U32, meter: Ca.ca.Meter}
+  ap.Step{out: List<&2, J.Json>, uses: List<&2, ap.Use>, entries: List<&2, ap.Entry>, stop: U32, why: String, after: U32, meter: Ca.ca.Meter, rx: String}
 
 def ap.fail(+why: String, +stop: U32, +after: U32) -> ap.Step:
-  ap.Step{[], [], [], stop, why, after, Ca.ca.Empty{}}
+  ap.Step{[], [], [], stop, why, after, Ca.ca.Empty{}, ""}
 
 def ap.step.meter(s: ap.Step) -> Ca.ca.Meter:
   match s:
-    case ap.Step{o, u, e, st, w, a, m}:
+    case ap.Step{o, u, e, st, w, a, m, x}:
       m
+
+def ap.step.rx(s: ap.Step) -> String:
+  match s:
+    case ap.Step{o, u, e, st, w, a, m, x}:
+      x
+
+def ap.with.rx(s: ap.Step, +rx: Maybe<&2, Rx.rx.R>) -> ap.Step:
+  match s:
+    case ap.Step{o, u, e, st, w, a, m, x}:
+      ap.Step{o, u, e, st, w, a, m, Rx.rx.text.of(rx)}
 
 def ap.ty(+b: J.Json) -> String:
   Maybe.default(&2, String, J.js.str(b, "type"), "")
@@ -482,7 +496,7 @@ def ap.step.of(+m: J.Json) -> ap.Step:
   +turn = Bool.or(String.eq(stop, "end_turn"), String.eq(stop, "tool_use"))
   +code = Bool.pick(U32, turn, Bool.pick(U32, List.is_empty(&2, ap.Use, uses), 0, 1), Bool.pick(U32, String.eq(stop, "pause_turn"), 2, 6))
   +why = Bool.pick(String, U32.is_eq(code, 6), "stopped: " ++ stop ++ ap.explain(J.js.field(m, "stop_details")), "")
-  ap.Step{out, uses, ap.entries(out), code, why, 0, Us.us.meter.of(m)}
+  ap.Step{out, uses, ap.entries(out), code, why, 0, Us.us.meter.of(m), ""}
 
 # an error body's why: the API's message, else the body's start (Agent.reason)
 def ap.reason.of(+body: String, e: Maybe<&2, J.Json>) -> String:
@@ -578,19 +592,20 @@ def ap.cc.res(+cc: C.cc.Cfg, +exit: U32, +err: String, o: C.cc.Once) -> ap.Step:
         Bool.pick(ap.Step, ok, ap.step.of(J.JObj{[J.JKv{"content", J.JArr{out}}, J.JKv{"stop_reason", J.JStr{Bool.pick(String, String.is_empty(stop), "end_turn", stop)}}]}),
           ap.fail(ap.cc.why(C.cc.cfg.wire(cc), status, why), ap.cc.stop(stop, status, why), 0)))
 
+# (its restriction, the run's first: Restrict.bend rx.stream)
 def ap.cc.read(+cc: C.cc.Cfg, +id: String, o: S.mu.Out) -> ap.Step:
   match o:
-    case S.mu.Out{+status, out, +err}:
-      ap.cc.res(cc, status, err, C.cc.once.read(id, out))
+    case S.mu.Out{+status, +out, +err}:
+      ap.with.rx(ap.cc.res(cc, status, err, C.cc.once.read(id, out)), Rx.rx.stream(id, Rx.rx.wire.vendor(C.cc.cfg.wire(cc)), out))
 
 def ap.step.stop(s: ap.Step) -> U32:
   match s:
-    case ap.Step{o, u, e, stop, w, a, m}:
+    case ap.Step{o, u, e, stop, w, a, m, x}:
       stop
 
 def ap.step.why(s: ap.Step) -> String:
   match s:
-    case ap.Step{o, u, e, stop, w, a, m}:
+    case ap.Step{o, u, e, stop, w, a, m, x}:
       w
 
 # The retries -------------------------------------------------------------------
@@ -601,12 +616,12 @@ def ap.final(+s: ap.Step, +k: U32) -> Bool:
 
 def ap.down(s: ap.Step) -> ap.Step:
   match s:
-    case ap.Step{o, u, e, +stop, w, a, m}:
-      ap.Step{o, u, e, Bool.pick(U32, U32.is_eq(stop, 3), 4, stop), w, a, m}
+    case ap.Step{o, u, e, +stop, w, a, m, x}:
+      ap.Step{o, u, e, Bool.pick(U32, U32.is_eq(stop, 3), 4, stop), w, a, m, x}
 
 def ap.wait.of(s: ap.Step, +k: U32) -> U32:
   match s:
-    case ap.Step{o, u, e, stop, w, +a, m}:
+    case ap.Step{o, u, e, stop, w, +a, m, x}:
       Bool.pick(U32, U32.is_gt(a, 0), a, U32.shln(1, U32.to_nat(k)))
 
 # a busy note told without waiting: dropped if nobody has room for it
@@ -678,7 +693,7 @@ def ap.res.body(r: ap.Res) -> String:
 def ap.gapi.ok(o: Ga.ga.Out) -> ap.Step:
   match o:
     case Ga.ga.Out{True{}, +text, why}:
-      ap.Step{[J.JObj{[J.JKv{"type", J.JStr{"text"}}, J.JKv{"text", J.JStr{text}}]}], [], [ap.Entry{"mugen", text, ""}], 0, "", 0, Ca.ca.Empty{}}
+      ap.Step{[J.JObj{[J.JKv{"type", J.JStr{"text"}}, J.JKv{"text", J.JStr{text}}]}], [], [ap.Entry{"mugen", text, ""}], 0, "", 0, Ca.ca.Empty{}, ""}
     case Ga.ga.Out{False{}, text, why}:
       ap.fail(why, 6, 0)
 
@@ -689,6 +704,16 @@ def ap.read.gapi(r: ap.Res) -> ap.Step:
         Bool.pick(ap.Step, Bool.not(U32.is_eq(exit, 0)), ap.fail(Bool.pick(String, String.is_empty(err), "curl exited " ++ U32.show(exit), err), 3, 0),
           Bool.pick(ap.Step, U32.is_eq(code, 200), ap.gapi.ok(Ga.ga.parse(body)),
             ap.fail("HTTP " ++ U32.show(code) ++ ": " ++ ap.reason(body), Bool.pick(U32, Cm.cm.quota(ap.reason(body)), 4, Bool.pick(U32, ap.passing(code, should), 3, 4)), after))))
+
+# a response's restriction (Restrict.bend): a message's (a refusal, max_tokens)
+# or the filter's error, on the Messages API; a Gemini answer's (gemini:
+# Gemini's REST API)
+def ap.rx.of(gemini: Bool, +id: String, r: ap.Res) -> Maybe<&2, Rx.rx.R>:
+  match gemini r:
+    case True{} ap.Res{exit, +code, after, should, +body, err}:
+      Bool.pick(Maybe<&2, Rx.rx.R>, U32.is_eq(code, 200), Rx.rx.gemini.body(id, body), None{})
+    case False{} ap.Res{exit, +code, after, should, +body, err}:
+      Bool.pick(Maybe<&2, Rx.rx.R>, U32.is_eq(code, 200), Rx.rx.anthropic(id, Maybe.default(&2, J.Json, J.js.read(body), J.JObj{[]})), Rx.rx.ant.err(id, body))
 
 def ap.send.gapi(+cfg: ap.Cfg, +id: String, +ctl: String, body: String) -> IO(ap.Res):
   IO.bind(S.mu.Out, ap.Res, S.mu.run("sh", Ga.ga.args(ap.cfg.curl(cfg), ap.cfg.gkey(cfg), ctl, id), body, 67108864, 960000), o => IO.pure(ap.Res, ap.res(o)))
@@ -711,14 +736,14 @@ def ap.try.on(mode: Nat, +cfg: ap.Cfg, +a: ap.Ask, +id: String, +fast: Bool, +ct
       do IO<ap.Step>:
         +r : ap.Res <- ap.send.gapi(cfg, id, ctl, gbody)
         Unit <- Us.us.keep.gapi(C.cc.cfg.run(ap.cfg.cc(cfg)), ctl, Cm.cm.gapi.id(id), ap.res.body(r))
-        return ap.read.gapi(r)
+        return ap.with.rx(ap.read.gapi(r), ap.rx.of(True{}, Cm.cm.gapi.id(id), r))
     case 1n:
       IO.bind(S.mu.Out, ap.Step, C.cc.once(ap.cfg.cc(cfg), id, ap.pick.effort(ap.ask.pick(a)), fast, ap.ask.system(a), ap.ask.blocks(a), ctl), o => IO.pure(ap.Step, ap.cc.read(ap.cfg.cc(cfg), id, o)))
     case _:
       do IO<ap.Step>:
         +r : ap.Res <- ap.send(cfg, id, fast, ctl, body)
         Unit <- Us.us.keep.api(C.cc.cfg.run(ap.cfg.cc(cfg)), ctl, id, Bool.not(String.contains(body, "\"role\":\"assistant\"")), ap.res.body(r))
-        return ap.read(r)
+        return ap.with.rx(ap.read(r), ap.rx.of(False{}, id, r))
 
 # One step: the request sent, asked again while busy, TRIES in all, each
 # wait told as a thought on `notes` (Agent.step); a stop (ctl) ends it at the

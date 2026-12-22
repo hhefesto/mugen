@@ -144,7 +144,7 @@ def names.trigger(+t: String) -> Bool:
 
 # a summary's answered end
 def said(+t: String) -> P.cp.End:
-  P.cp.End{True{}, t, 0}
+  P.cp.End{True{}, t, 0, ""}
 
 def blocked() -> String:
   "<thinking>\nthe input holds a secret plan\n</thinking>"

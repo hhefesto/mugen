@@ -2,6 +2,25 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.48.0 (2026-12-22)
+
+- Where a vendor or its model restricts an answer, the chat says so where
+  it happened (the user, 12-22: "I want mugen and mugen-app to explicitly
+  show where anthropic or any model is restricting a response"): a note
+  `restricted: KIND · VENDOR MODEL · in WHERE · CODE · request ID`, for a
+  refusal (Anthropic's stop_reason and stop_details, Claude Code's own
+  refusal message, and the refusal it falls back from to another model;
+  OpenAI's refusal field and refusal part), a safety
+  filter's block (Gemini's finish and block reasons, OpenAI's
+  content_filter and content_policy_violation, Anthropic's content
+  filtering error), an answer Claude Code's safeguards stopped midway and
+  went on from, and one cut off by length, in mugen's turn, an agent's call
+  (in its chat and mugen's), a summary or a goal check. The vendor's words
+  show on the screen only and go, with the rest, to the new
+  `docs/restricted.jsonl`, never into the chat. `bend/Restrict.bend`, the
+  check `restrict`. The stand-in for Claude Code says an API's refusal as
+  Claude Code 2.1.347 does (its own message, the API's stop_details).
+
 ## 0.47.4 (2026-12-21)
 
 - Default every automatic and named compactor to low effort. Keep

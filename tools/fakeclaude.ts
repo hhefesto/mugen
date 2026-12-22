@@ -282,6 +282,14 @@ const turn = async () => {
       return;
     }
     const m = a.body;
+    // the API's refusal, as Claude Code 2.1.347 says it: its own message
+    // (model <synthetic>) with the API's stop_details, then the result
+    if (m.stop_reason === "refusal") {
+      const said = "API Error: " + model + "'s safeguards flagged this message.";
+      out({ type: "assistant", message: { id: "msg_refused", type: "message", role: "assistant", model: "<synthetic>", content: [{ type: "text", text: said }], stop_reason: "refusal", stop_details: m.stop_details ?? null, usage }, request_id: m.request_id ?? null });
+      out({ type: "result", subtype: "success", is_error: false, result: said, stop_reason: "refusal", num_turns: 1, usage, user_message_uuids: took });
+      return;
+    }
     for (const b of m.content) {
       const shown = b.type === "tool_use" ? { ...b, name: "mcp__mugen__" + b.name } : b;
       out({ type: "assistant", message: { id: m.id, type: "message", role: "assistant", model, content: [shown], stop_reason: null, usage } });

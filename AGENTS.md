@@ -21,6 +21,7 @@ owns.
 | `Code`, `Mcp` | Claude Code's CLI (`claude -p`, the default wire): argv, stream-json, the launch; our tools as an MCP server |
 | `Agy` | Google's Antigravity CLI (`agy`, for a Gemini model, `/model gemini-4-neon`, on agy's own sign-in: Api.bend `ap.cfg.for`), run by Code as Claude Code is: API keys and ADC unset (`ay.env`), its argv, its workspace (the system prompt as a custom agent's, our MCP server), its messages, and its events read as Claude Code's (`ay.feed`; Agent.bend's relay `ag.ay.relay`, and `ag.cc.said.id` for the messages it takes) |
 | `Codex` | OpenAI's Codex CLI (`codex exec`, for an OpenAI model, `/model gpt-6.3-astra`, on codex's own sign-in: Api.bend `ap.cfg.for`), run by Code as Claude Code is (wire 3): its argv (the model, effort and speed, the system prompt as its instructions, a read-only sandbox, codex's own features off, our MCP server approved), the wrapper (`cx.sh`: the call's thread kept and resumed so that OpenAI's prompt cache, keyed by the thread, is read; the chat's own thread, eight shared by the summaries, a lock each), the prompt (one, in a file: a later message goes as the next turn), and its events read as Claude Code's (`cx.feed`, through Agent.bend's relay `ag.ay.relay`; the usage with what the cache gave) |
+| `Restrict` | where a vendor or its model restricted an answer (pure, on Base, Text and Json): each vendor's signal read as one (Anthropic's stop_reason and stop_details, Claude Code's own refusal message and its notice of an answer stopped midway, OpenAI's refusal field, refusal part, content_filter and policy errors, codex's failures, Gemini's finish and block reasons, any of them by length), never a thinking block; the chat's line (`rx.line`: no vendor's words, which go to `docs/restricted.jsonl`, Hub.bend `hb.rx`); Agent.bend tells the hub of one between a call's messages (`ag.rx`), Api.bend's steps carry one (`ap.step.rx`), Compact.bend's ends and outcomes too |
 | `Tail` | an agent's log read from its end (pure, on Base alone, with laws in `LAWS.bend`): where the tail starts, its whole lines, the rest's lines; Store's `st.agent.tail` and `st.agent.rest` read the files, Screen's agent's tab shows the tail at once and puts the rest, read in the background, before it |
 | `Move`, `MoveRun` | `mugen move OLD`, for a data dir from before 0.36.0 (README, Moving a data dir): a log's lines with the replies' kind made `mugen` (Move: pure, on Base alone; the kind and the size of a message's record, of a message's own line in the tree; a summary left as it is), and the dir's move (MoveRun: the logs written anew under `move.new/`, their indexes made as Store's indexing makes them, every line changed read back as JSON beside the one it was, then the old ones renamed into `before-move/` and the new ones into place; sixteen files at once, a file's lines in four parts) |
 | `Cache`, `Usage` | the prompt cache: its arithmetic (pure, on Base alone: a request's tokens sent anew, read, written; the share read; sums), with laws (`LAWS.bend`, `PROOF.bend`); each request kept as a line of `run/usage/DAY.jsonl` as it is made (Code's one-turn calls, Agent's outputs, Api's steps), the days read side by side, `/cache`'s page and the line said after a turn |
@@ -125,6 +126,14 @@ owns.
   in with `codex login`; after a codex upgrade, check there that a thread
   put back still resumes (`run/codex/*/*/status` is 0) and that `/cache`
   shows the view read.
+- `restrict`: Restrict.bend (`bend/tests/RestrictCheck.bend`): each vendor's
+  signal of a restricted answer, on Claude Code's own lines and on recorded
+  and synthetic API bodies (Anthropic, OpenAI's two APIs, codex's words,
+  Gemini's reasons), none where there is no signal (a plain-text "can't
+  help", an answer done), no thinking block read, the chat's line with no
+  vendor's words, a restriction read back as written. The scenario
+  `restricted` runs one end to end: an agent refused (its chat and
+  mugen's), mugen's answer cut by length, `docs/restricted.jsonl`.
 - `emacs`: Emacs's asks read as what they are, the velocity's round, the
   keys around them (Shift-Tab, M-m, M-e) and what emacs mode lets through,
   the status line's effort and speed, and the asks taken from a dir in

@@ -15,6 +15,7 @@ import ./Codex.bend as X
 import ./Usage.bend as Us
 import ./Cache.bend as Ca
 import ./Compactor.bend as Cm
+import ./Restrict.bend as Rx
 
 # Agent: a call in mugen's own loop (the original's Agent.ts), for mugen's turn or
 # an agent: each step sends every item and reads one output; its tool calls
@@ -80,6 +81,12 @@ def ag.log(+env: ag.Env, +kind: String, +text: String) -> IO(Unit):
 
 def ag.show(+env: ag.Env, +kind: String, +text: String) -> IO(Unit):
   E.ev.send(ag.hub(env), E.ev.Show{ag.who(env), kind, text})
+
+# a restriction of an answer's (Restrict.bend rx.text, "" none), told the
+# hub where it came, between the call's messages: the hub notes it in the
+# chat and keeps the vendor's words apart (Hub.bend hb.rx)
+def ag.rx(+env: ag.Env, +rx: String) -> IO(Unit):
+  Bool.pick(IO(Unit), String.is_empty(rx), IO.pure(Unit, Unit{}), ag.log(env, "restricted", rx))
 
 # n more of the hub's messages taken (E.ev.Took): they are read
 def ag.took(+env: ag.Env, +n: Nat) -> IO(Unit):
@@ -250,7 +257,7 @@ def ag.replies(es: List<&2, A.ap.Entry>) -> List<&2, String>:
 # tools to run
 def ag.after(s: A.ap.Step) -> ag.Next:
   match s:
-    case A.ap.Step{out, +uses, +es, +stop, +why, after, m}:
+    case A.ap.Step{out, +uses, +es, +stop, +why, after, m, rx}:
       Bool.pick(ag.Next, U32.is_eq(stop, 4), ag.Done{False{}, ag.busy(), 3},
         Bool.pick(ag.Next, U32.is_eq(stop, 5), ag.Done{False{}, why, 2},
           Bool.pick(ag.Next, U32.is_eq(stop, 6), ag.Done{False{}, why, 1},
@@ -258,17 +265,17 @@ def ag.after(s: A.ap.Step) -> ag.Next:
 
 def ag.step.out(s: A.ap.Step) -> List<&2, J.Json>:
   match s:
-    case A.ap.Step{out, u, e, st, w, a, m}:
+    case A.ap.Step{out, u, e, st, w, a, m, x}:
       out
 
 def ag.step.entries(s: A.ap.Step) -> List<&2, A.ap.Entry>:
   match s:
-    case A.ap.Step{o, u, es, st, w, a, m}:
+    case A.ap.Step{o, u, es, st, w, a, m, x}:
       es
 
 def ag.step.ends(s: A.ap.Step) -> Bool:
   match s:
-    case A.ap.Step{o, u, e, +st, w, a, m}:
+    case A.ap.Step{o, u, e, +st, w, a, m, x}:
       Bool.or(U32.is_eq(st, 4), Bool.or(U32.is_eq(st, 5), U32.is_eq(st, 6)))
 
 # a step's output joins the items, unless the step failed
@@ -318,6 +325,7 @@ def ag.loop(n: Nat, next: ag.Next, +env: ag.Env, +ask: A.ap.Ask, +says: Chan(E.e
         st : Bool <- A.ap.stopped(ag.ctl(env))
         +s : A.ap.Step <- Bool.pick(IO(A.ap.Step), st, IO.pure(A.ap.Step, A.ap.fail("stopped", 5, 0)), A.ap.step(ag.cfg(env), ask, its, notes, ag.ctl(env)))
         +ps2 : List<&2, ag.Pend> <- ag.entries(ag.step.entries(s), env, ps)
+        Unit <- ag.rx(env, A.ap.step.rx(s))
         ag.loop(f, ag.after(s), env, ask, says, notes, ag.turn(s, its), ps2, Ca.ca.follow(meter, A.ap.step.meter(s)))
     case 1n+f ag.Run{[], +replies, +backs}:
       do IO<ag.Next>:
@@ -951,10 +959,14 @@ def ag.cc.event.go(k: Nat, +env: ag.Env, +texts: Chan(String), +s: ag.Cs, +id: S
       IO.pure(ag.Cs, s)
 
 # (id: the model asked)
+# (an event's restriction, Restrict.bend rx.cc, told the hub first: a
+# refusal's note comes before the call's end)
 def ag.cc.event(+env: ag.Env, +id: String, +texts: Chan(String), +s: ag.Cs, +line: String) -> IO(ag.Cs):
   +j = Maybe.default(&2, J.Json, J.js.read(line), J.JObj{[]})
   +k = ag.cc.kind.off(ag.cc.off(ag.cs.res(s)), ag.cc.kind(id, j))
-  IO.bind(ag.Cs, ag.Cs, ag.cc.event.go(k, env, texts, s, id, j), s2 => IO.pure(ag.Cs, ag.cc.busy.if(Bool.not(Nat.is_eq(k, 2n)), s2)))
+  do IO<ag.Cs>:
+    Unit <- ag.rx(env, Rx.rx.text.of(Rx.rx.cc(id, Rx.rx.wire.vendor(C.cc.cfg.wire(A.ap.cfg.cc(ag.cfg(env)))), j)))
+    IO.bind(ag.Cs, ag.Cs, ag.cc.event.go(k, env, texts, s, id, j), s2 => IO.pure(ag.Cs, ag.cc.busy.if(Bool.not(Nat.is_eq(k, 2n)), s2)))
 
 # MCP ---------------------------------------------------------------------------------
 

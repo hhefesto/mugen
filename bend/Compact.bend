@@ -23,9 +23,10 @@ def cp.tries() -> U32:
 # A call's end (AskAI.ts End): answered, its text (the replies, each a
 # paragraph); else why, and whose doing it was: 0 ours (no key), 1 the
 # model's (a refusal or stop reason: `fail`), 2 a stop (`lost`), 3 the
-# vendor's (`down`).
+# vendor's (`down`). rx: a restriction of the answer's (Restrict.bend; ""
+# none), the first of the job's tries: the hub notes it in the chat.
 type cp.End is Data:
-  cp.End{ok: Bool, text: String, stop: U32}
+  cp.End{ok: Bool, text: String, stop: U32, rx: String}
 
 def cp.replies(es: List<&2, A.ap.Entry>) -> List<&2, String>:
   match es:
@@ -36,24 +37,35 @@ def cp.replies(es: List<&2, A.ap.Entry>) -> List<&2, String>:
 
 def cp.end.of(s: A.ap.Step) -> cp.End:
   match s:
-    case A.ap.Step{out, uses, es, +stop, +why, after, m}:
-      Bool.pick(cp.End, U32.is_le(stop, 2), cp.End{True{}, T.tx.join(cp.replies(es), "\n\n"), 0},
-        cp.End{False{}, Bool.pick(String, U32.is_eq(stop, 4), A.ap.busy.text(), why), Bool.pick(U32, U32.is_eq(stop, 4), 3, Bool.pick(U32, U32.is_eq(stop, 5), 2, 1))})
+    case A.ap.Step{out, uses, es, +stop, +why, after, m, +rx}:
+      Bool.pick(cp.End, U32.is_le(stop, 2), cp.End{True{}, T.tx.join(cp.replies(es), "\n\n"), 0, rx},
+        cp.End{False{}, Bool.pick(String, U32.is_eq(stop, 4), A.ap.busy.text(), why), Bool.pick(U32, U32.is_eq(stop, 4), 3, Bool.pick(U32, U32.is_eq(stop, 5), 2, 1)), rx})
 
 def cp.end.ok(e: cp.End) -> Bool:
   match e:
-    case cp.End{ok, t, s}:
+    case cp.End{ok, t, s, x}:
       ok
 
 def cp.end.stop(e: cp.End) -> U32:
   match e:
-    case cp.End{ok, t, s}:
+    case cp.End{ok, t, s, x}:
       s
 
 def cp.end.text(e: cp.End) -> String:
   match e:
-    case cp.End{ok, t, s}:
+    case cp.End{ok, t, s, x}:
       t
+
+def cp.end.rx(e: cp.End) -> String:
+  match e:
+    case cp.End{ok, t, s, x}:
+      x
+
+# a try's end, with the first restriction of the tries before it (rx)
+def cp.end.after(e: cp.End, +rx: String) -> cp.End:
+  match e:
+    case cp.End{ok, t, s, +x}:
+      cp.End{ok, t, s, Bool.pick(String, String.is_empty(rx), x, rx)}
 
 # asked anew, a minute later, while not answered, but by the model or a stop
 # (AskAI.ask patient)
@@ -64,7 +76,7 @@ def cp.again(+e: cp.End) -> Bool:
 # route a hard quota ends this attempt instead of an infinite busy retry.
 def cp.route(+relay: Bool, +s: A.ap.Step) -> cp.End:
   +hit = relay && U32.is_eq(A.ap.step.stop(s), 4) && Cm.cm.quota(A.ap.step.why(s))
-  Bool.pick(cp.End, hit, cp.End{False{}, A.ap.step.why(s), 7}, cp.end.of(s))
+  Bool.pick(cp.End, hit, cp.End{False{}, A.ap.step.why(s), 7, A.ap.step.rx(s)}, cp.end.of(s))
 
 def cp.nap(b: Bool, +cfg: A.ap.Cfg, +ctl: String) -> IO(Unit):
   match b:
@@ -88,10 +100,10 @@ def cp.call.go(n: Nat, again: Bool, +relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, 
         +e2 : cp.End = cp.route(relay, s)
         Unit <- cp.nap(cp.again(e2), cfg, ctl)
         +st : Bool <- A.ap.stopped(ctl)
-        cp.call.go(f, Bool.and(Bool.not(st), cp.again(e2)), relay, cfg, a, notes, ctl, Bool.pick(cp.End, st, cp.End{False{}, "stopped", 2}, e2))
+        cp.call.go(f, Bool.and(Bool.not(st), cp.again(e2)), relay, cfg, a, notes, ctl, Bool.pick(cp.End, st, cp.End{False{}, "stopped", 2, ""}, e2))
 
 def cp.call.ctl(+relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String) -> IO(cp.End):
-  cp.call.go(U32.to_nat(4294967295), True{}, relay, cfg, a, notes, ctl, cp.End{False{}, "", 0})
+  cp.call.go(U32.to_nat(4294967295), True{}, relay, cfg, a, notes, ctl, cp.End{False{}, "", 0, ""})
 
 def cp.call(+cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String)) -> IO(cp.End):
   cp.call.ctl(False{}, cfg, a, notes, "")
@@ -140,12 +152,13 @@ def cp.with(a: A.ap.Ask, bs: List<&2, V.vw.B>) -> A.ap.Ask:
     case A.ap.Ask{p, sy, b, t, se, pa, th}:
       A.ap.Ask{p, sy, bs, t, se, pa, th}
 
-# try t ended e, judged v; best: the shortest line so far
+# try t ended e, judged v; best: the shortest line so far; rx: the job's
+# restriction (cp.End's)
 type cp.Outcome is Data:
-  cp.Outcome{quota: Bool, line: Maybe<&2, String>}
+  cp.Outcome{quota: Bool, line: Maybe<&2, String>, rx: String}
 
 def cp.out(+best: Maybe<&2, String>, +e: cp.End, +text: String) -> cp.Outcome:
-  cp.Outcome{U32.is_eq(cp.end.stop(e), 7), cp.best(best, e, text)}
+  cp.Outcome{U32.is_eq(cp.end.stop(e), 7), cp.best(best, e, text), cp.end.rx(e)}
 
 def cp.tries.go(n: Nat, v: Nat, +relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +notes: Chan(String), +ctl: String, +blocks: List<&2, V.vw.B>, +text: String, +t: U32, +e: cp.End, +best: Maybe<&2, String>) -> IO(cp.Outcome):
   match n v:
@@ -154,13 +167,14 @@ def cp.tries.go(n: Nat, v: Nat, +relay: Bool, +cfg: A.ap.Cfg, +a: A.ap.Ask, +not
     case 1n+k 0n:
       IO.pure(cp.Outcome, cp.out(best, e, text))
     case 1n+k 1n:
-      IO.pure(cp.Outcome, cp.Outcome{False{}, Some{cp.shorter(cp.line(e), best)}})
+      IO.pure(cp.Outcome, cp.Outcome{False{}, Some{cp.shorter(cp.line(e), best)}, cp.end.rx(e)})
     case 1n+k _:
       +line = cp.line(e)
       +b2 = cp.kept(line, best)
       +t2 = (t + 1 : U32)
       do IO<cp.Outcome>:
-        +e2 : cp.End <- cp.call.ctl(relay, cfg, cp.with(a, List.append(&2, V.vw.B, blocks, [V.vw.B{R.tr.over(line), False{}}])), notes, ctl)
+        +e1 : cp.End <- cp.call.ctl(relay, cfg, cp.with(a, List.append(&2, V.vw.B, blocks, [V.vw.B{R.tr.over(line), False{}}])), notes, ctl)
+        +e2 : cp.End = cp.end.after(e1, cp.end.rx(e))
         cp.tries.go(k, cp.verdict(e2, t2), relay, cfg, a, notes, ctl, blocks, text, t2, e2, b2)
 
 # a job's line: its blocks asked of the compactor on `pick` with the chat's
@@ -175,8 +189,13 @@ def cp.build.ctl(+relay: Bool, +cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String
 
 def cp.out.line(o: cp.Outcome) -> Maybe<&2, String>:
   match o:
-    case cp.Outcome{q, l}:
+    case cp.Outcome{q, l, x}:
       l
+
+def cp.out.rx(o: cp.Outcome) -> String:
+  match o:
+    case cp.Outcome{q, l, x}:
+      x
 
 def cp.build(+cfg: A.ap.Cfg, +pick: A.ap.Pick, +system: String, +notes: Chan(String), job: M.me.Job) -> IO(Maybe<&2, String>):
   IO.bind(cp.Outcome, Maybe<&2, String>, cp.build.ctl(False{}, cfg, pick, system, notes, "", job), o => IO.pure(Maybe<&2, String>, cp.out.line(o)))
