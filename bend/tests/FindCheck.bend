@@ -51,10 +51,44 @@ def bottom.hit() -> U32:
 def top.hit() -> U32:
   row.of(all.rows(), "oldest needle", 1)
 
+# M-Up's answer above (Screen.bend sc.ans.above): a user's message block
+def ublk(+id: U32, +text: String) -> Sc.sc.Blk:
+  Sc.sc.blk.new(id, "", "user", text, False{}, 0n, 200, "/home/x")
+
+# the chat as the screen keeps it after 400 blocks: an answer the oldest
+def ans.chat() -> List<&2, Sc.sc.Blk>:
+  [blk(3, "the newest answer"), ublk(2, "a message"), blk(1, "the oldest answer")]
+
+# a message the oldest, two answers under it
+def ans.chat2() -> List<&2, Sc.sc.Blk>:
+  [blk(3, "the newest answer"), blk(2, "an answer"), ublk(1, "a message")]
+
+def ans.rows(bs: List<&2, Sc.sc.Blk>, +acc: U32) -> U32:
+  match bs:
+    case []:
+      acc
+    case b <> rest:
+      ans.rows(rest, (acc + Sc.sc.blk.n(b) : U32))
+
+# the answer above for the top row as drawn at (rows from the chat's end)
+def ans.above(+bs: List<&2, Sc.sc.Blk>, +at: U32) -> String:
+  U32.show(Sc.sc.ans.above(bs, (at - U32.min(at, 1) : U32), at, 200, "/home/x", ""))
+
+def ans.cases() -> List<&2, T>:
+  +all = ans.rows(ans.chat(), 0)
+  +n3 = ans.rows([blk(3, "the newest answer")], 0)
+  +n32 = ans.rows([blk(3, "the newest answer"), blk(2, "an answer")], 0)
+  [T{"M-Up from the end: the newest answer", ans.above(ans.chat(), 0), U32.show(n3)},
+   T{"M-Up under the oldest answer: up to it", ans.above(ans.chat(), (all - 1 : U32)), U32.show(all)},
+   T{"M-Up at the chat's top, the oldest an answer: none here (the log asked)", ans.above(ans.chat(), all), "0"},
+   T{"(before the fix it was found again, and nothing moved)", U32.show(Sc.sc.ans.find(True{}, ans.chat(), (all - 1 : U32), 200, "/home/x", "")), U32.show(all)},
+   T{"an answer's top on the top row, a message above it: it is gone to", ans.above(ans.chat2(), n32), U32.show(n32)},
+   T{"M-Up at the chat's top, the oldest a message: none", ans.above(ans.chat2(), ans.rows(ans.chat2(), 0)), "0"}]
+
 def cases() -> List<&2, T>:
   +hi = bottom.hit()
   +lo = top.hit()
-  [T{"found", idx(Sc.sc.fd.idx.of("hello world", "world", 0n)), "6"},
+  List.append(&2, T, ans.cases(), [T{"found", idx(Sc.sc.fd.idx.of("hello world", "world", 0n)), "6"},
    T{"found at the start", idx(Sc.sc.fd.idx.of("hello", "hel", 0n)), "0"},
    T{"not found", idx(Sc.sc.fd.idx.of("hello", "x", 0n)), "none"},
    T{"longer than the text", idx(Sc.sc.fd.idx.of("he", "hello", 0n)), "none"},
@@ -91,7 +125,7 @@ def cases() -> List<&2, T>:
    T{"in a search C-g", Nat.show(Sc.sc.fd.key.k(K.ky.Ctrl{103})), "6"},
    T{"in a search Esc", Nat.show(Sc.sc.fd.key.k(K.ky.Esc{})), "6"},
    T{"the mouse's moves go on", Nat.show(Sc.sc.fd.key.k(K.ky.Mouse{35, 1, 1, False{}})), "8"},
-   T{"another key ends it", Nat.show(Sc.sc.fd.key.k(K.ky.Meta{112})), "0"}]
+   T{"another key ends it", Nat.show(Sc.sc.fd.key.k(K.ky.Meta{112})), "0"}])
 
 def run(ts: List<&2, T>, +ok: Nat, +all: Nat) -> IO(Unit):
   match ts:

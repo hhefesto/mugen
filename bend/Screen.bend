@@ -2369,6 +2369,33 @@ def sc.ans.find(up: Bool, +bs: List<&2, sc.Blk>, +ref: U32, +w: U32, +home: Stri
     case False{}:
       sc.ans.down(bs, True{}, ref, 0, 0, w, home, focus)
 
+# all the chat's rows (each block drawn at w; another's tab's none)
+def sc.rows.all(bs: List<&2, sc.Blk>, +w: U32, +home: String, +focus: String, +acc: U32) -> U32:
+  match bs:
+    case []:
+      acc
+    case b <> rest:
+      sc.rows.all(rest, w, home, focus, (acc + sc.ans.n(sc.blk.fresh(b, w, home), focus) : U32))
+
+# M-Up's answer above row ref (sc.ans.up's: the rows from the chat's end to
+# its top, 0 none), unless going to it would not move the chat. An answer is
+# put one row under the chat's top row; one whose top is at or under the top
+# row as drawn (at) and that is the chat's oldest rows is there already, the
+# chat scrolled to its top: none is above, and the log is asked for older
+# ones (the user, 12-28: at the start of the loaded chat M-Up and M-p did
+# nothing; the chat keeps its newest 400 blocks and, before them, only the
+# messages and answers, so its oldest block is often an answer).
+def sc.ans.above.go(edge: Bool, +bs: List<&2, sc.Blk>, +top: U32, +w: U32, +home: String, +focus: String) -> U32:
+  match edge:
+    case True{}:
+      Bool.pick(U32, U32.is_le(sc.rows.all(bs, w, home, focus, 0), top), 0, top)
+    case False{}:
+      top
+
+def sc.ans.above(+bs: List<&2, sc.Blk>, +ref: U32, +at: U32, +w: U32, +home: String, +focus: String) -> U32:
+  +top = sc.ans.up(bs, False{}, ref, 0, w, home, focus)
+  sc.ans.above.go(Bool.and(U32.is_gt(top, 0), U32.is_le(top, at)), bs, top, w, home, focus)
+
 # the chat's rows, the lines under it laid out as they will be drawn
 def sc.ans.t(+s: sc.S) -> U32:
   +h = sc.h(s)
@@ -2413,7 +2440,7 @@ def sc.to.ans.up(+s: sc.S) -> IO(sc.S):
   +at = (sc.off(s) + t : U32)
   +ref = (at - U32.min(at, 1) : U32)
   +focus = sc.focus(s)
-  +top = sc.ans.find(True{}, sc.vw(s), ref, sc.w(s), sc.home(s), focus)
+  +top = sc.ans.above(sc.vw(s), ref, at, sc.w(s), sc.home(s), focus)
   +old = sc.tr.old(sc.tr(s))
   +ask = Bool.and(U32.is_eq(top, 0), Bool.and(Bool.or(String.is_empty(focus), String.eq(focus, "mugen")), U32.is_gt(old, 0)))
   sc.to.ans.ask(ask, s, old, top, at)

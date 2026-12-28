@@ -2,6 +2,18 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.48.1 (2026-12-28)
+
+- M-Up (and M-p, M-{) at the top of the loaded chat goes on to older
+  answers from the log when the chat's oldest block is an answer of
+  mugen's (the user, 12-28: at today's start of the loaded chat it did
+  nothing). The chat keeps its newest 400 blocks and, before them, only
+  the messages and answers, so after a long day its oldest block is often
+  an answer: M-Up found that answer again, already on the top row, and
+  the chat did not move. An answer M-Up would not move to now counts as
+  none above, so the log is read as when there is none
+  (`bend/Screen.bend` `sc.ans.above`; the check `find`).
+
 ## 0.48.0 (2026-12-22)
 
 - Where a vendor or its model restricts an answer, the chat says so where
