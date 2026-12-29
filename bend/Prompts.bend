@@ -30,17 +30,23 @@ def pr.devices.none() -> String:
 def pr.head() -> String:
   "Turn: the user's new message:\n\n"
 
-# a goal check's system prompt: it answers yes, no, or wait (on the user)
+# a goal check's system prompt: it answers yes, wait (on the user), or no
+# with the next step mugen can take without the user's OK
 def pr.goal() -> String:
-  "You check a goal. Below is a chat between a user and mugen, an AI agent: its older messages as summary lines (id+n|text), then its latest messages whole, then the goal the user set with /goal. Answer yes if the chat shows the goal fully satisfied now. Answer wait if it is not, but mugen can go no further without the user: the next step needs the user's answer, approval or action (a decision, a push, a deploy, a payment, a rent, a password), mugen has asked for it, and nothing else toward the goal is left to do meanwhile. Else answer no. Write that one word, nothing else."
+  "You check a goal. Below is a chat between a user and mugen, an AI agent: its older messages as summary lines (id+n|text), then its latest messages whole, then the goal the user set with /goal. Answer yes if the chat shows the goal fully satisfied now. Answer wait if it is not, but mugen can go no further without the user: the next step needs the user's answer, approval or action (a decision, a push, a deploy, a payment, a rent, a password), mugen has asked for it, and nothing else toward the goal is left to do meanwhile. Answer wait too when mugen's last turn ended saying it is blocked and asking the user its questions, even if you see small side tasks left. Else answer no, a colon, and the one next step toward the goal that mugen can take now without the user's OK (read code, time something on a throwaway copy, fix and test locally), in one short sentence: no: <step>. Write only yes, wait, or that one line."
 
 # before the goal, in a check's message (Server.ts GOAL_ASK)
 def pr.goal.ask() -> String:
   "\nThe goal:\n\n"
 
-# the nudge of a goal not met (Server.ts GOAL_NO)
-def pr.goal.no() -> String:
+# the nudge of a goal not met (Server.ts GOAL_NO): its head (Hub.bend finds
+# the nudges in the chat by it), the check's next step if it named one, then
+# what a turn does before it ends
+def pr.goal.no.head() -> String:
   "The goal isn't satisfied yet: keep working."
+
+def pr.goal.no(+step: String) -> String:
+  pr.goal.no.head() ++ Bool.pick(String, String.is_empty(step), "", " Next step: " ++ step) ++ " Do every step that needs no OK (read code, time on throwaway copies, fix and test locally) before you end the turn. End it only when the goal is met, or when everything left needs the user: then say so once, list your questions, and stop."
 
 # Metamorphism Design (/meta, Meta.bend): the tasks of its two agents, both
 # fresh. The user's aims, if any, go to each as a paragraph of their own.

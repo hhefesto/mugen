@@ -1,0 +1,78 @@
+[
+  {
+    "body": {
+      "id": "m",
+      "type": "message",
+      "role": "assistant",
+      "model": "m",
+      "content": [
+        {
+          "type": "text",
+          "text": "no: read the build log in /tmp/b.log."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  },
+  {
+    "body": {
+      "id": "m",
+      "type": "message",
+      "role": "assistant",
+      "model": "m",
+      "content": [
+        {
+          "type": "text",
+          "text": "No - time the probe on a throwaway copy"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  },
+  {
+    "body": {
+      "id": "m",
+      "type": "message",
+      "role": "assistant",
+      "model": "m",
+      "content": [
+        {
+          "type": "text",
+          "text": "no: fix the probe locally"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  },
+  {
+    "body": {
+      "id": "m",
+      "type": "message",
+      "role": "assistant",
+      "model": "m",
+      "content": [
+        {
+          "type": "text",
+          "text": "no"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1
+      }
+    }
+  }
+]

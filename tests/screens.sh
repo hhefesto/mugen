@@ -63,8 +63,9 @@ expect web 'fake reply'
 t send-keys -t lan C-u
 line lan /quit
 line desk /version
-expect desk 'mugen 0.44.0'
-expect web 'mugen 0.44.0'
+ver=$("$MUGEN" --version)
+expect desk "$ver"
+expect web "$ver"
 test "$pid" = "$(head -1 "$MUGEN_DIR/lock")"
 t new-session -d -x 115 -y 36 -s again "$MUGEN" attach
 expect again 'attached to mugen'

@@ -40,8 +40,10 @@ import ./Codex.bend as Cx
 # does. A call waits till every message before it is summarized (settle); its
 # blocks are the view to its first message, the devices, the agents at work,
 # then "Turn: the user's new message:" and the messages. A turn that ends well
-# with a goal set asks whether it is met; unmet, the user's nudge goes on;
-# waiting on the user, a note and nothing more till their next message. An
+# with a goal set asks whether it is met; unmet, the user's nudge goes on,
+# with the next step the check names; waiting on the user, or stalled (two
+# nudged turns without progress), a note and nothing more till their next
+# message. An
 # agent's report is a message of its own that starts a turn. What runs (the
 # turn, the agents) is kept in view.json, and a start goes on with it, told so.
 #
@@ -1268,24 +1270,6 @@ def hb.goal.is(m: Maybe<&2, String>, +goal: String) -> Bool:
     case None{}:
       False{}
 
-def hb.checked.go(k: Nat, +s: hb.S, +text: String) -> IO(hb.S):
-  match k:
-    case 0n:
-      IO.pure(hb.S, s)
-    case 1n:
-      hb.note(s, "No goal check: " ++ hb.chop(text) ++ ". The goal stays; /halt drops it.")
-    case 2n:
-      do IO<hb.S>:
-        +m : M.me.Mem = M.me.with.kept(hb.mem(s), hb.kept.goal(M.me.kept(hb.mem(s)), None{}))
-        Unit <- M.me.save(m)
-        hb.note(hb.with.mem(s, m), "Goal met.")
-    case 3n:
-      hb.note(s, hb.goal.wait.say())
-    case _:
-      do IO<hb.S>:
-        +p : hb.P <- hb.push(s, "user", Pr.pr.goal.no())
-        return hb.queue(hb.p.s(p), hb.p.msg(p))
-
 def hb.word(+x: U32) -> Bool:
   Bool.or(Bool.or(Bool.and(U32.is_ge(x, 48), U32.is_le(x, 57)), Bool.and(U32.is_ge(x, 65), U32.is_le(x, 90))), Bool.or(Bool.and(U32.is_ge(x, 97), U32.is_le(x, 122)), U32.is_eq(x, 95)))
 
@@ -1316,10 +1300,194 @@ def hb.lead(+w: String, s: String) -> Bool:
 def hb.yes(s: String) -> Bool:
   hb.lead("yes", s)
 
+# The next step and stalls -----------------------------------------------------------
+#
+# A check that answers no names the next step mugen can take without the
+# user's OK ("no: STEP"), and the nudge carries it. A goal stalls (the user,
+# 12-29: nudged all night, a read a turn) when two of the turns after its
+# nudges since the user's last message made no progress: no file written or
+# edited, no commit, no new test result, at most 2 tool calls. Then no nudge:
+# a note, and the goal waits, as on wait, for the user's next message. The
+# chat is read back from its end to the user's last message (mugen's own
+# messages, a reminder's or a limit's, are not the user's), so a restart
+# keeps the count.
+
+# the step a check's "no: STEP" names ("" none): its first line, at most 400
+# characters, ending in a period
+def hb.goal.unlead(s: String) -> String:
+  match s:
+    case SCon{Chr{+c}, +t}:
+      Bool.pick(String, hb.word(c), SCon{Chr{c}, t}, hb.goal.unlead(t))
+    case SNil{}:
+      SNil{}
+
+def hb.goal.skip(s: String) -> String:
+  match s:
+    case SCon{Chr{+c}, +t}:
+      Bool.pick(String, Bool.or(Bool.or(U32.is_eq(c, 32), U32.is_eq(c, 9)), Bool.or(U32.is_eq(c, 58), Bool.or(U32.is_eq(c, 45), U32.is_eq(c, 44)))), hb.goal.skip(t), SCon{Chr{c}, t})
+    case SNil{}:
+      SNil{}
+
+def hb.goal.first(ls: List<&2, String>) -> String:
+  match ls:
+    case []:
+      ""
+    case l <> r:
+      l
+
+def hb.goal.step(+text: String) -> String:
+  +r = hb.chop(T.tx.trim(hb.goal.first(String.lines(String.take(hb.goal.skip(String.drop(hb.goal.unlead(text), 2n)), 400n)))))
+  Bool.pick(String, Bool.or(Bool.not(hb.lead("no", text)), String.is_empty(r)), "", r ++ ".")
+
+# the note of a stalled goal
+def hb.stall.say() -> String:
+  "Goal stalled: 2 turns without progress. It is checked again after your next message; /halt drops it."
+
+# a message read back: its kind as a number (1 a nudge, 2 a tool call, 3 a
+# tool's output, 4 an agent's report, 5 a note, 0 else) and what of it
+# counts (a call's first 4000 characters, an output's lines that say a
+# test's verdict, a note's head)
+type hb.Mk is Data:
+  hb.Mk{c: Nat, t: String}
+
+def hb.mk.c(m: hb.Mk) -> Nat:
+  match m:
+    case hb.Mk{c, t}:
+      c
+
+def hb.mk.t(m: hb.Mk) -> String:
+  match m:
+    case hb.Mk{c, t}:
+      t
+
+def hb.stall.nudge(+k: String, +t: String) -> Bool:
+  Bool.and(String.eq(k, "user"), String.starts_with(t, Pr.pr.goal.no.head()))
+
+# the user's own message: a user's that is no nudge, no reminder, no limit's
+def hb.stall.user(+k: String, +t: String) -> Bool:
+  Bool.and(String.eq(k, "user"), Bool.not(Bool.or(String.starts_with(t, Pr.pr.goal.no.head()), String.starts_with(t, "(mugen, not the user)"))))
+
+def hb.stall.code(+k: String, +t: String) -> Nat:
+  Bool.pick(Nat, hb.stall.nudge(k, t), 1n, Bool.pick(Nat, String.eq(k, "tool"), 2n, Bool.pick(Nat, String.eq(k, "echo"), 3n, Bool.pick(Nat, String.eq(k, "work"), 4n, Bool.pick(Nat, String.eq(k, "note"), 5n, 0n)))))
+
+def hb.stall.mark(+l: String) -> Bool:
+  Bool.or(Bool.or(String.contains(l, "PASS"), String.contains(l, "FAIL")), Bool.or(Bool.or(String.contains(l, "passed"), String.contains(l, "failed")), String.contains(l, "PROOFS CHECK")))
+
+def hb.stall.marks(ls: List<&2, String>, +acc: List<&2, String>) -> List<&2, String>:
+  match ls:
+    case []:
+      List.reverse(&2, String, acc)
+    case +l <> r:
+      hb.stall.marks(r, Bool.pick(List<&2, String>, hb.stall.mark(l), l <> acc, acc))
+
+def hb.stall.small(c: Nat, +t: String) -> String:
+  match c:
+    case 2n:
+      String.take(t, 4000n)
+    case 3n:
+      String.take(T.tx.join(hb.stall.marks(String.lines(String.take(t, 20000n)), []), "\n"), 2000n)
+    case 5n:
+      String.take(t, 40n)
+    case _:
+      ""
+
+def hb.stall.text(m: Maybe<&2, St.st.Root>) -> String:
+  match m:
+    case Some{r}:
+      St.st.root.text(r)
+    case None{}:
+      ""
+
+# the chat from message i back to the user's last message (not it), oldest
+# first, at most n messages
+def hb.stall.read(n: Nat, stop: Bool, +dir: String, +i: U32, +acc: List<&2, hb.Mk>) -> IO(List<&2, hb.Mk>):
+  match n stop:
+    case 1n+f False{}:
+      do IO<List<&2, hb.Mk>>:
+        +j : U32 = (i - U32.min(i, 1) : U32)
+        +m : Maybe<&2, St.st.Root> <- St.st.message(dir, j)
+        +k : String = M.me.kind.of(m)
+        +t : String = hb.stall.text(m)
+        +real : Bool = hb.stall.user(k, t)
+        +c : Nat = hb.stall.code(k, t)
+        hb.stall.read(f, Bool.or(real, U32.is_eq(j, 0)), dir, j, Bool.pick(List<&2, hb.Mk>, real, acc, hb.Mk{c, hb.stall.small(c, t)} <> acc))
+    case _ _:
+      IO.pure(List<&2, hb.Mk>, acc)
+
+# a tool call that makes progress: a file written or edited, a commit
+def hb.stall.made(c: Nat, +t: String) -> Bool:
+  match c:
+    case 2n:
+      Bool.or(Bool.or(String.starts_with(t, "write "), String.starts_with(t, "edit ")), String.contains(t, "git commit"))
+    case _:
+      False{}
+
+def hb.stall.in(xs: List<&2, String>, +k: String) -> Bool:
+  match xs:
+    case []:
+      False{}
+    case x <> r:
+      Bool.or(String.eq(x, k), hb.stall.in(r, k))
+
+# a turn after a nudge that made no progress: 1
+def hb.stall.one(open: Bool, prog: Bool, +tools: U32) -> U32:
+  Bool.pick(U32, Bool.and(open, Bool.and(Bool.not(prog), U32.is_le(tools, 2))), 1, 0)
+
+def hb.stall.end(noted: Bool, +n: U32) -> Nat:
+  Bool.pick(Nat, noted, 6n, Bool.pick(Nat, U32.is_ge(n, 2), 5n, 4n))
+
+# what the turns after the nudges came to: 6 a stall noted already (nothing
+# more), 5 two turns without progress (the stall's note), 4 a nudge. open: a
+# nudge's turn is read; tools, prog: its calls and whether it made progress;
+# seen: the test verdicts seen; n: the turns without progress; noted: a
+# stall's note met
+def hb.stall.go(xs: List<&2, hb.Mk>, +open: Bool, +tools: U32, +prog: Bool, +seen: List<&2, String>, +n: U32, noted: Bool) -> Nat:
+  match xs:
+    case []:
+      hb.stall.end(noted, (n + hb.stall.one(open, prog, tools) : U32))
+    case +m <> rest:
+      +c = hb.mk.c(m)
+      +t = hb.mk.t(m)
+      +nudge = Nat.is_eq(c, 1n)
+      +fresh = Bool.and(Nat.is_eq(c, 3n), Bool.and(Bool.not(String.is_empty(t)), Bool.not(hb.stall.in(seen, t))))
+      +made = Bool.or(hb.stall.made(c, t), Bool.or(fresh, Nat.is_eq(c, 4n)))
+      hb.stall.go(rest, Bool.or(open, nudge), Bool.pick(U32, nudge, 0, (tools + Bool.pick(U32, Nat.is_eq(c, 2n), 1, 0) : U32)), Bool.and(Bool.not(nudge), Bool.or(prog, made)), Bool.pick(List<&2, String>, fresh, t <> seen, seen), (n + Bool.pick(U32, nudge, hb.stall.one(open, prog, tools), 0) : U32), Bool.or(noted, Bool.and(Nat.is_eq(c, 5n), String.starts_with(t, "Goal stalled:"))))
+
+# a check's no: the nudge with its step, or the stall's note, or nothing
+def hb.nudge(k: Nat, +s: hb.S, +text: String) -> IO(hb.S):
+  match k:
+    case 5n:
+      hb.note(s, hb.stall.say())
+    case 6n:
+      IO.pure(hb.S, s)
+    case _:
+      do IO<hb.S>:
+        +p : hb.P <- hb.push(s, "user", Pr.pr.goal.no(hb.goal.step(text)))
+        return hb.queue(hb.p.s(p), hb.p.msg(p))
+
+def hb.checked.go(k: Nat, +s: hb.S, +text: String) -> IO(hb.S):
+  match k:
+    case 0n:
+      IO.pure(hb.S, s)
+    case 1n:
+      hb.note(s, "No goal check: " ++ hb.chop(text) ++ ". The goal stays; /halt drops it.")
+    case 2n:
+      do IO<hb.S>:
+        +m : M.me.Mem = M.me.with.kept(hb.mem(s), hb.kept.goal(M.me.kept(hb.mem(s)), None{}))
+        Unit <- M.me.save(m)
+        hb.note(hb.with.mem(s, m), "Goal met.")
+    case 3n:
+      hb.note(s, hb.goal.wait.say())
+    case _:
+      do IO<hb.S>:
+        +at : U32 = M.me.count(hb.mem(s))
+        ms : List<&2, hb.Mk> <- hb.stall.read(4000n, U32.is_eq(at, 0), hb.dir(s), at, [])
+        hb.nudge(hb.stall.go(ms, False{}, 0, False{}, [], 0, False{}), s, text)
+
 # a goal check's answer (Chat.checked): no check (a failure); met (yes): the
 # goal ends; wait (the next step is the user's): a note, no nudge, the goal
 # stays and is checked after the next turn; else the user's nudge goes on as
-# their message
+# their message, with the step the check named, unless the goal stalled
 def hb.checked(+s: hb.S, +goal: String, +ok: Bool, +text: String) -> IO(hb.S):
   +on = Bool.and(String.is_empty(hb.halt(s)), Bool.and(List.is_empty(&2, hb.Msg, hb.wait(s)), hb.goal.is(hb.goal(s), goal)))
   do IO<hb.S>:

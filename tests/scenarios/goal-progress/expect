@@ -1,0 +1,14 @@
+user: /goal say done
+mugen: Working.
+user: The goal isn't satisfied yet: keep working. Next step: write the fix. Do every step that needs no OK (read code, time on throwaway copies, fix and test locally) before you end the turn. End it only when the goal is met, or when everything left needs the user: then say so once, list your questions, and stop.
+tool: write {"device":"@HOST@","path":"fix.txt","content":"fixed\n"}
+echo: --- fix.txt
++++ fix.txt
+@@ -0,0 +1,1 @@
++fixed
+mugen: Wrote the fix.
+user: The goal isn't satisfied yet: keep working. Next step: test the fix. Do every step that needs no OK (read code, time on throwaway copies, fix and test locally) before you end the turn. End it only when the goal is met, or when everything left needs the user: then say so once, list your questions, and stop.
+mugen: Looked.
+user: The goal isn't satisfied yet: keep working. Next step: test the fix. Do every step that needs no OK (read code, time on throwaway copies, fix and test locally) before you end the turn. End it only when the goal is met, or when everything left needs the user: then say so once, list your questions, and stop.
+mugen: Looked again.
+note: Goal stalled: 2 turns without progress. It is checked again after your next message; /halt drops it.

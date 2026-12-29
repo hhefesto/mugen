@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+# a nudged turn that writes a file made progress: it is not counted, so a
+# third nudge goes on; the two turns after it without progress stall the goal
+jq -e '.goal == "say done"' "$1/view.json" > /dev/null
+test "$(grep -l "You check a goal" log/*.json | wc -l)" -eq 4
+test "$(grep -rho "The goal isn't satisfied yet" "$1/main" | wc -l)" -eq 3

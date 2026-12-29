@@ -366,8 +366,14 @@ Commands:
 - `/now`: as `C-s`.
 - `/goal TEXT`, `/halt`: set a goal, or drop it (`/goal clear` and
   `/goal off` drop it too). After each turn a check
-  answers met, not met (mugen is told to keep working) or waiting on you (a
-  note; nothing more till your next message).
+  answers met, not met (mugen is told to keep working, with the next step
+  it can take without your OK, and to do every such step before it ends
+  the turn) or waiting on you (a note; nothing more till your next
+  message), as when mugen's turn ended saying it is blocked and asking its
+  questions. Two turns after a nudge that made no progress since your last
+  message (no file written or edited, no commit, no new test result, at
+  most 2 tool calls) stall the goal: the note "Goal stalled: 2 turns
+  without progress.", and nothing more till your next message.
 - `/model opus-5.5|sonnet-5.5|haiku-5.5`, `/effort low..max` (`/effort
   next`: the one after), `/speed slow|fast` (`/speed next`: the other,
   as `Shift-Tab`; `/speed` alone says which). Only the
