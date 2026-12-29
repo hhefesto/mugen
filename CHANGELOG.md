@@ -2,6 +2,24 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.49.0 (2026-12-29)
+
+- A goal no longer nudges a stalled turn all night (the user, 12-29: one
+  shell command a turn, "The goal isn't satisfied yet: keep working." all
+  night). The goal check answers `no: STEP`, the next step mugen can take
+  without the user's OK, and the nudge carries it, with what a turn does
+  before it ends: every step that needs no OK, then end only when the goal
+  is met or everything left needs the user (said once, with the
+  questions). The check answers wait too when mugen's turn ended saying it
+  is blocked and asking its questions. Two turns after a nudge, since the
+  user's last message, that made no progress (no file written or edited,
+  no commit, no new test result, at most 2 tool calls) stall the goal: the
+  note "Goal stalled: 2 turns without progress." and no nudge till the
+  user's next message (`bend/Hub.bend` `hb.stall.*`, `hb.goal.step`;
+  `bend/Prompts.bend` `pr.goal`, `pr.goal.no`; the scenarios `goal-stall`,
+  `goal-progress`).
+  mugen.el's version header says 0.49.0 again (0.48.1 left it at 0.48.0).
+
 ## 0.48.1 (2026-12-28)
 
 - M-Up (and M-p, M-{) at the top of the loaded chat goes on to older

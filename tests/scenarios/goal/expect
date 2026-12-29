@@ -1,5 +1,5 @@
 user: /goal say done
 mugen: Working.
-user: The goal isn't satisfied yet: keep working.
+user: The goal isn't satisfied yet: keep working. Do every step that needs no OK (read code, time on throwaway copies, fix and test locally) before you end the turn. End it only when the goal is met, or when everything left needs the user: then say so once, list your questions, and stop.
 mugen: done
 note: Goal met.

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# two nudged turns without progress (a read, then nothing): the third check's
+# no pauses the goal, as wait does, with no third nudge; the goal is kept
+jq -e '.goal == "say done"' "$1/view.json" > /dev/null
+test "$(grep -l "You check a goal" log/*.json | wc -l)" -eq 3
+test "$(grep -rho "The goal isn't satisfied yet" "$1/main" | wc -l)" -eq 2
+# the checks were asked for the next step
+q=$(grep -l "You check a goal" log/*.json | head -1)
+grep -q 'no: <step>' "$q"
