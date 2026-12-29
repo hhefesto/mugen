@@ -72,7 +72,7 @@ def tl.model.info() -> String:
 def tl.boss() -> List<&2, J.Json>:
   [tl.spec("spawn", "Start one subagent per task, in parallel, and return their names at once. Each one's report reaches you as a message \"[Name] report\" when it finishes. A subagent sees the view and the user's instructions, but knows what you want only from its task.",
       [J.JKv{"tasks", J.JObj{[J.JKv{"type", J.JStr{"array"}}, J.JKv{"items", tl.ty("string")}]}},
-        J.JKv{"effort", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(tl.efforts())}}, J.JKv{"description", J.JStr{"How hard they think; by default, as hard as you."}}]}},
+        J.JKv{"effort", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(tl.efforts())}}, J.JKv{"description", J.JStr{"Their effort level; by default, yours."}}]}},
         J.JKv{"model", J.JObj{[J.JKv{"type", J.JStr{"string"}}, J.JKv{"enum", J.JArr{tl.strs(Em.em.ids())}}, J.JKv{"description", J.JStr{tl.model.info()}}]}},
         J.JKv{"fresh", J.JObj{[J.JKv{"type", J.JStr{"boolean"}}, J.JKv{"description", J.JStr{tl.fresh.info()}}]}}], ["tasks"]),
     tl.spec("tell", "Send a message to an agent (a subagent or a computer task), by name. One at work reads it between its tool calls, and its report answers it; an idle one goes on from its chat, and its reply reaches you as a message \"[Name] reply\".",

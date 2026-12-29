@@ -2,6 +2,18 @@
 
 A version changes when surface behavior does (AGENTS.md, Versions).
 
+## 0.49.1 (2026-12-29)
+
+- Prompt wording (the user, 12-29: OK to edits 1-4 of the audit for
+  wording that could read as a request for a model's internal process):
+  the note after a refusal says only "The user wants results, actions and
+  short conclusions only, in replies, files, tool calls and agents'
+  tasks." (`bend/Hub.bend` `hb.refusal.rule`); a compaction retry's note
+  ends "with nothing before or after it" (`bend/Tree.bend` `tr.only`);
+  the compaction rules say "the reasons the user gave" and "skip it"
+  (`bend/Prompts.bend` `pr.master`); `spawn`'s `effort` reads "Their
+  effort level; by default, yours." (`bend/Tools.bend`).
+
 ## 0.49.0 (2026-12-29)
 
 - A goal no longer nudges a stalled turn all night (the user, 12-29: one

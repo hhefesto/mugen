@@ -1351,7 +1351,7 @@ def hb.refusal.is(+text: String) -> Bool:
   Bool.or(String.starts_with(text, "stopped: a refusal"), String.starts_with(text, "stopped: refusal"))
 
 def hb.refusal.rule() -> String:
-  "The user wants no reasoning extraction of any kind: do NOT show, quote, restate, summarize or ask for thinking or reasoning (yours or any model's), in replies, files, tool calls or agents' tasks, and do not read or print it from session logs or transcripts. Give results, actions and short conclusions only."
+  "The user wants results, actions and short conclusions only, in replies, files, tool calls and agents' tasks."
 
 def hb.refusal.head() -> String:
   "(mugen, not the user) The model's safeguards stopped the last reply"

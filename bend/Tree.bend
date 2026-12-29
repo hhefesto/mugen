@@ -153,7 +153,7 @@ def tr.own(+s: String) -> String:
 
 # what the note for an answer with no line ends with
 def tr.only() -> String:
-  "Output only the line itself, as plain text: no tags, and no thinking or reasoning\ntext before or after it."
+  "Output only the line itself, as plain text, with nothing before or after it."
 
 # "Too long" (Memory.over): a retry's note for a line past NODE bytes (its
 # words as Memory.ts wrote them: tests/reference/memory is built on them);
