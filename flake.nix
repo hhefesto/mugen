@@ -519,6 +519,10 @@
         };
       });
 
+      # services.mugen.serve: the chat's owner (`mugen serve`) as a user
+      # service, on any NixOS machine (nixos/serve.nix, docs/server.md)
+      nixosModules.default = import ./nixos/serve.nix self;
+
       devShells = forAllSystems (
         system:
         let
